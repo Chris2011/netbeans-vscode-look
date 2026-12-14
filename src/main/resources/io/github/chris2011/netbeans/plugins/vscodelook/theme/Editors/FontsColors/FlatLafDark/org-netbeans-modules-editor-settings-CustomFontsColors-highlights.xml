@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fontscolors PUBLIC "-//NetBeans//DTD Editor Fonts and Colors settings 1.2//EN" "https://netbeans.apache.org/dtds/EditorFontsColors-1_2.dtd">
+<fontscolors>
+    <fontcolor bgColor="ff264f78" name="selection"/>
+    <fontcolor bgColor="ff282828" name="highlight-caret-row"/>
+    <fontcolor foreColor="ffaeafad" name="caret-color-insert-mode"/>
+    <fontcolor foreColor="ffaeafad" name="caret-color-overwrite-mode"/>
+    <fontcolor bgColor="ff1f1f1f" foreColor="ff6e7681" name="line-number"/>
+    <fontcolor bgColor="ff1f1f1f" name="west-sidebars-color"/>
+    <fontcolor bgColor="ff2a2d2e" foreColor="ff8c8c8c" name="code-folding"/>
+    <fontcolor foreColor="ff6e7681" name="code-folding-bar"/>
+    <fontcolor foreColor="ff404040" name="code-folding-border"/>
+    <fontcolor foreColor="ff404040" name="indent-guide-lines"/>
+    <fontcolor foreColor="ff333333" name="text-limit-line-color"/>
+    <fontcolor bgColor="ff633315" name="highlight-search"/>
+    <fontcolor bgColor="ff9e6a03" name="inc-search"/>
+    <fontcolor bgColor="ff3a3d41" name="block-search"/>
+    <fontcolor foreColor="ff4daafc" underline="ff4daafc" name="hyperlinks"/>
+    <fontcolor bgColor="ff252526" name="guarded"/>
+    <fontcolor bgColor="ff1f1f1f" name="readonly-files"/>
+    <fontcolor bgColor="ff4b1818" name="trailing-whitespace"/>
+    <fontcolor bgColor="ff2f4a37" name="nbeditor-bracesMatching-match"/>
+    <fontcolor bgColor="ff2f4a37" name="nbeditor-bracesMatching-match-multichar"/>
+    <fontcolor bgColor="ff5a1d1d" underline="fff14c4c" name="nbeditor-bracesMatching-mismatch"/>
+    <fontcolor bgColor="ff5a1d1d" underline="fff14c4c" name="nbeditor-bracesMatching-mismatch-multichar"/>
+    <fontcolor foreColor="ff0078d4" name="nbeditor-bracesMatching-sidebar"/>
+</fontscolors>

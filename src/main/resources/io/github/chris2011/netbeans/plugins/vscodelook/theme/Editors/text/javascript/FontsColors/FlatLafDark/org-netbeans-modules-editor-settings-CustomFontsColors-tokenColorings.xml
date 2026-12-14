@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fontscolors PUBLIC "-//NetBeans//DTD Editor Fonts and Colors settings 1.2//EN" "https://netbeans.apache.org/dtds/EditorFontsColors-1_2.dtd">
+<fontscolors>
+    <fontcolor default="field" name="mod-field"/>
+    <fontcolor default="keyword" name="mod-custom2"/>
+    <fontcolor foreColor="ff666666" name="mod-custom1">
+        <font style="bold"/>
+    </fontcolor>
+    <fontcolor default="keyword" foreColor="ff569cd6" name="keyword"/>
+    <fontcolor foreColor="ffdcdcaa" name="mod-method"/>
+    <fontcolor foreColor="ff4ec9b0" name="mod-class"/>
+    <fontcolor foreColor="ff9cdcfe" name="mod-local-variable"/>
+    <fontcolor foreColor="ff9cdcfe" name="mod-local-variable-declaration"/>
+    <fontcolor foreColor="ff4fc1ff" name="mod-global"/>
+    <fontcolor default="regexp" foreColor="ffd16969" name="mod-regexp"/>
+    <fontcolor default="comment" foreColor="ff569cd6" name="COMMENT_KEYWORD"/>
+</fontscolors>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fontscolors PUBLIC "-//NetBeans//DTD Editor Fonts and Colors settings 1.2//EN" "https://netbeans.apache.org/dtds/EditorFontsColors-1_2.dtd">
+<fontscolors>
+    <fontcolor bgColor="ffffffff" foreColor="ff3b3b3b" name="default">
+        <font name="JetBrains Mono" size="13"/>
+    </fontcolor>
+    <fontcolor foreColor="ff3b3b3b" name="identifier"/>
+    <fontcolor default="identifier" foreColor="ff001080" name="field"/>
+    <fontcolor default="identifier" foreColor="ff795e26" name="method"/>
+    <fontcolor foreColor="ff0000ff" name="keyword"/>
+    <fontcolor default="keyword" foreColor="ffaf00db" name="keyword-directive"/>
+    <fontcolor default="keyword" foreColor="ff0000ff" name="literal"/>
+    <fontcolor foreColor="ffa31515" name="string"/>
+    <fontcolor foreColor="ffa31515" name="char"/>
+    <fontcolor foreColor="ff098658" name="number"/>
+    <fontcolor foreColor="ff008000" name="comment"/>
+    <fontcolor foreColor="ff000000" name="operator"/>
+    <fontcolor foreColor="ff3b3b3b" name="separator"/>
+    <fontcolor foreColor="ffd3d3d3" name="whitespace"/>
+    <fontcolor waveUnderlined="ffe51400" name="error"/>
+    <fontcolor waveUnderlined="ffbf8803" name="warning"/>
+    <fontcolor bgColor="ffe5ebf1" name="mark-occurrences"/>
+    <fontcolor default="keyword" foreColor="ff0000ff" name="markup-element"/>
+    <fontcolor default="field" foreColor="ff001080" name="markup-attribute"/>
+    <fontcolor default="string" foreColor="ffa31515" name="markup-attribute-value"/>
+    <fontcolor default="default" foreColor="ff0000ff" name="entity-reference"/>
+    <fontcolor foreColor="ff005fb8" underline="ff005fb8" name="url"/>
+    <fontcolor foreColor="ff811f3f" name="regexp"/>
+</fontscolors>

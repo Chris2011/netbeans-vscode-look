@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fontscolors PUBLIC "-//NetBeans//DTD Editor Fonts and Colors settings 1.2//EN" "https://netbeans.apache.org/dtds/EditorFontsColors-1_2.dtd">
+<fontscolors>
+    <fontcolor default="keyword" foreColor="ff0000ff" name="keyword"/>
+    <fontcolor default="keyword" foreColor="ffaf00db" name="keyword-directive"/>
+    <fontcolor default="keyword" foreColor="ff0000ff" name="literal"/>
+    <fontcolor default="char" foreColor="ffa31515" name="character"/>
+    <fontcolor default="character" foreColor="ffee0000" name="character-escape"/>
+    <fontcolor default="string" foreColor="ffee0000" name="string-escape"/>
+    <fontcolor default="comment" foreColor="ff008000" name="html-tag"/>
+    <fontcolor default="comment" foreColor="ff008000" name="javadoc-first-sentence"/>
+    <fontcolor default="comment" foreColor="ff001080" name="javadoc-identifier"/>
+    <fontcolor default="comment" foreColor="ff0000ff" name="javadoc-tag"/>
+    <fontcolor foreColor="ff267f99" name="mod-class"/>
+    <fontcolor foreColor="ff267f99" name="mod-class-declaration"/>
+    <fontcolor foreColor="ff267f99" name="mod-interface"/>
+    <fontcolor foreColor="ff267f99" name="mod-interface-declaration"/>
+    <fontcolor foreColor="ff267f99" name="mod-enum"/>
+    <fontcolor foreColor="ff267f99" name="mod-enum-declaration"/>
+    <fontcolor foreColor="ff267f99" name="mod-record-declaration"/>
+    <fontcolor foreColor="ff267f99" name="mod-constructor"/>
+    <fontcolor foreColor="ff267f99" name="mod-constructor-declaration"/>
+    <fontcolor foreColor="ff795e26" name="mod-annotation-type"/>
+    <fontcolor foreColor="ff795e26" name="mod-annotation-type-declaration"/>
+    <fontcolor foreColor="ff795e26" name="mod-method"/>
+    <fontcolor foreColor="ff795e26" name="mod-method-declaration"/>
+    <fontcolor foreColor="ff001080" name="mod-field"/>
+    <fontcolor foreColor="ff001080" name="mod-field-declaration"/>
+    <fontcolor foreColor="ff001080" name="mod-local-variable"/>
+    <fontcolor foreColor="ff001080" name="mod-local-variable-declaration"/>
+    <fontcolor foreColor="ff001080" name="mod-parameter"/>
+    <fontcolor foreColor="ff001080" name="mod-parameter-declaration"/>
+    <fontcolor name="mod-static"/>
+    <fontcolor foreColor="ff8e8e90" name="mod-unused"/>
+    <fontcolor strikeThrough="ff3b3b3b" name="mod-deprecated"/>
+</fontscolors>

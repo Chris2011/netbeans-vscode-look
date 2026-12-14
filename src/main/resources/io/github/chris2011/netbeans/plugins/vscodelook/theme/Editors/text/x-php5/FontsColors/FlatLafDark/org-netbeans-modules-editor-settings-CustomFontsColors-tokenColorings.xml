@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fontscolors PUBLIC "-//NetBeans//DTD Editor Fonts and Colors settings 1.2//EN" "https://netbeans.apache.org/dtds/EditorFontsColors-1_2.dtd">
+<fontscolors>
+    <fontcolor default="separator" foreColor="ff569cd6" name="phpopenclose">
+        <font style="bold"/>
+    </fontcolor>
+    <fontcolor default="keyword" foreColor="ff569cd6" name="keyword"/>
+    <fontcolor foreColor="ffdcdcaa" name="mod-method"/>
+    <fontcolor foreColor="ff4ec9b0" name="mod-class"/>
+    <fontcolor foreColor="ff9cdcfe" name="mod-field"/>
+    <fontcolor foreColor="ff4fc1ff" name="constant"/>
+    <fontcolor default="comment" foreColor="ff569cd6" name="phpdockeyword"/>
+    <fontcolor default="comment" foreColor="ff6a9955" name="htmltag"/>
+</fontscolors>
