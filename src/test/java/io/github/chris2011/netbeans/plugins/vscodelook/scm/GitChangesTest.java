@@ -1,0 +1,74 @@
+package io.github.chris2011.netbeans.plugins.vscodelook.scm;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.List;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.netbeans.libs.git.GitClient;
+import org.netbeans.libs.git.GitRepository;
+import org.netbeans.libs.git.progress.ProgressMonitor;
+
+/** Status split, stage, unstage, discard and commit against a real temporary repository (SPEC.md 2.5). */
+public class GitChangesTest {
+
+    @Rule public TemporaryFolder tmp = new TemporaryFolder();
+
+    private static String letters(List<GitChanges.Entry> entries) {
+        StringBuilder sb = new StringBuilder();
+        entries.forEach(e -> sb.append(e.path).append('=').append(e.letter).append(' '));
+        return sb.toString().trim();
+    }
+
+    @Test
+    public void stageCommitModifyUnstageDiscard() throws Exception {
+        File root = tmp.newFolder("repo");
+        GitClient client = GitRepository.getInstance(root).createClient();
+        try {
+            client.init(new ProgressMonitor.DefaultProgressMonitor());
+        } finally {
+            client.release();
+        }
+        File a = new File(root, "a.txt");
+        Files.writeString(a.toPath(), "one\n");
+        assertEquals(root, GitChanges.repositoryRoot(new File(root, "sub/dir")));
+
+        GitChanges.State s = GitChanges.read(root);
+        assertEquals("a.txt=U", letters(s.changes));
+        assertTrue(s.staged.isEmpty());
+
+        GitChanges.stage(root, List.of(a));
+        s = GitChanges.read(root);
+        assertEquals("a.txt=A", letters(s.staged));
+        assertTrue(s.changes.isEmpty());
+
+        GitChanges.commit(s, "first", false);
+        s = GitChanges.read(root);
+        assertTrue(s.staged.isEmpty() && s.changes.isEmpty());
+        assertFalse(s.branch.isEmpty());
+        assertEquals("one\n", GitChanges.headContent(root, a));
+
+        Files.writeString(a.toPath(), "two\n");
+        s = GitChanges.read(root);
+        assertEquals("a.txt=M", letters(s.changes));
+
+        GitChanges.stage(root, List.of(a));
+        GitChanges.unstage(root, List.of(a));
+        s = GitChanges.read(root);
+        assertTrue("unstaged again", s.staged.isEmpty());
+        assertEquals("a.txt=M", letters(s.changes));
+
+        GitChanges.discard(root, s.changes.get(0));
+        assertEquals("one\n", Files.readString(a.toPath()));
+
+        File b = new File(root, "b.txt");
+        Files.writeString(b.toPath(), "new\n");
+        GitChanges.commit(GitChanges.read(root), "smart commit stages all", true);
+        assertTrue(GitChanges.read(root).changes.isEmpty());
+    }
+}

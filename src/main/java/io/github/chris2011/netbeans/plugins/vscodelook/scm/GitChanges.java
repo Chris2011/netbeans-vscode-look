@@ -1,0 +1,211 @@
+package io.github.chris2011.netbeans.plugins.vscodelook.scm;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import org.netbeans.libs.git.GitBranch;
+import org.netbeans.libs.git.GitClient;
+import org.netbeans.libs.git.GitException;
+import org.netbeans.libs.git.GitRepository;
+import org.netbeans.libs.git.GitStatus;
+import org.netbeans.libs.git.progress.ProgressMonitor;
+
+/** Git state and operations of the Source Control view, on the public Git library of NetBeans (SPEC.md 2.5). */
+public final class GitChanges {
+
+    /** One row: the file, its path in the repository and the VS Code status letter (M, A, D, U, C). */
+    public static final class Entry {
+        final File file;
+        public final String path;
+        public final char letter;
+
+        Entry(File file, String path, char letter) {
+            this.file = file;
+            this.path = path;
+            this.letter = letter;
+        }
+    }
+
+    /** A repository: root, current branch, staged and unstaged changes. */
+    public static final class State {
+        final File root;
+        final String branch;
+        public final List<Entry> staged;
+        public final List<Entry> changes;
+
+        State(File root, String branch, List<Entry> staged, List<Entry> changes) {
+            this.root = root;
+            this.branch = branch;
+            this.staged = staged;
+            this.changes = changes;
+        }
+    }
+
+    private interface Op<T> {
+        T run(GitClient client, ProgressMonitor monitor) throws GitException;
+    }
+
+    private GitChanges() {
+    }
+
+    /** The working tree root containing {@code dir}, or {@code null}. */
+    static File repositoryRoot(File dir) {
+        for (File d = dir; d != null; d = d.getParentFile()) {
+            if (new File(d, ".git").exists()) {
+                return d;
+            }
+        }
+        return null;
+    }
+
+    private static <T> T with(File root, Op<T> op) throws GitException {
+        GitClient client = GitRepository.getInstance(root).createClient();
+        try {
+            return op.run(client, new ProgressMonitor.DefaultProgressMonitor());
+        } finally {
+            client.release();
+        }
+    }
+
+    /** The branch of the repository containing {@code dir} ("" outside one; short id when detached). Not on the EDT. */
+    public static String branchOf(File dir) {
+        File root = dir == null ? null : repositoryRoot(dir);
+        if (root == null) {
+            return "";
+        }
+        try {
+            return with(root, (client, monitor) -> {
+                for (GitBranch b : client.getBranches(false, monitor).values()) {
+                    if (b.isActive()) {
+                        return GitBranch.NO_BRANCH.equals(b.getName()) ? b.getId().substring(0, 7) : b.getName();
+                    }
+                }
+                return "";
+            });
+        } catch (GitException ex) {
+            return "";
+        }
+    }
+
+    public static State read(File root) throws GitException {
+        return with(root, (client, monitor) -> {
+            String branch = "";
+            for (GitBranch b : client.getBranches(false, monitor).values()) {
+                if (b.isActive()) {
+                    branch = GitBranch.NO_BRANCH.equals(b.getName()) ? b.getId().substring(0, 7) : b.getName();
+                }
+            }
+            return classify(root, client.getStatus(new File[] {root}, monitor), branch);
+        });
+    }
+
+    /** Splits a status map into VS Code's "Staged Changes" and "Changes". */
+    static State classify(File root, Map<File, GitStatus> status, String branch) {
+        List<Entry> staged = new ArrayList<>();
+        List<Entry> changes = new ArrayList<>();
+        for (GitStatus s : status.values()) {
+            if (s.isFolder()) {
+                continue;
+            }
+            String path = s.getRelativePath();
+            if (s.isConflict()) {
+                changes.add(new Entry(s.getFile(), path, 'C'));
+                continue;
+            }
+            char index = letter(s.getStatusHeadIndex());
+            if (index != 0) {
+                staged.add(new Entry(s.getFile(), path, index));
+            }
+            if (!s.isTracked() && s.getStatusIndexWC() != GitStatus.Status.STATUS_IGNORED) {
+                changes.add(new Entry(s.getFile(), path, 'U'));
+            } else {
+                char wc = letter(s.getStatusIndexWC());
+                if (wc != 0) {
+                    changes.add(new Entry(s.getFile(), path, wc));
+                }
+            }
+        }
+        Comparator<Entry> byPath = Comparator.comparing(e -> e.path, String.CASE_INSENSITIVE_ORDER);
+        staged.sort(byPath);
+        changes.sort(byPath);
+        return new State(root, branch, staged, changes);
+    }
+
+    private static char letter(GitStatus.Status s) {
+        if (s == GitStatus.Status.STATUS_ADDED) {
+            return 'A';
+        }
+        if (s == GitStatus.Status.STATUS_REMOVED) {
+            return 'D';
+        }
+        if (s == GitStatus.Status.STATUS_MODIFIED) {
+            return 'M';
+        }
+        return 0;
+    }
+
+    public static void stage(File root, List<File> files) throws GitException {
+        with(root, (client, monitor) -> {
+            List<File> deleted = new ArrayList<>();
+            List<File> present = new ArrayList<>();
+            for (File f : files) {
+                (f.exists() ? present : deleted).add(f);
+            }
+            if (!present.isEmpty()) {
+                client.add(present.toArray(new File[0]), monitor);
+            }
+            if (!deleted.isEmpty()) {
+                client.remove(deleted.toArray(new File[0]), true, monitor); // stage the deletion
+            }
+            return null;
+        });
+    }
+
+    static void unstage(File root, List<File> files) throws GitException {
+        with(root, (client, monitor) -> {
+            client.reset(files.toArray(new File[0]), "HEAD", false, monitor);
+            return null;
+        });
+    }
+
+    /** Throws away working tree changes: tracked files go back to the index, untracked files are deleted. */
+    static void discard(File root, Entry entry) throws GitException, IOException {
+        if (entry.letter == 'U') {
+            Files.deleteIfExists(entry.file.toPath());
+            return;
+        }
+        with(root, (client, monitor) -> {
+            client.checkout(new File[] {entry.file}, null, false, monitor);
+            return null;
+        });
+    }
+
+    /** Commits the index; with {@code all} first stages every change (VS Code "smart commit"). */
+    public static void commit(State state, String message, boolean all) throws GitException {
+        if (all) {
+            List<File> files = new ArrayList<>();
+            state.changes.forEach(e -> files.add(e.file));
+            stage(state.root, files);
+        }
+        with(state.root, (client, monitor) -> client.commit(new File[0], message, null, null, monitor));
+    }
+
+    /** The file as it is in HEAD, empty if it is new. */
+    static String headContent(File root, File file) throws GitException {
+        return with(root, (client, monitor) -> {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try {
+                client.catFile(file, "HEAD", out, monitor);
+            } catch (GitException.MissingObjectException ex) {
+                return "";
+            }
+            return out.toString(StandardCharsets.UTF_8);
+        });
+    }
+}
