@@ -1,0 +1,27 @@
+package io.github.chris2011.netbeans.plugins.vscodelook.common;
+
+import java.awt.Color;
+import javax.swing.UIManager;
+
+/** Theme colors from {@code UIManager} (FlatLaf.properties), with fallbacks for other looks and feels. */
+public final class Colors {
+
+    private Colors() {
+    }
+
+    /** The theme color {@code key}; without it (other look and feel) the fallback for dark or light. */
+    public static Color color(String key, String darkFallback, String lightFallback) {
+        Color c = UIManager.getColor(key);
+        return c != null ? c : Color.decode(isDark() ? darkFallback : lightFallback);
+    }
+
+    /** NetBeans' dark look and feels set nb.dark.theme; the light ones do not. */
+    public static boolean isDark() {
+        return Boolean.TRUE.equals(UIManager.get("nb.dark.theme"));
+    }
+
+    /** The color as #RRGGBB, for HTML labels. */
+    public static String hex(String key, String darkFallback, String lightFallback) {
+        return String.format("#%06X", color(key, darkFallback, lightFallback).getRGB() & 0xFFFFFF);
+    }
+}
