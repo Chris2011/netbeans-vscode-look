@@ -10,7 +10,7 @@ import javax.swing.JList;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 
-/** The repository list above the changes (SPEC.md 2d): name, branch, count; context menu. */
+/** The repository list above the changes (SPEC.md 2d): name, branch, count; context menu; scrolls in its section. */
 public final class RepositoryList {
 
     private RepositoryList() {
@@ -52,6 +52,8 @@ public final class RepositoryList {
                 menu.show(list, e.getX(), e.getY());
             }
         });
-        return list;
+        javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(list);
+        scroll.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+        return scroll;
     }
 }
