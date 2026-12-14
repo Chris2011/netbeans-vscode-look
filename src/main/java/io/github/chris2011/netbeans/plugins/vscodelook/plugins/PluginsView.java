@@ -1,0 +1,321 @@
+package io.github.chris2011.netbeans.plugins.vscodelook.plugins;
+
+import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar;
+import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionLayout;
+
+import java.awt.BorderLayout;
+import java.awt.event.HierarchyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.io.File;
+import java.util.List;
+import javax.swing.BorderFactory;
+import javax.swing.DefaultListModel;
+import javax.swing.JButton;
+import javax.swing.JFileChooser;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JMenuItem;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import org.netbeans.api.autoupdate.UpdateUnit;
+import org.openide.DialogDisplayer;
+import org.openide.NotifyDescriptor;
+import org.openide.filesystems.FileUtil;
+import org.openide.util.RequestProcessor;
+import org.openide.windows.WindowManager;
+
+/** The Plugins view of the side bar, like VS Code's Extensions view (SPEC.md 2.5b). */
+public final class PluginsView extends JPanel {
+
+    private static final RequestProcessor RP = new RequestProcessor(PluginsView.class.getName(), 1);
+    static final int ACTION_WIDTH = 72;
+    private static volatile int updateCount;
+
+    private final Timer debounce = new Timer(200, e -> render());
+    private volatile List<PluginModel.Entry> entries = List.of();
+    /** The groups shown last, for tests. */
+    public volatile PluginModel.Groups shown = new PluginModel.Groups();
+
+    /** Number of available updates, for the activity bar badge. */
+    public static int updateCount() {
+        return updateCount;
+    }
+
+    /** Contents of the sections "Updates", "Installed", "Available" (movable like every side bar section). */
+    public final JPanel updatesPanel = new JPanel(new BorderLayout());
+    public final JPanel installedPanel = new JPanel(new BorderLayout());
+    public final JPanel availablePanel = new JPanel(new BorderLayout());
+    private static PluginsView instance;
+
+    /** The Plugins view of the side bar: its header (search) is the view, its lists are sections. */
+    public static PluginsView instance() {
+        if (instance == null) {
+            instance = new PluginsView();
+        }
+        return instance;
+    }
+
+    public PluginsView() {
+        initComponents();
+        debounce.setRepeats(false);
+        search.putClientProperty("JTextField.placeholderText", "Search Plugins");
+        search.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                debounce.restart();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                debounce.restart();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                debounce.restart();
+            }
+        });
+
+        for (JButton b : new JButton[] {refreshButton, moreButton}) {
+            b.putClientProperty("JButton.buttonType", "toolBarButton");
+        }
+        refreshButton.addActionListener(e -> reload(true));
+        moreButton.addActionListener(e -> {
+            JPopupMenu menu = new JPopupMenu();
+            menu.add(item("Install from File (.nbm)…", this::installFromFile));
+            menu.add(item("Open Plugins Dialog", PluginsView::openPluginsDialog));
+            menu.show(moreButton, 0, moreButton.getHeight());
+        });
+        top.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+        ((java.awt.BorderLayout) top.getLayout()).setVgap(4);
+
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
+                reload(false);
+            }
+        });
+        reload(false);
+    }
+
+    private static JMenuItem item(String text, Runnable r) {
+        JMenuItem item = new JMenuItem(text);
+        item.addActionListener(e -> r.run());
+        return item;
+    }
+
+    /** Reads the plugins in the background; with {@code catalogs} the update centers are asked first (network). */
+    void reload(boolean catalogs) {
+        status.setText(catalogs ? "Checking for updates…" : "Loading…");
+        RP.post(() -> {
+            String problem = null;
+            if (catalogs) {
+                try {
+                    Plugins.refreshCatalogs();
+                } catch (Exception ex) {
+                    problem = "Update centers not reachable: " + ex.getMessage();
+                }
+            }
+            List<PluginModel.Entry> all = Plugins.entries();
+            String note = problem;
+            SwingUtilities.invokeLater(() -> {
+                entries = all;
+                render();
+                if (note != null) {
+                    status.setText(note);
+                }
+            });
+        });
+    }
+
+    /** Rebuilds the sections for the current search text. */
+    public void render() {
+        PluginModel.Groups g = PluginModel.group(entries, search.getText());
+        shown = g;
+        updateCount = PluginModel.group(entries, "").updates.size();
+        ActivityBar.refresh();
+        fill(updatesPanel, g.updates, "No updates");
+        fill(installedPanel, g.installed, "No installed plugins match");
+        fill(availablePanel, g.available, "No available plugins match");
+        SectionLayout.retitle("plugins.updates", "Updates  " + g.updates.size());
+        SectionLayout.retitle("plugins.installed", "Installed  " + g.installed.size());
+        SectionLayout.retitle("plugins.available", "Available  " + g.available.size());
+        status.setText(g.installed.size() + " installed, " + g.available.size() + " available"
+                + (g.updates.isEmpty() ? "" : ", " + g.updates.size() + " update" + (g.updates.size() == 1 ? "" : "s")));
+    }
+
+    private void fill(JPanel panel, List<PluginModel.Entry> rows, String empty) {
+        panel.removeAll();
+        if (rows.isEmpty()) {
+            JLabel none = new JLabel(empty);
+            none.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+            none.setEnabled(false);
+            panel.add(none, BorderLayout.NORTH);
+        } else {
+            panel.add(list(rows));
+        }
+        panel.revalidate();
+        panel.repaint();
+    }
+
+
+    private JScrollPane list(List<PluginModel.Entry> rows) {
+        DefaultListModel<PluginModel.Entry> model = new DefaultListModel<>();
+        rows.forEach(model::addElement);
+        JList<PluginModel.Entry> list = new JList<>(model);
+        list.setCellRenderer(new PluginCell());
+        list.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                int row = list.locationToIndex(e.getPoint());
+                if (row < 0 || !SwingUtilities.isLeftMouseButton(e)) {
+                    return;
+                }
+                boolean onAction = e.getX() > list.getWidth() - ACTION_WIDTH;
+                if (onAction || e.getClickCount() == 2) {
+                    primary(model.get(row));
+                }
+            }
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                popup(e);
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                popup(e);
+            }
+
+            private void popup(MouseEvent e) {
+                int row = list.locationToIndex(e.getPoint());
+                if (e.isPopupTrigger() && row >= 0) {
+                    menu(model.get(row)).show(list, e.getX(), e.getY());
+                }
+            }
+        });
+        JScrollPane scroll = new JScrollPane(list);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        return scroll;
+    }
+
+    private JPopupMenu menu(PluginModel.Entry e) {
+        JPopupMenu menu = new JPopupMenu();
+        UpdateUnit unit = (UpdateUnit) e.unit;
+        if (!e.installed()) {
+            menu.add(item("Install", () -> Plugins.installOrUpdate(List.of(unit))));
+        } else {
+            if (e.hasUpdate()) {
+                menu.add(item("Update to " + e.availableVersion, () -> Plugins.installOrUpdate(List.of(unit))));
+            }
+            menu.add(e.enabled ? item("Disable", () -> direct(Plugins.Direct.DISABLE, e))
+                    : item("Enable", () -> direct(Plugins.Direct.ENABLE, e)));
+            menu.add(item("Uninstall", () -> direct(Plugins.Direct.UNINSTALL, e)));
+        }
+        return menu;
+    }
+
+    private void primary(PluginModel.Entry e) {
+        UpdateUnit unit = (UpdateUnit) e.unit;
+        if (e.hasUpdate() || !e.installed()) {
+            Plugins.installOrUpdate(List.of(unit));
+            reload(false);
+        } else if (!e.enabled) {
+            direct(Plugins.Direct.ENABLE, e);
+        }
+    }
+
+    private void direct(Plugins.Direct op, PluginModel.Entry e) {
+        String verb = op.name().toLowerCase();
+        NotifyDescriptor.Confirmation ask = new NotifyDescriptor.Confirmation(
+                "Do you want to " + verb + " " + e.name + "?", "Plugins", NotifyDescriptor.OK_CANCEL_OPTION);
+        if (DialogDisplayer.getDefault().notify(ask) != NotifyDescriptor.OK_OPTION) {
+            return;
+        }
+        RP.post(() -> {
+            try {
+                Plugins.run(op, (UpdateUnit) e.unit);
+            } catch (Exception ex) {
+                DialogDisplayer.getDefault().notifyLater(new NotifyDescriptor.Message(
+                        "Could not " + verb + " " + e.name + ": " + ex.getMessage(), NotifyDescriptor.ERROR_MESSAGE));
+            }
+            SwingUtilities.invokeLater(() -> reload(false));
+        });
+    }
+
+    void installFromFile() {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setMultiSelectionEnabled(true);
+        chooser.setFileFilter(new FileNameExtensionFilter("NetBeans Plugins (*.nbm)", "nbm"));
+        if (chooser.showOpenDialog(WindowManager.getDefault().getMainWindow()) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        File[] files = chooser.getSelectedFiles();
+        for (int i = 0; i < files.length; i++) {
+            files[i] = FileUtil.normalizeFile(files[i]);
+        }
+        Plugins.installOrUpdate(Plugins.unitsFromFiles(files));
+        reload(false);
+    }
+
+    static void openPluginsDialog() {
+        javax.swing.Action a = FileUtil.getConfigObject(
+                "Actions/System/org-netbeans-modules-autoupdate-ui-actions-PluginManagerAction.instance", javax.swing.Action.class);
+        if (a != null) {
+            a.actionPerformed(new java.awt.event.ActionEvent(PluginsView.class, java.awt.event.ActionEvent.ACTION_PERFORMED, ""));
+        }
+    }
+
+    /** This method is called from within the constructor to initialize the form.
+     * WARNING: Do NOT modify this code. The content of this method is always regenerated by the Form Editor.
+     */
+    @SuppressWarnings("unchecked")
+    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
+    private void initComponents() {
+        top = new javax.swing.JPanel();
+        tools = new javax.swing.JPanel();
+        search = new javax.swing.JTextField();
+        refreshButton = new javax.swing.JButton();
+        moreButton = new javax.swing.JButton();
+        status = new javax.swing.JLabel();
+
+        setLayout(new java.awt.BorderLayout());
+
+        top.setLayout(new java.awt.BorderLayout());
+        tools.setLayout(new javax.swing.BoxLayout(tools, 2));
+        tools.add(search);
+
+        refreshButton.setText("⟳");
+        refreshButton.setToolTipText("Check for Updates (reload catalogs)");
+        refreshButton.setFocusable(false);
+        tools.add(refreshButton);
+
+        moreButton.setText("…");
+        moreButton.setToolTipText("More Actions");
+        moreButton.setFocusable(false);
+        tools.add(moreButton);
+
+        top.add(tools, java.awt.BorderLayout.NORTH);
+
+        status.setText(" ");
+        top.add(status, java.awt.BorderLayout.SOUTH);
+
+        add(top, java.awt.BorderLayout.NORTH);
+    }// </editor-fold>//GEN-END:initComponents
+
+    // Variables declaration - do not modify//GEN-BEGIN:variables
+    javax.swing.JPanel top;
+    javax.swing.JPanel tools;
+    public javax.swing.JTextField search;
+    javax.swing.JButton refreshButton;
+    javax.swing.JButton moreButton;
+    public javax.swing.JLabel status;
+    // End of variables declaration//GEN-END:variables
+}

@@ -1,0 +1,54 @@
+package io.github.chris2011.netbeans.plugins.vscodelook.plugins;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.util.List;
+import java.util.stream.Collectors;
+import org.junit.Test;
+
+public class PluginModelTest {
+
+    private static PluginModel.Entry entry(String code, String name, String installed, String available, boolean enabled) {
+        return new PluginModel.Entry(code, name, "Does " + name.toLowerCase(), "Editing", installed, available, enabled, null);
+    }
+
+    private static final List<PluginModel.Entry> ALL = List.of(
+            entry("a.git", "Git Log", "1.2", "1.10", true),       // update: 1.10 > 1.2 (not string order)
+            entry("b.mark", "Markdown", "2.0", "2.0", true),      // installed, current
+            entry("c.off", "Old Stuff", "1.0", null, false),      // installed, disabled
+            entry("d.new", "Rainbow Braces", null, "0.9", false), // available
+            entry("e.none", "Ghost", null, null, false));         // neither: not shown
+
+    private static List<String> names(List<PluginModel.Entry> l) {
+        return l.stream().map(e -> e.name).collect(Collectors.toList());
+    }
+
+    @Test
+    public void groupsInstalledUpdatesAndAvailable() {
+        PluginModel.Groups g = PluginModel.group(ALL, "");
+        assertEquals(List.of("Git Log", "Markdown", "Old Stuff"), names(g.installed));
+        assertEquals(List.of("Git Log"), names(g.updates));
+        assertEquals(List.of("Rainbow Braces"), names(g.available));
+    }
+
+    @Test
+    public void searchMatchesNameCodeNameAndDescription() {
+        assertEquals(List.of("Markdown"), names(PluginModel.group(ALL, "mark").installed));
+        assertEquals(List.of("Rainbow Braces"), names(PluginModel.group(ALL, "D.NEW").available));
+        assertEquals(List.of("Git Log"), names(PluginModel.group(ALL, "does git").installed));
+        assertTrue(PluginModel.group(ALL, "nothing like this").installed.isEmpty());
+    }
+
+    @Test
+    public void primaryActionAndVersions() {
+        assertEquals("Update", ALL.get(0).primaryAction());
+        assertEquals("", ALL.get(1).primaryAction());
+        assertEquals("Disabled", ALL.get(2).primaryAction());
+        assertEquals("Install", ALL.get(3).primaryAction());
+        assertTrue(PluginModel.newer("1.10", "1.9"));
+        assertFalse(PluginModel.newer("1.0", "1.0"));
+        assertFalse("broken versions are no update", PluginModel.newer("x", "1.0"));
+    }
+}
