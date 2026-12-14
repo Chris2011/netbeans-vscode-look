@@ -83,7 +83,7 @@ Ecken (Radius ~6 px) und ~4 px Abstand auf dem Fensterrahmen.
 - [x] 48 px, SVG-Icons, eingefärbt je Zustand, Akzentlinie beim aktiven Element, Badge, Tooltip.
 - [x] **Klick = Toggle**: Ist der Bereich sichtbar, Seitenleiste zu. Sonst Seitenleiste auf mit diesem Bereich
   (im Einzelmodus ersetzt er den vorigen).
-- [x] **Hover öffnet** (Option, Standard aus): Nach 400 ms Hover zeigt die Leiste den Bereich, ohne den Fokus zu nehmen.
+- [—] ~~**Hover öffnet**~~: entfernt (Abschnitt 2l). Hover hebt das Icon nur hervor; nur beim Ziehen eines Abschnitts wirkt Verweilen auf einem Icon wie ein Klick.
   Ist die Option aus, öffnet nur ein Klick.
 - [x] **Drag & Drop**: Icons per Maus verschieben. Die Reihenfolge wird gespeichert (Preferences).
 - [~] Badges: Source Control = Anzahl Änderungen, Explorer = ungespeicherte Dateien.
@@ -138,7 +138,7 @@ Elemente
 
 ### 2.5 Source-Control-Bereich (Git über `org.netbeans.libs.git`)
 - [x] Ein Repository pro Projekt-Wurzel. Kopfzeile mit dem aktuellen Branch.
-- [~] Commit-Nachricht (mehrzeilig), Button **Commit** (`Ctrl+Enter`). Ist nichts gestaged, fragt ein Dialog, ob alle
+- [~] Commit-Nachricht (einzeilig, wächst; Abschnitt 2l), Button **Commit** (`Ctrl+Enter`). Ist nichts gestaged, fragt ein Dialog, ob alle
   Änderungen committet werden sollen (wie VS Code „Smart Commit“).
 - [x] Abschnitte **Staged Changes** und **Changes** mit Statusbuchstabe (M/A/D/U), farbig wie in VS Code.
   Pro Zeile: Stage (+), Unstage (−), Verwerfen (↶, mit Bestätigung, bei untracked Dateien löschen).
@@ -163,7 +163,7 @@ Elemente
   Im Einzelmodus ersetzt es den Bereich. Der Original-Mode wird für die Deinstallation gemerkt.
 
 ### 2.6 Options (Tools → Options → Appearance → VS Code Look)
-- [~] „Hover öffnet Bereiche“ (aus), „Mehrere Bereiche gleichzeitig“ (aus), „Reihenfolge zurücksetzen“.
+- [~] „Mehrere Bereiche gleichzeitig“ (aus), „Reihenfolge zurücksetzen“.
 
 ## 2b. Command Palette / Search Everywhere (ersetzt NetBeans Quick Search)
 
@@ -282,7 +282,7 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
   Handänderungen an der Datei wirken sofort. Alte NbPreferences-Werte werden beim ersten Start übernommen.
   Lesen über das öffentliche `org.netbeans.libs.json_simple`. Deinstallation lässt settings.json stehen.
 - [x] `SettingsRegistry`: jede Einstellung einmal beschrieben; daraus Baum, Seite, JSON-Gliederung und
-  Palette-Schalter („Preferences: Side Bar: Hover Opens Views“ …). Palette: „Open VS Code Look Settings (JSON)“.
+  Palette-Schalter („Preferences: Side Bar: Several Views at Once“ …). Palette: „Open VS Code Look Settings (JSON)“.
 
 ### 2e.4 Command Palette
 - [x] `Ctrl+Shift+P` setzt `> ` mit Cursor dahinter, nichts markiert (FlatLaf `selectAllOnFocusPolicy=never`).
@@ -310,8 +310,7 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
   Eingeklappte Abschnitte (Files, Favorites, …) bauen ihren Inhalt erst beim ersten Aufklappen (`LazyContent`).
 - [x] **Menüs luftiger**: `MenuItem/Menu/CheckBoxMenuItem/RadioButtonMenuItem.margin = 7,12,7,12` (auch im ☰-Menü).
 - [x] „Reset Open Project Choice“ ist kein Menüeintrag mehr (Einstellung „Projects › Open Project In“ mit ↺).
-- [x] **Hover legt die Ansicht über den Editor** (`SideBarOverlay`, Ebene `PALETTE_LAYER` neben der Activity Bar),
-  statt das Layout zu verschieben; Klick außerhalb oder Esc schließt; Klick aufs Icon dockt sie an.
+- [—] ~~Hover legt die Ansicht über den Editor~~ (`SideBarOverlay`): entfernt in Runde 2l.
 - [x] **Alle Abschnitte ziehbar**, auch Source Control („Repositories“, „Changes“) und Plugins („Updates“,
   „Installed“, „Available“): ihre Controller füllen feste Panels, die Abschnitte gehören zur normalen
   Abschnittsverwaltung (Heimat Source Control/Plugins). Titel mit Zählern/Branch aktualisieren sich live.
@@ -407,6 +406,29 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
 - [—] Das IDE-E2E läuft nicht in CI (startet NetBeans dreimal mit Userdir-Kopie, ~6 min, braucht Desktop): lokal mit
   `gradlew :vscode-look:e2e`.
 
+## 2l. Runde: eigenes Repo, Titelleiste, Bäume, Commit-Feld, Demo-Bilder
+
+- [x] Eigenes Git-Repo `netbeans-vscode-look` im Ordner `ide/vscode-look` (später Teil des Mono-Repos).
+  Außerhalb des Moduls hängen nur `settings.gradle` (include), der Release-Workflow und `changelog.sh` daran.
+- [x] Titelleiste: nur das gezeichnete Suchfeld nimmt die Maus (`PaletteSearchBox.contains`); daneben bleibt
+  Titelleiste (Fenster ziehen, Doppelklick). Unit-Test `PaletteSearchBoxTest`.
+- [x] Bäume flacher wie VS Code: `Tree.leftChildIndent = 4`, `Tree.rightChildIndent = 8` (12 statt 18 je Ebene,
+  sichtbar 15 statt 22 px wegen der Schriftskalierung 1,25). Gilt für alle Bäume. Theme `VERSION = "10"`.
+- [x] Commit-Nachricht (`CommitMessage`): einzeilig, wächst mit jeder Zeile (Enter oder Shift+Enter) bis 10 Zeilen,
+  dann Scrollen. Platzhalter selbst gezeichnet (FlatLaf malt ihn nur für Textfelder). Nichtproportionale Schrift und
+  eine Linie bei Spalte 72 (Git-Zeilenlänge); ohne Umbruch scrollt das Feld seitlich, die Linie kommt beim Tippen
+  ins Bild. `Ctrl+Enter` committet. Unit-Test `CommitMessageTest`.
+- [x] **Kein Hover-Öffnen mehr**: Option „Hover Opens Views“ und `SideBarOverlay` entfernt. Hover hebt ein
+  Activity-Bar-Icon nur hervor. Nur beim Ziehen eines Abschnitts öffnet Verweilen (600 ms) auf einem Icon dessen
+  Ansicht wie ein Klick, damit man ihn dort ablegen kann (`SectionDrag`). Unit-Test `hoverNeverOpensAView`.
+- [x] Source Control: die Repository-Liste scrollt in ihrem Abschnitt (wie der Changes-Baum), auch wenn der
+  Abschnitt kleiner gezogen ist.
+- [x] README-Bilder: `gradlew :vscode-look:demo` startet NetBeans dreimal mit frischem Userdir (Theme-Installation,
+  dunkel, hell) und einem Demo-Projekt (Kopie der Quellen als Maven-Projekt mit eigenem Git-Repo und Änderungen).
+  `DemoScenario` malt die Fenster offscreen (die IDE darf hinter anderen Fenstern liegen) nach `docs/media`:
+  PNGs und langsame GIFs (Bildfolge mit Haltezeiten). Ein Video (MP4) bräuchte einen Encoder wie ffmpeg; nicht
+  eingebaut.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.
@@ -495,7 +517,7 @@ E2E in-process (wie gitlogbeans: echte Swing-Komponenten und echte NetBeans-APIs
 
 E2E v2 (neu, für Abschnitt 2)
 - [x] In-process: `SideBarE2ETest`. Toggle per Klick, der Einzelmodus ersetzt den Bereich, der Mehrfachmodus stapelt,
-  Hover öffnet nur mit Option. Drag & Drop ändert die Reihenfolge und speichert sie.
+  Hover öffnet nie eine Ansicht. Drag & Drop ändert die Reihenfolge und speichert sie.
 - [x] In-process (in `SideBarE2ETest`): Abschnitte. Abschnitte klappen ein und aus, der Zustand wird gespeichert.
 - [x] Unit: `TextSearchTest` (Groß/klein, Wort, Regex, Globs, Binärerkennung), `GitChangesTest`
   (temporäres Repo: Status-Einteilung staged/changes, Stage, Unstage, Commit).
