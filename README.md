@@ -1,0 +1,39 @@
+# VS Code Look for Apache NetBeans
+
+A plugin for **Apache NetBeans** (tested with NetBeans 31, FlatLaf Dark and Light) that makes the IDE look and work
+like Visual Studio Code. It is not a VS Code extension: it installs into NetBeans as an NBM.
+
+## What it adds
+
+- **Theme**: VS Code Dark Modern and Light Modern colors for FlatLaf, Dark+ / Light+ editor syntax colors.
+- **Activity bar and side bar**: Explorer, Search, Source Control, Debugging, Services, Plugins. Sections can be
+  collapsed, resized, reordered, and dragged onto the activity bar to form their own view.
+- **Explorer**: projects with Git branch, sorting by name, project type, path or open order.
+- **Source Control**: changes as a list or a folder tree, stage / unstage / discard, all NetBeans Git actions in the
+  section menu.
+- **Search**: results as a folder tree with file icons and line numbers.
+- **Command palette**, **burger menu** instead of the menu bar, integrated **terminal**.
+- **Project windows**: open a project in its own window with activity bar, editor area, panel and status bar.
+- **Options** as a tree of all NetBeans option pages.
+
+Uninstalling or deactivating the plugin restores the original NetBeans look.
+
+## Install
+
+Download the `.nbm` from the releases and install it in NetBeans with *Tools › Plugins › Downloaded › Add Plugins…*.
+Restart NetBeans once after the first install.
+
+## Build
+
+The module builds inside [netbeans-plugin-collection](https://github.com/Chris2011/netbeans-plugin-collection)
+(`ide/vscode-look`):
+
+```
+gradlew :vscode-look:build        # unit tests and NBM
+gradlew :vscode-look:e2e          # end-to-end checks in a real NetBeans
+```
+
+## More
+
+- [SPEC.md](SPEC.md): full specification and test status (German).
+- [EXTENDING.md](EXTENDING.md): how other plugins add views to the activity bar and the explorer (German).

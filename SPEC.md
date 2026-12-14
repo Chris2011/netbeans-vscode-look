@@ -1,0 +1,517 @@
+# VS Code Look – Spezifikation
+
+Plugin für NetBeans 31 (FlatLaf Dark), das die IDE wie VS Code (Dark Modern) aussehen und sich verhalten lässt.
+Modul: `ide/vscode-look`, Code-Name `io.github.chris2011.netbeans.plugins.vscodelook`.
+
+Status: `[x]` fertig und geprüft · `[~]` gebaut, noch nicht im IDE geprüft · `[ ]` offen
+
+## 0. Grundregeln
+
+Status: `[x]` umgesetzt und getestet, `[~]` umgesetzt, nur teilweise geprüft, `[ ]` offen, `[—]` bewusst nicht
+umgesetzt (nur mit Hacks möglich), die Begründung steht dabei.
+
+- [x] Keine Reflection und keine Hacks. Kernmodule werden **nicht kopiert**, weil alle nötigen Teile öffentliche APIs haben:
+  Window System, Explorer-Views, Projects/Queries, `libs.git`, Diff, Options. Explorer, Suche und Source Control sind
+  deshalb eigene Views auf diesen APIs. Eine Kopie wäre nur nötig, wenn eine Funktion ausschließlich hinter Friend-APIs
+  läge (geprüft: nur die Favorites-API, Lösung über `config/Favorites`).
+- [x] **Deinstallieren oder Deaktivieren stellt den Urzustand her** (Abschnitt 4).
+- [x] **Hell und dunkel**: Jeder Theme-Key gibt es als `[dark]` (VS Code Dark Modern) und `[light]` (VS Code Light Modern).
+  FlatLaf wählt den passenden Satz, sobald in NetBeans zwischen FlatLaf Light und Dark gewechselt wird.
+
+## 1. Theme (FlatLaf + Editor-Farben)
+
+- [x] `config/LookAndFeel/FlatLaf.properties` mit der Palette von VS Code Dark Modern
+  (Chrome `#181818`, Editor `#1F1F1F`, Rahmen `#2B2B2B`, Akzent `#0078D4`, Text `#CCCCCC`).
+- [x] Editor-Tabs: inaktiv `#181818`, aktiv `#1F1F1F` mit blauer Linie oben. Panel-Tabs mit Unterstrich unten.
+- [x] Menüs, Buttons, Eingabefelder, Scrollbars (eckig, ohne Pfeile), Bäume (22 px), Tooltips, Output, Diff- und Git-Farben.
+- [x] Editor-Profil `FlatLafDark`: Syntax wie Dark+ (Keywords `#569CD6`, Strings `#CE9178`, Kommentare `#6A9955`,
+  Methoden `#DCDCAA`, Typen `#4EC9B0`, Variablen `#9CDCFE`). Dazu Auswahl, aktuelle Zeile und Zeilennummern.
+  Eigene Dateien für Java, JavaScript und PHP.
+- [x] Light: `[light]`-Keys mit der Palette von Light Modern (Chrome `#F8F8F8`, Editor `#FFFFFF`, Rahmen `#E5E5E5`,
+  Akzent `#005FB8`, Text `#3B3B3B`, Listenauswahl `#CCE4F7`, Textauswahl `#ADD6FF`). Erzeugt aus den Dark-Keys,
+  dazu gezielte Overrides (z. B. kein weißer Text auf heller Auswahl).
+- [x] Editor-Profil `FlatLafLight` mit Light+ (Keywords `#0000FF`, Steuerfluss `#AF00DB`, Strings `#A31515`, Kommentare `#008000`,
+  Zahlen `#098658`, Typen `#267F99`, Methoden `#795E26`, Variablen `#001080`).
+- [x] Die eigenen Komponenten (Activity Bar, Abschnitte, Suche, Source Control) nehmen ihre Farben aus `UIManager`
+  (`ActivityBar.*`, `SideBarSectionHeader.background`, `VSCodeLook.*`). Ohne diese Keys greift ein Fallback je nach
+  `nb.dark.theme`. Bei einem LaF-Wechsel zur Laufzeit folgen sie über `updateUI` und das Neuzeichnen.
+- [x] Das Plugin liefert die Dateien aus. Die Installation läuft einmal pro `ThemeInstaller.VERSION`.
+  Danach erscheint eine Benachrichtigung „Neustart“.
+- [x] UI-Schrift `defaultFont = 14 "Segoe UI"` (VS Code nutzt 13 px; NetBeans ist dichter, deshalb eine Stufe größer).
+  Theme-Version 3: bestehende Installationen bekommen die Datei beim nächsten Start.
+
+### 1.1 Abgerundete Panes (wie die aktuelle VS Code-Version)
+Vorlage: neues VS Code-Fenster (1.150): Seitenleiste, Editor, Panel und Secondary Side Bar sind Karten mit runden
+Ecken (Radius ~6 px) und ~4 px Abstand auf dem Fensterrahmen.
+- [x] `RoundedPanes`: eigener Rahmen für die Fenster-Container über die öffentlichen UI-Keys der NetBeans-Tabcontrol
+  (`TabbedContainer.view/editor/sliding.outerBorder`), keine Reflection. Gesetzt in `restored()`, bevor das Window
+  System die Panes baut; Deinstallation entfernt die Keys und aktualisiert die UI.
+- [x] Der Rahmen malt Lücke (Rahmenfarbe), Karte und 1 px Linie; der Inhalt beginnt innerhalb der Rundung und
+  verdeckt die Ecken nicht. Theme-Keys: `VSCodeLook.pane.frame`, `.background`, `.border`, `.arc` (12), `.gap` (2 je Seite).
+- [x] NetBeans' eckige Inhaltslinie (`TabbedContainer.*.contentBorder`) ist leer, sonst doppelte Linie in der Karte.
+- [x] Editor: die Editor-Tabs kommen aus `core.multitabs`, die die `TabbedContainer`-Keys nicht nutzen
+  (`Nb.ScrollPane.border`, unter FlatLaf null und von allen Scroll-Panes geteilt). Der nächste Vorfahr der
+  Editor-Fenster mit `BorderLayout` (Tab-Zeile + Inhalt) bekommt die Karte; erneut bei jedem Öffnen/Aktivieren
+  (`TopComponent.Registry`). Deinstallation setzt den vorigen Rahmen zurück. Das IDE-E2E prüft, dass er gefunden wird.
+- [x] Sichtprüfung: das IDE-E2E speichert `screenshot-dark.png` und `screenshot-light.png` des Hauptfensters.
+
+- [—] Java: `if`/`for`/`return` in `#C586C0` geht nicht: NetBeans meldet Steuerfluss-Keywords nicht als eigene
+  Token-Kategorie (alle Keywords sind `keyword`). Bewusst nicht umgesetzt (nur mit eigenem Java-Lexer möglich).
+
+## 2. Activity Bar + Seitenleiste (v2, wie VS Code)
+
+### 2.1 Grundprinzip
+- [x] **Eine Seitenleiste** (`SideBar`, eigene TopComponent in eigenem Mode `vscodeSideBar` links). Sie zeigt **Bereiche**
+  (Explorer, Suche, Source Control, Services). Standard: **immer genau ein Bereich**. Ein anderer Bereich ersetzt ihn.
+- [x] Option „Mehrere Bereiche gleichzeitig“ (aus = Standard): Die Bereiche stapeln sich als einklappbare Abschnitte.
+- [x] Die NetBeans-Fenster Projects, Files, Favorites und Services werden beim Aktivieren geschlossen (gemerkt) und bei
+  Deinstallation/Deaktivierung wieder geöffnet. Öffnet man eines später (Window → Projects, `Ctrl+1`), zeigt die
+  Seitenleiste stattdessen den Bereich. Es gibt keine doppelte Ansicht und keinen alten Explorer-Bereich links.
+- [x] Die Seitenleiste ist eine eigene Spalte ganz links (Mode `vscodeSideBar`, `permanent`, also leer unsichtbar).
+  Vor dem Öffnen dockt sie sich selbst ein, weil bei Modulen, die in ein bestehendes Layout kommen, sonst
+  der Editor-Bereich greift.
+- [x] **Keine zweite NetBeans-Spalte links**: Fenster in den Modes `explorer` und `navigator`, auch von Fremd-Plugins
+  wie „Opened Files“, wandern beim Start und beim späteren Öffnen als Tab in die Seitenleisten-Spalte.
+  Debugging und Navigator (Activity-Icons) nehmen dort im Einzelmodus den Platz des Bereichs ein, wie Run & Debug in VS Code.
+  Der Original-Mode wird gemerkt, und die Deinstallation stellt ihn wieder her.
+- [~] Die Seitenleiste ist nicht minimierbar, nicht abdockbar und nicht maximierbar
+  (`PROP_SLIDING_DISABLED`, `PROP_UNDOCKING_DISABLED`, `PROP_MAXIMIZATION_DISABLED`).
+  Ohne Minimieren gibt es **kein „−“ und keinen Sliding-Streifen links**. Zumachen = Toggle aus (Klick aufs aktive Icon
+  oder × am Tab).
+
+### 2.2 Activity Bar
+- [x] 48 px, SVG-Icons, eingefärbt je Zustand, Akzentlinie beim aktiven Element, Badge, Tooltip.
+- [x] **Klick = Toggle**: Ist der Bereich sichtbar, Seitenleiste zu. Sonst Seitenleiste auf mit diesem Bereich
+  (im Einzelmodus ersetzt er den vorigen).
+- [x] **Hover öffnet** (Option, Standard aus): Nach 400 ms Hover zeigt die Leiste den Bereich, ohne den Fokus zu nehmen.
+  Ist die Option aus, öffnet nur ein Klick.
+- [x] **Drag & Drop**: Icons per Maus verschieben. Die Reihenfolge wird gespeichert (Preferences).
+- [~] Badges: Source Control = Anzahl Änderungen, Explorer = ungespeicherte Dateien.
+
+Elemente
+| Icon | Bereich / Aktion | Typ |
+|---|---|---|
+| explorer | Explorer: Abschnitte Projects, Files, Favorites (einklappbar) | Bereich |
+| search | Suche (Eingabe + Ergebnisbaum im Bereich) | Bereich |
+| git | Source Control (Änderungen, Stage, Commit) | Bereich |
+| services | Services (Datenbanken, Server, …) | Bereich |
+| debug | Debugging-Fenster | NetBeans-Fenster (Toggle) |
+| testing | Test Results | NetBeans-Fenster in der Seitenleiste |
+| navigator | Navigator | NetBeans-Fenster (Toggle) |
+| plugins | Plugins (Installed, Updates, Available, Suche, lokale .nbm) | Bereich |
+| settings (unten) | Options | Aktion |
+
+### 2.3 Explorer-Bereich
+- [x] Abschnitte mit Kopfzeile (Pfeil, Titel in Großbuchstaben), einklappbar wie in VS Code. Offene Abschnitte teilen sich die Höhe.
+  Der Zustand wird gespeichert. Standard: Projects offen, Files und Favorites zu.
+- [x] **Projects**: logische Sicht der offenen Projekte (`LogicalViewProvider`). Aktualisiert sich bei `OpenProjects`-Änderungen.
+- [~] **Files**: physische Sicht der Projektordner (`DataObject.getNodeDelegate`).
+- [~] **Favorites**: Inhalt von `config/Favorites` (wo NetBeans die Favoriten speichert). Gelesen über die Datei-API,
+  weil die Favorites-API nur für Friends ist.
+- [~] Auswahl setzt die `activatedNodes` der Seitenleiste. Damit funktionieren Kontextmenü, Run/Build und andere Aktionen
+  wie im Original.
+
+### 2.3b Abschnitte verschieben (wie VS Code Views)
+- [x] Kopfzeile eines Abschnitts per Drag & Drop **hoch oder runter** im Bereich ziehen; blaue Einfügelinie zeigt die Stelle.
+- [x] In einen **anderen Bereich** ziehen: über dem Icon in der Activity Bar kurz halten (600 ms) öffnet den Bereich,
+  dann an die gewünschte Stelle fallen lassen. Fallen lassen direkt auf dem Icon hängt ihn dort ans Ende.
+- [x] Verschiebbar: Projects, Files, Favorites, Services und Abschnitte anderer Plugins (`VSCodeLook/ExplorerSections`).
+  Jeder hat einen Heimat-Bereich; die Anordnung steht je Bereich unter `sections.<view>`. Ein Abschnitt ohne Eintrag
+  (neu oder neues Plugin) erscheint in seiner Heimat. Der Inhalt (Baum) wird beim Verschieben weiterverwendet.
+- [x] Bereiche mit eigenem Inhalt (Suche, Source Control, Plugins) zeigen ihn als ersten, festen Abschnitt; verschobene
+  Abschnitte folgen darunter.
+- [x] Umsetzung ohne Hacks: Swing-DnD mit JVM-lokalem Flavor. Während des Ziehens liegt eine Drop-Ebene als Glass Pane
+  über dem Hauptfenster (Bäume mit eigenem DnD schlucken den Drop sonst); danach kommt die vorige Glass Pane zurück.
+- [x] Abschnitte in Source Control (Repositories, aktuelles Repository; Staged Changes, Changes) und Plugins (Updates,
+  Installed, Available) lassen sich im Bereich hoch/runter ziehen (`Sections.localOrder`, gespeichert unter `order.*`,
+  bleibt beim Neuaufbau). In andere Bereiche verschiebbar sind sie nicht: ihr Inhalt hängt am jeweiligen Bereich.
+
+### 2.4 Suche-Bereich
+- [x] Suchfeld, Schalter Groß/klein (Aa), ganzes Wort (ab), Regex (.*). Felder „files to include“ und „files to exclude“ (Globs).
+- [x] Gesucht wird in den offenen Projekten (Source Groups). Ausgelassen werden Dateien, die `VisibilityQuery` ausblendet,
+  nicht teilbare Dateien (`SharabilityQuery`, z. B. `target/`) und binäre oder große Dateien (> 2 MB).
+  Die Suche läuft im Hintergrund, eine neue Eingabe bricht die alte ab.
+- [~] Ergebnisbaum: Datei (Anzahl), darunter die Treffer-Zeilen. Klick öffnet die Datei an der Stelle.
+- [x] Ersetzen wie VS Code: › neben dem Suchfeld blendet die Ersetzen-Zeile ein; „Replace All“ (`Ctrl+Alt+Enter`)
+  mit Rückfrage, Kontextmenü „Replace All in File“. Wörtlich, mit Regex-Option `$1`-Gruppen. Offene Editoren werden
+  im Dokument geändert (Undo, ungespeichert), andere Dateien mit ihrem Encoding geschrieben (`TextReplace`).
+
+### 2.5 Source-Control-Bereich (Git über `org.netbeans.libs.git`)
+- [x] Ein Repository pro Projekt-Wurzel. Kopfzeile mit dem aktuellen Branch.
+- [~] Commit-Nachricht (mehrzeilig), Button **Commit** (`Ctrl+Enter`). Ist nichts gestaged, fragt ein Dialog, ob alle
+  Änderungen committet werden sollen (wie VS Code „Smart Commit“).
+- [x] Abschnitte **Staged Changes** und **Changes** mit Statusbuchstabe (M/A/D/U), farbig wie in VS Code.
+  Pro Zeile: Stage (+), Unstage (−), Verwerfen (↶, mit Bestätigung, bei untracked Dateien löschen).
+- [~] Klick auf eine Datei: Diff HEAD ↔ Arbeitskopie (`org.netbeans.api.diff`).
+- [~] Aktualisieren bei Dateiänderungen (rekursiver Listener mit Debounce) und beim Fokussieren. Das Badge zeigt die Anzahl der Änderungen.
+
+### 2.5b Plugins-Bereich (wie VS Code Extensions, über `org.netbeans.api.autoupdate`)
+- [x] Liste aus `UpdateManager` mit `TYPE.KIT_MODULE`: ein Eintrag pro Plugin, auch Fremd-Plugins (wie VS Code pro Extension).
+- [x] Suchfeld (filtert Name, Code-Name, Kategorie, Beschreibung). Buttons: Aktualisieren (lädt die Kataloge der Update Center neu)
+  und „…“ mit **Install from File (.nbm)…** und **Open Plugins Dialog**.
+- [x] Abschnitte **Installed** (n), **Updates** (n, nur wenn vorhanden) und **Available** (n), einklappbar.
+  Pro Zeile: Name, Version, eine Zeile Beschreibung, rechts die Hauptaktion (Install, Update, Disabled).
+  Klick auf die Hauptaktion führt sie aus, Rechtsklick zeigt alle Aktionen (Install, Update, Enable, Disable, Uninstall).
+- [~] Install und Update laufen über den Standard-Wizard von NetBeans (`PluginManager.openInstallWizard`: Lizenz,
+  Download, Neustart). Enable, Disable und Uninstall laufen direkt über `OperationSupport`, mit Rückfrage und
+  „Neustart nötig“, falls NetBeans ihn verlangt.
+- [x] **Lokal installieren**: `.nbm`-Dateien wählen → `UpdateUnitProviderFactory.create(name, File...)` → Wizard.
+- [~] Badge am Plugins-Icon zeigt die Anzahl der verfügbaren Updates.
+
+### 2.5c Test Results als Panel
+- [x] Test Results liegt wie Debugging und Navigator in der Seitenleisten-Spalte (VS Code: Testing).
+  Im Einzelmodus ersetzt es den Bereich. Der Original-Mode wird für die Deinstallation gemerkt.
+
+### 2.6 Options (Tools → Options → Appearance → VS Code Look)
+- [~] „Hover öffnet Bereiche“ (aus), „Mehrere Bereiche gleichzeitig“ (aus), „Reihenfolge zurücksetzen“.
+
+## 2b. Command Palette / Search Everywhere (ersetzt NetBeans Quick Search)
+
+Ziel: alles in der IDE finden und ausführen, so schnell wie möglich. Bedienung wie VS Code (`Ctrl+P`, `Ctrl+Shift+P`)
+und IntelliJ (`Shift Shift`). Eigene Implementierung, weil sich die Quick-Search-Provider von NetBeans nicht von außen
+aufrufen lassen (die Konstruktoren von `SearchRequest`/`SearchResponse` sind package-private).
+
+Öffnen
+- [~] **Suchfeld mittig in der Titelleiste** (Komponente im `Menu`-Layer, füllt die freie Breite, Feld zentriert,
+  Platzhalter = Hauptprojekt). Ein Klick öffnet die Palette im Modus „Alles“.
+- [x] `Ctrl+P` Dateien, `Ctrl+Shift+P` Befehle (`>`), `Shift` `Shift` alles, `Ctrl+I` alles (statt Quick Search).
+  Ein `KeyEventDispatcher` fängt die Tasten nur im Hauptfenster ab, also auch im Editor, wo `Ctrl+P` sonst
+  Parameter-Hinweise öffnet. Jede Tastengruppe lässt sich in den Options abschalten.
+- [~] Die NetBeans-Quick-Search in der Menüleiste wird per Layer ausgeblendet. Nach der Deinstallation ist sie wieder da.
+
+Palette
+- [x] Zentriertes Popup oben (wie VS Code), Eingabefeld + Ergebnisliste mit Abschnitten (Dateien, Befehle, Optionen, Symbole).
+  Treffer sind hervorgehoben, rechts stehen Shortcut oder Pfad.
+- [x] Präfixe: (keins) Dateien bzw. alles · `>` Befehle + Optionen · `#` Java-Typen und -Symbole · `:` Zeile im Editor ·
+  `%` Textsuche (Such-Bereich der Seitenleiste) · `?` Hilfe zu den Präfixen.
+- [x] **Mehrere Aktionen pro Treffer**: `Enter` = Standard. `→` oder `Ctrl+Enter` zeigt alle Aktionen des Treffers:
+  - Datei: Öffnen, im Explorer zeigen, Pfad kopieren.
+  - Befehl: Ausführen, Tastenkürzel zuweisen (Keymap), Namen kopieren.
+  - Option: Öffnen, Pfad kopieren.
+- [~] Leere Eingabe: zuletzt benutzte Treffer, im Dateimodus die offenen Editoren.
+- [x] `↑`/`↓`, `Enter`, `Esc` (zurück bzw. schließen), Klick. Fokusverlust schließt die Palette.
+
+Schnell
+- [~] Indexe im Hintergrund, nach „UI ready“ mit niedriger Priorität:
+  - Dateien über `java.nio`: Source Groups der offenen Projekte, ohne `.git`/`node_modules`/`target`/`build` und
+    nicht teilbare Ordner. Wird bei Datei- und Projektänderungen neu gebaut.
+  - Befehle aus `Actions/**`, Name aus dem Layer-Attribut `displayName` ohne Instanzieren, Menüpfad aus `Menu/**`,
+    Shortcut aus `Shortcuts` und `Keymaps`.
+  - Optionen aus `OptionsDialog/**` (Name, Schlüsselwörter, Pfad für `OptionsDisplayer.open`).
+- [x] Fuzzy-Matching wie VS Code: Teilfolge mit Bonus für Wortanfang, CamelCase, aufeinanderfolgende Zeichen und
+  Dateinamen. Die Top-N laufen über einen begrenzten Heap. Jede Eingabe bricht die laufende Suche ab.
+  Ziel: < 50 ms für 200.000 Dateien (`FuzzyTest.fastEnoughForBigProjects` prüft das).
+- [~] Java-Symbole über `ClassIndex` (`getDeclaredTypes`/`getDeclaredSymbols`, Scope Source) und `ElementOpen`.
+
+## 2c. Integriertes Terminal (pty4j + JediTerm)
+
+Grundlage: **pty4j** (echte Pseudo-Terminals, unter Windows ConPTY/WinPTY) und **JediTerm** (Terminal-Widget von
+JetBrains, xterm-Emulation, Farben, Maus, Scrollback). Das Terminal-Widget von NetBeans (`lib.terminalemulator`) ist
+friend-only und deshalb nicht nutzbar. JNA kommt aus NetBeans (`org.netbeans.libs.jna`). pty4j und JediTerm
+werden als `ext`-Jars im NBM mitgeliefert.
+
+Shells (Profile, automatisch erkannt)
+- [x] Windows: Command Prompt (`cmd.exe`), Windows PowerShell (`powershell.exe`), PowerShell 7 (`pwsh.exe`),
+  Git Bash, jede WSL-Distribution (`wsl -l -q`, Shell der Distribution), MSYS2/Cygwin-bash wenn vorhanden.
+- [x] Linux/macOS: Shells aus `/etc/shells` und `$SHELL` (bash, zsh, fish, sh, …).
+- [x] Remote: **SSH…** (Host abfragen, `ssh user@host` über den System-SSH-Client). Zuletzt benutzte Hosts
+  erscheinen als eigene Profile.
+- [x] Standard-Profil wählbar, Startordner = gewähltes Projekt bzw. Repository.
+
+UI (wie VS Code)
+- [x] Panel „Terminal“ unten (Output-Bereich). Oben rechts: **+** (neues Terminal mit dem Standard-Profil),
+  **▾** (Profil wählen), **Split** (Terminal daneben), **Mülleimer** (beenden).
+- [x] Rechts eine **Liste der Terminals** (bei mehr als einem), gruppiert nach Split-Gruppen. Klick wechselt,
+  Doppelklick oder F2 **benennt um**, Rechtsklick: Umbenennen, Split, Beenden.
+- [x] **Split**: zwei oder mehr Terminals nebeneinander in einer Gruppe (`JSplitPane`).
+- [x] `Ctrl+\`` blendet das Panel ein und aus. In der Palette: „Terminal: Create New Terminal (Profil)“, „Terminal: Split“,
+  „Terminal: Rename“, „Terminal: Kill“.
+- [x] Theme-Farben aus FlatLaf (hell und dunkel), Schrift = Editor-Schrift. Kopieren und Einfügen über `Ctrl+Shift+C/V`.
+
+Open in Terminal
+- [x] Ein ausgeblendetes Panel lässt die Shells laufen (wie VS Code); IDE-Ende und Deinstallation beenden sie.
+- [x] Source Control: Repository-Zeile → Rechtsklick „Open in Integrated Terminal“.
+- [x] Explorer: Kontextmenü von Projekten und Ordnern → „Open in Integrated Terminal“
+  (Action im Layer `Loaders/folder/any/Actions` und für Projekte).
+- [x] Palette: bei Dateien und Ordnern die Aktion „Open in Integrated Terminal“ (Ordner der Datei).
+
+## 2d. Source Control: Repository-Liste (wie VS Code)
+Die Liste erscheint ab zwei Repositories (wie VS Code).
+- [x] Oben der Abschnitt **Source Control Repositories**: ein Repository pro Zeile mit Name, Branch und Anzahl der
+  Änderungen. Klick wählt das Repository, darunter stehen Commit-Feld, Staged Changes und Changes des gewählten.
+- [x] Die Auswahl wird gespeichert. Rechtsklick auf ein Repository: Open in Terminal, Refresh.
+
+## 2e. Umbau, Matisse, Seitenleiste, Options-UI (umgesetzt)
+
+### 2e.1 Projektstruktur: Package by Feature, UI in Matisse
+- [x] Pakete nach Feature: `activitybar`, `sidebar`, `sidebar.sections`, `explorer`, `search`, `scm`, `plugins`,
+  `palette`, `palette.providers`, `terminal`, `theme`, `menu`, `titlebar`, `project`, `options`, `settings`, `contrib`,
+  `common` (Farben `Colors`, Fenster `Windows`, Icons), `e2e`. `Installer` bleibt im Wurzelpaket (Manifest).
+  Das Modul exportiert keine Pakete; `public` heißt nur „im Modul sichtbar“.
+- [x] Große Klassen zerlegt: Palette-Provider je eine Datei (`FileProvider`, `CommandProvider`, …), `ActivityItem`/`ActivityTab`,
+  `FileHit`/`LineHit`, `TerminalGroup`, Source Control in `ScmView` + `RepositoryList` + `ChangeList` + `ScmOpen`,
+  E2E in `E2EScenario` (Ablauf) + `E2ESupport` + Schrittgruppen (`ThemeSteps`, `SideBarSteps`, `ViewSteps`,
+  `PaletteSteps`, `TerminalSteps`, `LifecycleSteps`).
+- [x] **Matisse-Formulare** (`.form` + `initComponents()`), im GUI-Builder bearbeitbar. Prinzip: das Formular ist das
+  Gerüst (Aufbau, Texte, Platzhalter), die Logik füllt es nur noch (Daten, Farben aus dem Theme, Verhalten).
+  - Ansichten: `ActivityBar` (Spalten oben/unten), `SearchView`, `PluginsView`, `TerminalView`, `PalettePanel`.
+  - Bausteine: `Section` (Kopf + Inhalt, Kopf ist `SectionHeader`), `CommitBox`, `RepositoryPanel` (Commit-Feld + Listen).
+  - Listenzeilen (Renderer): `PaletteRenderer` (Text, rechts Kürzel oder Schalter als Karten), `PluginCell`,
+    `ChangeCell`, `RepositoryCell`.
+  - Dialoge/Seiten: `OpenProjectChoicePanel`, `SettingsPanel`, `SettingRow`.
+- [x] Layer-Instanzen mit `instanceClass`, Ressourcen über absolute Pfade, Tests in die Feature-Pakete verschoben.
+- [x] Activity Bar und Abschnitt sind jetzt Formulare (Gerüst); nur die selbst gezeichneten Teile bleiben Code:
+  die Icons (`ActivityTab`: Icon, Badge, Aktiv-Strich), der Abschnittskopf (`SectionHeader`, als Komponente im
+  Formular) und der Karten-Rahmen (`RoundedPanes`).
+
+### 2e.2 Seitenleiste: X statt Minus
+- [x] Das Minus der Tab-Zeile („Fenstergruppe minimieren“) blendet NetBeans nur global ein/aus (Branding-Schalter
+  `Mode.Sliding.Enabled`, Systemeigenschaft für die Tab-Breite) – pro Bereich gibt es keine öffentliche Einstellung.
+  Ohne Hacks: Minimieren schließt die Seitenleiste ganz (wie X und Activity Bar), kein schmaler Streifen mehr; ein
+  minimierter Zustand aus einer früheren Sitzung wird aufgehoben. E2E: „minimizing the side bar closes it“.
+- [—] Das Minus selbst bleibt sichtbar: nur global per Branding abschaltbar (`Mode.Sliding.Enabled`), was alle
+  Fenster beträfe und für ein Plugin nur mit Hacks ginge.
+
+### 2e.3 Neue Options-UI und settings.json
+- [x] Tools › Options › Appearance › VS Code Look: Suche oben, Kategorien als Baum links, alle Einstellungen rechts
+  (Titel, Beschreibung, Key), Suche über alle Kategorien, geänderte Einstellungen mit farbigem Rand und ↺ zum
+  Zurücksetzen, Ja/Nein als Kontrollkästchen, Auswahl als Liste, Text als Feld. Übernehmen erst mit Apply/OK.
+- [x] Gespeichert in `config/VSCodeLook/settings.json`, nach Kategorien gegliedert (`sideBar`, `titleBar`,
+  `keyboard`, `projects`, `terminal`), UI-Zustand (aufgeklappte Abschnitte, Reihenfolge, Layout) unter `state`.
+  `JsonPreferences` ist eine `java.util.prefs`-Implementierung: bestehender Code und Listener bleiben gleich.
+  Handänderungen an der Datei wirken sofort. Alte NbPreferences-Werte werden beim ersten Start übernommen.
+  Lesen über das öffentliche `org.netbeans.libs.json_simple`. Deinstallation lässt settings.json stehen.
+- [x] `SettingsRegistry`: jede Einstellung einmal beschrieben; daraus Baum, Seite, JSON-Gliederung und
+  Palette-Schalter („Preferences: Side Bar: Hover Opens Views“ …). Palette: „Open VS Code Look Settings (JSON)“.
+
+### 2e.4 Command Palette
+- [x] `Ctrl+Shift+P` setzt `> ` mit Cursor dahinter, nichts markiert (FlatLaf `selectAllOnFocusPolicy=never`).
+- [x] Suchleiste in der Titelleiste: an der Fenstermitte ausgerichtet; E2E prüft sichtbar + mittig. Ursache des
+  Verschwindens war das Burger-Menü (☰ hängte geteilte Layer-Instanzen aus der Titelleiste), behoben.
+
+### 2e.5 Doppelte Rahmen
+- [x] Keine Linie mehr rechts an der Activity Bar und unter der Tab-Zeile (`TabbedContainer.*.tabsBorder` leer);
+  Inhaltsrahmen in Karten leer. Linien nur noch an den Kartenrändern.
+
+### 2e.6 Titelleiste: Name in der Suchleiste
+- [x] Die Titelleiste zeigt keinen Titel mehr (FlatLaf `JRootPane.titleBarShowTitle=false`); der Fenstertitel selbst
+  bleibt NetBeans' eigener (Taskleiste, Alt+Tab). Die Suchleiste in der Mitte zeigt „Apache NetBeans IDE 31 – Search“,
+  der Tooltip das offene Projekt. Deinstallation zeigt den Titel wieder.
+
+## 2g. Runde: Theme-Reparatur, Start, Hover, Abschnitte, Optionen
+- [x] **Theme kommt wieder**: Installiert gilt nur noch, wenn unsere `FlatLaf.properties` (Kennzeile
+  „Installed by the "VS Code Look" plugin“) wirklich da ist. Hat NetBeans' FlatLaf-Dialog oder „Reset to FlatLaf …“
+  sie ersetzt, spielt der nächste Start sie neu ein (vorher blieb die IDE im normalen FlatLaf, nur die Activity Bar
+  dunkel). Palette: „Theme: Reinstall VS Code Look Theme“.
+- [x] **Start ohne sichtbaren Umbau**: Aufbau in `WindowSystemListener.afterLoad` (nach dem Laden des Fensterlayouts,
+  bevor das Hauptfenster erscheint); „UI ready“ holt nur Fehlendes nach. Jeder Schritt ist idempotent und wird
+  gemessen (messages.log: „VS Code Look ready …“). Bremse gefunden und entfernt: das Einrahmen der Editoren erzeugte
+  über `Mode.getTopComponents()` alle wiederhergestellten Editoren (4,7 s) – jetzt nur offene Fenster.
+  Eingeklappte Abschnitte (Files, Favorites, …) bauen ihren Inhalt erst beim ersten Aufklappen (`LazyContent`).
+- [x] **Menüs luftiger**: `MenuItem/Menu/CheckBoxMenuItem/RadioButtonMenuItem.margin = 7,12,7,12` (auch im ☰-Menü).
+- [x] „Reset Open Project Choice“ ist kein Menüeintrag mehr (Einstellung „Projects › Open Project In“ mit ↺).
+- [x] **Hover legt die Ansicht über den Editor** (`SideBarOverlay`, Ebene `PALETTE_LAYER` neben der Activity Bar),
+  statt das Layout zu verschieben; Klick außerhalb oder Esc schließt; Klick aufs Icon dockt sie an.
+- [x] **Alle Abschnitte ziehbar**, auch Source Control („Repositories“, „Changes“) und Plugins („Updates“,
+  „Installed“, „Available“): ihre Controller füllen feste Panels, die Abschnitte gehören zur normalen
+  Abschnittsverwaltung (Heimat Source Control/Plugins). Titel mit Zählern/Branch aktualisieren sich live.
+- [x] **Neuer Options-Dialog für alle NetBeans-Optionen** (Tools › Options): links ein Baum aller Kategorien und
+  Unterseiten (was NetBeans als Tabs zeigt, ist hier ein eigener Knoten), rechts die gewählte Seite mit Titel, Suche
+  über Titel und Stichwörter. Kategorien/Seiten aus dem Layer `OptionsDialog` (`OptionsCategory`, `AdvancedOption`,
+  öffentliche Options-SPI), Controller erst beim Anzeigen, gemeinsames Master-Lookup wie in NetBeans, OK/Apply/Cancel.
+  „Classic Options…“ öffnet NetBeans' Dialog. Formular `OptionsDialogPanel`.
+- [x] „Open in New Window“ in derselben Instanz: Projekt-Fenster (Abschnitt 3).
+
+## 2h. Runde: Änderungsbaum, Terminal-Optik, Explorer
+- [x] **Source Control**: „Staged Changes“ und „Changes“ sind die Oberknoten **eines** Baums im Commit-Bereich
+  (`ChangeTree`), keine eigenen Abschnitte. Klick auf eine Datei zeigt den Diff; Kontextmenü je Datei (öffnen, Diff,
+  stagen/unstagen, verwerfen) und je Gruppe (alle stagen/unstagen/verwerfen mit Rückfrage); Aufklappzustand gemerkt.
+- [x] **Terminal**: Zeichen haben keinen eigenen Hintergrund mehr – Zellen, Terminalfläche und Widget nutzen dieselbe
+  Farbe (Theme-Key `VSCodeLook.terminal.background/foreground`, sonst die Panelfarbe des LaF), also heller Text auf
+  dunkel bzw. dunkler auf hell je nach Theme. Über dem Terminal der Text-Cursor (I-Beam). Werkzeugleiste mit
+  18-px-SVG-Icons (`add`, `chevron-down`, `split`, `trash`) statt kleiner Zeichen.
+- [x] **Explorer**: Projekte zeigen wieder das Versionslabel wie NetBeans' Projects-Fenster (Git: Branch, z. B.
+  `[main]`) – `VcsNameNode` geht über den Dateisystem-Dekorator (`FileSystem.getDecorator().annotateNameHtml`) und
+  zeichnet bei Statusänderungen neu. Der Abschnitt zeigt die Anzahl offener Projekte („Projects  2“).
+- [x] **Projekt-Fenster** (Abschnitt 3) im echten IDE getestet; Ursache des ersten Fehlschlags: eine DOCTYPE-Zeile
+  im Modus-XML, die NetBeans nicht auflöst (gespeicherte Modi haben keine).
+
+## 2i. Größere Icons, Scrollbars wie NetBeans
+- [x] Scrollbars: Breite, Rundungen und Abstände wieder FlatLaf-Standard (Theme v7); nur Farben bleiben VS-Code-artig.
+  Gewünscht war größere Schrift und Icons, nicht dickere Scrollbars.
+- [x] Haupt-Werkzeugleiste mit 24-px-Icons (NetBeans' eigene Einstellung `ToolbarPool.setPreferredIconSize`, alter
+  Wert kommt beim Deinstallieren zurück).
+- [x] Abschnitts-Chevrons und Such-Ersetzen-Umschalter als 16-px-SVG statt Textzeichen; Burger-Menü 20 px,
+  Palette-, Terminal- und Repository-Icons 18 px, Lupe im Suchfeld als SVG, Options-Baum 20 px.
+
+## 2j. Abschnitte, Änderungsbaum, Kopf-Aktionen
+- [x] **Datei-Icons von NetBeans** überall, wo Dateien gelistet sind: Änderungen, Suchergebnisse, Palette
+  (`FileIcons`: Knotenicon des DataObjects, je Endung gecacht; gelöschte Dateien über einen leeren Platzhalter in
+  einem Speicher-Dateisystem). Ordner mit NetBeans' Ordnericon (offen/zu).
+- [x] **Änderungsbaum verschachtelt**: Ordner als Knoten, Ketten einzelner Ordner zusammengefasst („a/b/c“, wie
+  VS Code), Ordner zuerst, jeder Ordner zuklappbar (gemerkt), Kontextmenü auf Ordnern (stagen/unstagen/verwerfen).
+  „View as List/Tree“ als Kopf-Aktion.
+- [x] **Abschnitts-Layout** eigenes `StackLayout`: zugeklappte Abschnitte sind nur ihr Kopf, der letzte offene
+  nimmt den Rest – kein Loch über den Köpfen mehr. **Größe ziehen**: die obere Kante jedes Kopfs (5 px, Cursor ↕)
+  verschiebt Platz zwischen dem offenen Abschnitt darüber und dem darunter (Minimum 48 px, Größe pro Abschnitt
+  gespeichert). Zwischen Abschnitten eine 1-px-Trennlinie.
+- [x] **Caret** im Kopf: 18-px-SVG, auf die Großbuchstaben zentriert.
+- [x] **Kopf-Aktionen** (VS Code „view title actions“): beim Überfahren eines offenen Abschnitts rechts Icon-Buttons
+  und „…“ mit Menü. Projects: New Project, Open Project, Collapse All; „…“: Sort By (Name/Path/Open Order), Open
+  Recent, Project Groups, Close All. Files: Collapse All, Sort By. Andere Explorer-/Services-Abschnitte: Collapse All.
+  Repositories: Refresh; „…“: Sort By (Discovery Time/Name/Path), Clone. Changes: Commit, Refresh, View as
+  List/Tree; „…“: **alle Git-Aktionen von NetBeans** für das gewählte Repository (Pull, Push, Clone, Checkout,
+  Fetch; Untermenüs Commit, Changes, Pull/Push, Branch, Remote, Stash, Tags, History; Repository-Konfiguration,
+  Git-Ausgabe) – NetBeans' eigene Aktionen aus `Actions/Git`, mit dem Repository-Ordner als Kontext.
+  Plugins: Check for Updates / Refresh; „…“: Install from File, Plugin Manager.
+- [x] **Burger-Menü**: der Abstand dahinter war NetBeans' `Menu/Spacer` (Glue vor der Schnellsuche), den FlatLaf's
+  Menüleisten-Layout auch unsichtbar breit macht; im Burger-Modus per `Box.Filler.changeShape` auf 0, sonst Originalform.
+
+## 2k. Runde: Scrollbars, Projekt-Fenster komplett, Aktionen, Menüs, Terminal, Suche
+- [x] **Scrollbars wie FlatLaf**: keine Scrollbar-Einträge mehr im Theme außer der Breite. Ursache des „fetten“
+  Aussehens: die Schrift 14 lässt FlatLaf die ganze UI um 1,25 skalieren (Breite 10 → 13 px); `ScrollBar.width = 8`
+  ergibt wieder die originalen 10 px (E2E misst 10 px).
+- [x] **Sort By Project Type** (Projects/Files): nach Projektart (Maven, Gradle, Ant, …), dann Name.
+- [x] **Projekt-Fenster wie das Hauptfenster**: Editorbereich nur für Dateien (kein Projekt-Tab; ohne offene Datei
+  ein VS-Code-artiger Leer-Hinweis `EmptyEditor`, der beim Öffnen einer Datei geht und nach der letzten wiederkommt),
+  Statusleiste (Git-Branch, NetBeans-Statustext, Ln/Col des Editors im Fenster), **Panel-Fenster** unten angedockt
+  (zweiter getrennter NetBeans-Bereich, wandert und skaliert mit; Entscheidung des Nutzers, da NetBeans je schwebendem
+  Fenster nur einen Tab-Bereich kennt): Output, Notifications, Debugging, Test Results, Navigator usw. Schließen des
+  Projekt-Fensters schließt das Panel, dessen Fenster gehen vorher an ihren Platz im Hauptfenster zurück.
+- [x] **Projekt-Aktionen (Rename, Move, Copy) nie mehr deaktiviert**: Ursache war ein Timing-Problem – das
+  Kontextmenü holte den Kontext vom umgebenden Fenster, dessen aktivierte Knoten erst nach dem (asynchronen)
+  Fokuswechsel gesetzt wurden. Der Baum ist jetzt selbst der Kontext (`Lookup.Provider` über
+  `ExplorerUtils.createLookup`, wie NetBeans' Projects-Fenster) und hat Copy/Cut/Paste/Delete in seiner ActionMap.
+- [x] **Untermenüs, Rückweg**: `SubMenuReturn` hält Mausbewegungen im Elternmenü zurück, solange ein tieferes
+  Untermenü offen ist und die Maus fährt (öffentliche `EventQueue.push`, wie FlatLaf's Sicherheits-Dreieck); gewählt
+  wird erst das Element, auf dem die Maus ruht (90 ms, höchstens 400 ms).
+- [x] **Terminal-Farben**: JediTerm nimmt für Zeichen `getDefaultStyle()` (Vorgabe schwarz auf weiß) – jetzt
+  überschrieben mit den Theme-Farben.
+- [x] **Suchergebnisse als Baum**: Projekt → Ordner (Ketten zusammengefasst) → Dateien mit NetBeans-Icons und
+  Trefferzahl → Trefferzeilen mit Zeilennummer vorne.
+- [x] **Abschnitt auf die Activity Bar ziehen** (freie Fläche zwischen/unter den Icons, Einfügelinie): er wird eine
+  eigene Ansicht mit eigenem Icon – dem Icon der Gruppe, aus der er kam – und seinem Titel (`CustomViews`, in den
+  Einstellungen gespeichert). Weitere Abschnitte lassen sich hineinziehen; verlässt der letzte die Ansicht, geht sie.
+- [x] **Options-Baum**: Namen ohne Mnemonic-`&`. Bekannte Grenze: Stellen in NetBeans, die Optionen über die
+  öffentliche API `OptionsDisplayer` öffnen (Links, „Configure…“-Buttons), öffnen den alten Dialog – die Klasse ist
+  `final` und ohne Erweiterungspunkt.
+
+## 2f. Bauprozess (GitHub Actions)
+- [x] `.github/workflows/vscode-look-release.yml`: bei jedem Push auf `main`, der `ide/vscode-look/**` ändert (oder per
+  Hand): JDK 21, NetBeans 31 als ZIP (mit Cache; die Tests brauchen daraus SVG-Loader, JGit, JNA wie lokal),
+  Unit- und In-process-Tests unter `xvfb-run`, `packageNbm`, Changelog, Artefakt-Upload (NBM, Changelog,
+  Testbericht), GitHub-Release `vscode-look-v<Lauf-Nr.>` mit NBM und `CHANGELOG.md` (Muster wie `nbm-release.yml`).
+- [x] `.github/scripts/changelog.sh`: Commits des Modulpfads seit dem letzten `vscode-look-v*`-Tag, gruppiert nach
+  Conventional Commits (`feat` → Features, `fix` → Fixes, Rest → Other changes). Ergebnis: `RELEASE_NOTES.md`
+  (Release-Text) und `CHANGELOG.md` (alle Releases). Getestet in einem Wegwerf-Repo.
+- [—] Das IDE-E2E läuft nicht in CI (startet NetBeans dreimal mit Userdir-Kopie, ~6 min, braucht Desktop): lokal mit
+  `gradlew :vscode-look:e2e`.
+
+## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
+
+- [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.
+  Das Original wird nur ausgeblendet (`_hidden`) und kehrt bei der Deinstallation automatisch zurück.
+- [~] Die Action zeigt den NetBeans-Projektwähler (`ProjectChooser.projectChooser()`).
+- [~] Ist schon ein Projekt offen, erscheint ein Dialog:
+  - Titel „Open Project“, Frage-Icon.
+  - Text: „Open the project in this window, or in a new window?“
+  - Checkbox „Remember my choice“.
+  - Buttons: **This Window** (Standard), **New Window**, **Cancel**.
+- [x] **This Window**: alle offenen Projekte schließen (`OpenProjects.close`), das neue öffnen und als Hauptprojekt setzen.
+- [x] **New Window** in derselben Instanz (`ProjectWindows`): das Projekt öffnet zusätzlich (die anderen bleiben offen)
+  und bekommt ein eigenes Fenster – ein getrennter Editor-Modus von NetBeans' Fenstersystem
+  (`WindowManager.createModeFromXml`, öffentlich). Erster Tab ist der Projektbaum (`ProjectTreeWindow`, Auswahl steuert
+  die Kontextaktionen), jedes Dokument des Projekts öffnet dort, egal von wo. Projekt schließen schließt das Fenster.
+  Die Fenster bleiben über einen Neustart (Zuordnung in settings.json `state`). Keine zweite NetBeans-Instanz mehr.
+- [—] Ein zweites komplettes Hauptfenster (Activity Bar, Seitenleiste, eigene Projektmenge) ginge nur mit einer
+  umgebauten Kopie von `core.windows`; offene Projekte, Hauptprojekt, Auswahl, Output und Debugger sind in NetBeans
+  ohnehin je Instanz global.
+- [~] Mit „Remember my choice“ wird nicht mehr gefragt. Zurücksetzen per Action **Tools → Reset „Open Project“ Choice**.
+- [x] **File › Open Recent Project** und das Projekte-Kontextmenü: eigene Aktion (`OpenRecentProjectAction`, Liste
+  über die öffentliche API `RecentProjects`) ersetzt NetBeans' Eintrag per Layer; Klick fragt wie Open Project.
+- [—] Welcome Screen (Dashboard): öffnet Projekte über eigene, nicht öffentliche Aktionen; ohne Hacks nicht änderbar.
+
+**Projekt-Fenster als VS-Code-Fenster** (Runde 2j):
+- [x] Menüleiste mit Burger-Menü (NetBeans' Menüs, aus der Hauptleiste geliehen) und Suchfeld; die Command Palette
+  öffnet über dem aktiven Projekt-Fenster.
+- [x] Activity Bar und Side Bar links: Explorer zeigt das eigene Projekt; Search, Source Control, Services, Plugins
+  sind die Ansichten des Hauptfensters (wandern hinüber, solange sie dort gezeigt werden). Breite per Kante ziehbar.
+- [x] NetBeans-Fenster der Activity Bar (Debugging, Test Results, Navigator) öffnen als Tabs im Projekt-Fenster.
+- [x] **Panel-Fenster folgen als Tabs** (Entscheidung des Nutzers): Output, Notifications und alle anderen Fenster
+  des unteren Bereichs wandern als Tab ins Projekt-Fenster, wenn sie dort geöffnet/aktiviert werden, und zurück an
+  ihren Platz, wenn sie aus dem Hauptfenster benutzt werden. Grund: diese Fenster gibt es in NetBeans nur einmal,
+  und ein schwebendes NetBeans-Fenster hat nur einen Tab-Bereich (keine Teilung Editor/Panel).
+
+## 4. Deinstallation / Deaktivierung
+
+- [x] `ModuleInstall.uninstalled()` entfernt die Activity Bar aus dem Hauptfenster (ohne Neustart).
+- [x] Die Theme-Dateien werden zurückgesetzt. Der erste Install sichert Originaldateien in `config/VSCodeLook/original/`.
+  Für eine Datei, die vorher nicht da war, legt er einen `.absent`-Marker an. Restore kopiert die Originale zurück,
+  löscht die Plugin-Dateien und dann `config/VSCodeLook/`.
+- [~] Danach erscheint die Benachrichtigung „Neustart“ (das LaF wird nur beim Start gelesen).
+- [x] Die Layer-Änderungen (Action-Ersatz) verschwinden automatisch mit dem Modul.
+
+## 5. Tests
+
+Letzter Lauf (2026-12-14, + Runde 2k): Unit + In-process alle grün (`gradlew build`), IDE-E2E 55/55 PASS im Gesamtlauf; der danach ergänzte Schritt „Abschnitt auf die Activity Bar“ einzeln: PASS.
+Davor (2026-12-14, + Runde 2j und Projekt-Fenster-Rahmen): Unit + In-process 79/79 grün, IDE-E2E 51/52 PASS im Gesamtlauf; der eine Fehlschlag (Burger-Abstand) behoben und einzeln nachgeprüft: PASS.
+Davor (+ größere Icons, Scrollbars wieder Standard): 74/74, IDE-E2E 49/49.
+Davor (+ Projekt-Fenster, Änderungsbaum, Terminal-Optik, Explorer-Branch/Anzahl): 74/74, IDE-E2E 48/48.
+Davor (+ Theme-Reparatur, früher Aufbau, Hover-Overlay, Options-Dialog): Unit + In-process 71/71 grün, IDE-E2E 45/45 PASS.
+Davor (+ Ersetzen, Recent Project, Abschnittsreihenfolge): Unit + In-process 68/68 grün, IDE-E2E 42/42 PASS.
+Davor (+ Umbau nach Features, Matisse, Options-UI): Unit + In-process 60/60 grün, IDE-E2E 41/41 PASS.
+Davor (2026-12-14, + Terminal, runde Panes, Abschnitte verschieben): Unit + In-process 53/53 grün, IDE-E2E 38/38 PASS.
+Davor (2026-12-13, + Plugins/Test-Panel): Unit + In-process-E2E 21/21 grün, IDE-E2E 24/24 PASS.
+Davor (v2 + Light): Unit + In-process-E2E 18/18 grün (inkl. `ThemeParityTest`: jeder Dark-Key und jede
+Dark-Editor-Datei hat ein Light-Gegenstück). `gradlew :vscode-look:e2e` 21/21 PASS über drei Starts:
+1. Installation, 2. Dark aktiv, 3. `--laf FlatLightLaf`: Light aktiv, danach Deinstallation.
+
+Unit-Tests (`gradlew :vscode-look:test`)
+- [x] `TextReplaceTest` (wörtlich mit `$`/`\`, Regex-Gruppen, Datei schreiben), lokale Abschnittsreihenfolge in
+  `SectionLayoutTest`; IDE-E2E „search: Replace All changes the file in the open project“.
+- [x] `SectionLayoutTest`: Heimat-Bereiche, Sortieren, Verschieben und zurück, unbekannte Keys, eigener Inhalt zuerst,
+  Drop-Ziel unter dem Zeiger (Stapel, Index, Einfügelinie). IDE-E2E: Favorites nach oben, nach Source Control und
+  zurück, Drop-Ziel auf dem Activity-Bar-Icon; Schrift 14; Panes mit Karten-Rahmen.
+- [x] Terminal: `TerminalProfilesTest` (`wsl -l -q` UTF-16 mit BOM, `/etc/shells`, Windows-Profile, SSH-Hosts),
+  `TerminalSessionTest` (echte Shell im pty4j-Pseudo-Terminal, `echo` erscheint im JediTerm-Bildschirm),
+  `TerminalPanelE2ETest` (neu, Split in dieselbe Gruppe, Liste, Umbenennen, Beenden), `ScmRepositoriesTest`
+  (gemerktes Repository, sonst das erste).
+- [x] IDE-E2E Terminal: Shell startet im Projektordner, `echo` und `cd` erscheinen; Split, Umbenennen, Aus-/Einblenden
+  behalten die Shells; `openIn` öffnet im Repository; Kontextaktionen für Ordner und Projekte sind registriert.
+- [x] `ThemeInstallerTest`: Installation schreibt alle Dateien mit den Attributen und sichert die vorhandenen.
+- [x] `ThemeInstallerTest`: Restore stellt das Original wieder her und löscht Dateien, die vorher fehlten.
+  Eine zweite Installation überschreibt das gesicherte Original nicht.
+- [x] `ActivityBarTest` (UI, braucht ein Display): jedes Element bekommt 48×48 px und zeichnet sein Icon.
+- [x] ~~`OpenProjectChoiceTest`~~: braucht die Projects-UI-Implementierung, deshalb im IDE-E2E (Schritt 4) abgedeckt.
+
+E2E in-process (wie gitlogbeans: echte Swing-Komponenten und echte NetBeans-APIs, braucht ein Display; `src/test/.../e2e/`)
+- [x] `ActivityBarE2ETest`: echte TopComponent (das Window System der Unit-Tests hat keine Modes,
+  deshalb prüft das IDE-E2E das Zuklappen ganzer Modes). Klicks per MouseEvent auf die Tabs. Geprüft werden:
+  Öffnen, Fokussieren, Zuklappen der ganzen Seitenleiste, Wiederherstellen, Aktiv-Markierung und
+  das Badge bei einer geänderten Datei.
+- [x] `OpenProjectE2ETest` (in-process): Dialog-Inhalt, Knopf → Entscheidung, gemerkte Wahl, leeres Recent-Menü.
+  IDE-E2E: Open Project und Open Recent Project sind im Layer ersetzt.
+- [x] ~~`UninstallE2ETest`~~ → im IDE-E2E (Schritt 5). Install, dann `uninstalled()`. Danach sind die Leiste weg und die Konfiguration gleich dem Original.
+
+E2E v2 (neu, für Abschnitt 2)
+- [x] In-process: `SideBarE2ETest`. Toggle per Klick, der Einzelmodus ersetzt den Bereich, der Mehrfachmodus stapelt,
+  Hover öffnet nur mit Option. Drag & Drop ändert die Reihenfolge und speichert sie.
+- [x] In-process (in `SideBarE2ETest`): Abschnitte. Abschnitte klappen ein und aus, der Zustand wird gespeichert.
+- [x] Unit: `TextSearchTest` (Groß/klein, Wort, Regex, Globs, Binärerkennung), `GitChangesTest`
+  (temporäres Repo: Status-Einteilung staged/changes, Stage, Unstage, Commit).
+- [x] IDE-E2E-Schritte: Seitenleiste statt NetBeans-Explorer, Bereich wechseln, Suche findet Text in Projekt a,
+  Source Control zeigt eine Änderung in einem Git-Projekt, Deinstallation öffnet die NetBeans-Fenster wieder.
+
+E2E im echten IDE (`gradlew :vscode-look:e2e`)
+- [x] Der Task baut das Modul und kopiert das Userdir (Standard `%APPDATA%/NetBeans/31`, `-Pe2eUserdirTemplate=`)
+  nach `%TEMP%/vscodelook-e2e`, ohne Caches, Logs, Lock, Projektliste, Plugin-Zustand und `confirmexit`.
+  Dann startet er NetBeans mit `--jdkhome <install>/jdk` und `-J-Dvscodelook.e2e=<result.txt>`.
+- [x] Ist die Property gesetzt, spielt das Modul nach „UI ready“ ein Szenario durch:
+  1. Leiste im Hauptfenster vorhanden, alle Elemente sichtbar (48×48).
+  2. Theme-Dateien installiert, `UIManager` liefert `ActivityBar.background = #181818`.
+  3. Projects-Klick: öffnet und fokussiert. Zweiter Klick: Seitenleiste zu. Dritter Klick: wieder da.
+  4. Projekt-öffnen-Dialog mit gemerkter Wahl „This Window“: die alten Projekte sind zu, das neue ist offen.
+  5. Modul per `uninstalled()`-Pfad deaktivieren: Leiste weg, Konfigurationsdateien gleich dem Original.
+  Es schreibt jeden Schritt als `PASS`/`FAIL <grund>` nach `result.txt` und beendet NetBeans.
+- [x] Der Task wartet auf `result.txt` (Timeout 10 min pro Start) und schlägt bei einem `FAIL` fehl.
+- [~] Manuell in der Test-Instanz (`%TEMP%\nb-vscode-test`): Optik mit Screenshots, Vergleich zu VS Code.
