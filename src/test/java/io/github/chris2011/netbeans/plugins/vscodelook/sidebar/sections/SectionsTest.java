@@ -1,0 +1,105 @@
+package io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections;
+
+import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.util.Arrays;
+import java.util.List;
+import javax.swing.JMenu;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+/** Stack of sections: no gaps when collapsing, resizing at the header edge, header menus (SPEC.md 2j). */
+public class SectionsTest {
+
+    @Before
+    @After
+    public void clean() throws Exception {
+        Settings.prefs().clear();
+    }
+
+    private static JPanel content(int h) {
+        JPanel p = new JPanel();
+        p.setPreferredSize(new java.awt.Dimension(100, h));
+        return p;
+    }
+
+    private static Sections stack(Section[] out) {
+        Sections s = new Sections(false);
+        out[0] = s.addFixed("a", "A", content(60), true);
+        out[1] = s.add("b", "B", content(300), true);
+        s.setSize(200, 500);
+        s.doLayout();
+        return s;
+    }
+
+    @Test
+    public void collapsingTheLastOpenSectionLeavesNoGapAbove() {
+        Section[] s = new Section[2];
+        Sections stack = stack(s);
+        stack.setExpanded(s[1], false);
+        stack.doLayout();
+        assertEquals("first section at the top", 0, s[0].getY());
+        assertEquals("headers follow each other", s[0].getY() + s[0].getHeight(), s[1].getY());
+        assertEquals("the last open section takes the rest", 500, s[0].getHeight() + s[1].getHeight());
+    }
+
+    @Test
+    public void draggingTheEdgeMovesRoomBetweenNeighbours() {
+        Section[] s = new Section[2];
+        Sections stack = stack(s);
+        int a = Sections.contentHeight(s[0]);
+        int b = Sections.contentHeight(s[1]);
+        assertTrue("the sash is the top edge of the lower header", stack.onSash(s[1], 1));
+        assertFalse("the first header has nothing above", stack.onSash(s[0], 1));
+        stack.resizeAt(s[1], 40); // without freeze: no start sizes, nothing happens
+        stack.doLayout();
+        assertEquals(a, Sections.contentHeight(s[0]));
+        // as the mouse does it: press (freeze), drag, layout
+        java.awt.event.MouseEvent press = new java.awt.event.MouseEvent(s[1].header, java.awt.event.MouseEvent.MOUSE_PRESSED,
+                0, 0, 10, 1, 10, 1, 1, false, java.awt.event.MouseEvent.BUTTON1); // y = 1: on the sash
+        for (java.awt.event.MouseListener l : s[1].header.getMouseListeners()) {
+            l.mousePressed(press);
+        }
+        stack.resizeAt(s[1], 40);
+        stack.doLayout();
+        assertEquals(a + 40, Sections.contentHeight(s[0]));
+        assertEquals(b - 40, Sections.contentHeight(s[1]));
+        stack.resizeAt(s[1], -1000);
+        stack.doLayout();
+        assertEquals("never smaller than the minimum", Sections.MIN, Sections.contentHeight(s[0]));
+    }
+
+    @Test
+    public void menusSkipMissingActionsAndExtraSeparators() {
+        JPopupMenu menu = new JPopupMenu();
+        HeaderActions.fill(menu, Arrays.asList(HeaderActions.SEPARATOR, HeaderActions.action("One", null, () -> { }),
+                null, HeaderActions.SEPARATOR, HeaderActions.SEPARATOR, HeaderActions.submenu("Empty", (Object) null),
+                HeaderActions.action("Two", null, () -> { }), HeaderActions.SEPARATOR));
+        assertEquals(3, menu.getComponentCount());
+        assertTrue(menu.getComponent(1) instanceof JPopupMenu.Separator);
+        JMenu sort = HeaderActions.sortBy("b", new String[] {"a", "b"}, new String[] {"A", "B"}, v -> { });
+        assertTrue(sort.getItem(1).isSelected());
+        assertFalse(sort.getItem(0).isSelected());
+    }
+
+    @Test
+    public void headerButtonsOnlyWhileHoveredAndOpen() {
+        Section[] s = new Section[2];
+        Sections stack = stack(s);
+        s[1].header.setActions(new HeaderActions(List.of(HeaderActions.collapseAll()), () -> List.of()));
+        assertEquals(2, s[1].header.actionButtons().size());
+        assertFalse(s[1].header.actionsShown());
+        SectionHeader.setHovered(s[1].header);
+        assertTrue(s[1].header.actionsShown());
+        stack.setExpanded(s[1], false);
+        assertFalse("closed sections show no actions", s[1].header.actionsShown());
+        SectionHeader.setHovered(null);
+    }
+}

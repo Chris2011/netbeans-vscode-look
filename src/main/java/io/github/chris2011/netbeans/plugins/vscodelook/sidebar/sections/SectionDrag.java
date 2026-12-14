@@ -1,0 +1,290 @@
+package io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections;
+
+import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar;
+import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityTab;
+import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
+import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar;
+
+import java.awt.Component;
+import java.awt.Graphics;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.datatransfer.DataFlavor;
+import java.awt.datatransfer.Transferable;
+import java.awt.datatransfer.UnsupportedFlavorException;
+import java.awt.dnd.DnDConstants;
+import java.awt.dnd.DragGestureEvent;
+import java.awt.dnd.DragSource;
+import java.awt.dnd.DragSourceAdapter;
+import java.awt.dnd.DragSourceDropEvent;
+import java.awt.dnd.DropTarget;
+import java.awt.dnd.DropTargetAdapter;
+import java.awt.dnd.DropTargetDragEvent;
+import java.awt.dnd.DropTargetDropEvent;
+import java.awt.dnd.DropTargetEvent;
+import javax.swing.JComponent;
+import javax.swing.JRootPane;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+
+/**
+ * Dragging a section header (SPEC.md 2.3b): drop it higher or lower in its view, into another open view, or hover
+ * over an activity bar icon to open that view and drop it there (dropping on the icon appends it).
+ * While dragging, a transparent drop layer lies over the main window as its glass pane, so trees with their own
+ * drag and drop do not swallow the drop; the previous glass pane comes back when the drag ends.
+ */
+public final class SectionDrag {
+
+    /** JVM-local, so the drag is no text for trees, editors or other programs. */
+    static final DataFlavor FLAVOR = flavor();
+    static final int HOVER_OPENS_MS = 600;
+
+    private SectionDrag() {
+    }
+
+    private static DataFlavor flavor() {
+        try {
+            return new DataFlavor(DataFlavor.javaJVMLocalObjectMimeType + ";class=" + Payload.class.getName(),
+                    "VS Code Look section", Payload.class.getClassLoader());
+        } catch (ClassNotFoundException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    static void draggable(Section section) {
+        DragSource.getDefaultDragSource().createDefaultDragGestureRecognizer(section.header, DnDConstants.ACTION_MOVE,
+                e -> {
+                    Sections stack = (Sections) section.getParent();
+                    if (stack == null || !stack.isResizing()) { // a drag on the sash resizes instead
+                        start(e, section.key, stack);
+                    }
+                });
+    }
+
+    private static void start(DragGestureEvent e, String key, Sections source) {
+        JRootPane root = SwingUtilities.getRootPane(e.getComponent());
+        if (root == null) {
+            return;
+        }
+        Component previous = root.getGlassPane();
+        boolean wasVisible = previous.isVisible();
+        Layer layer = new Layer(root, key, source != null && source.localOrder != null ? source : null);
+        root.setGlassPane(layer);
+        layer.setVisible(true);
+        try {
+            e.startDrag(DragSource.DefaultMoveDrop, new Payload(key), new DragSourceAdapter() {
+                @Override
+                public void dragDropEnd(DragSourceDropEvent dsde) {
+                    layer.stop();
+                    root.setGlassPane(previous);
+                    previous.setVisible(wasVisible);
+                }
+            });
+        } catch (RuntimeException ex) { // e.g. a drag already in progress
+            layer.stop();
+            root.setGlassPane(previous);
+            previous.setVisible(wasVisible);
+        }
+    }
+
+    /** Where a point of the root pane drops: a view stack with an index, or an activity bar view. */
+    public static final class Target {
+        public final Sections stack;
+        public final int index;
+        public final String barView;
+        /** The free part of the activity bar: the section becomes a view of its own there. */
+        public final boolean newView;
+        final ActivityBar bar;
+
+        Target(Sections stack, int index, String barView) {
+            this(stack, index, barView, null);
+        }
+
+        Target(Sections stack, int index, String barView, ActivityBar newViewOn) {
+            this.stack = stack;
+            this.index = index;
+            this.barView = barView;
+            this.newView = newViewOn != null;
+            this.bar = newViewOn;
+        }
+    }
+
+    /** The drop target under {@code p} (root pane coordinates), ignoring the glass pane; null when none. */
+    public static Target targetAt(JRootPane root, Point p) {
+        return targetAt(root, p, null);
+    }
+
+    /** With {@code local}: a section of a locally ordered stack, which only moves inside that stack. */
+    public static Target targetAt(JRootPane root, Point p, Sections local) {
+        Point lp = SwingUtilities.convertPoint(root, p, root.getLayeredPane());
+        Component c = SwingUtilities.getDeepestComponentAt(root.getLayeredPane(), lp.x, lp.y);
+        for (Component x = c; x != null; x = x.getParent()) {
+            if (local != null) {
+                if (x == local) {
+                    return new Target(local, local.movableIndexAt(SwingUtilities.convertPoint(root, p, local).y), null);
+                }
+                continue;
+            }
+            if (x instanceof ActivityTab) {
+                String view = ((ActivityTab) x).item.viewId;
+                return view != null && SideBar.VIEWS.containsKey(view) ? new Target(null, Integer.MAX_VALUE, view) : null;
+            }
+            if (x instanceof ActivityBar && ((ActivityBar) x).host == null) { // between or below the icons
+                return new Target(null, Integer.MAX_VALUE, null, (ActivityBar) x);
+            }
+            if (x instanceof Sections && ((Sections) x).view != null) {
+                Sections s = (Sections) x;
+                return new Target(s, s.movableIndexAt(SwingUtilities.convertPoint(root, p, s).y), null);
+            }
+        }
+        return null;
+    }
+
+    /** Moves the section to the target. */
+    static void drop(String key, Target t) {
+        if (t.stack != null && t.stack.localOrder != null) {
+            t.stack.moveLocal(key, t.index);
+        } else if (t.newView) {
+            SideBar.show(CustomViews.create(key, groupIcon(key)), false);
+        } else if (t.barView != null) {
+            SectionLayout.move(key, t.barView, Integer.MAX_VALUE);
+            SideBar.show(t.barView, false);
+        } else {
+            SectionLayout.move(key, t.stack.view, t.index);
+        }
+    }
+
+    /** The icon of the view the section is in now (its group), for a view made of it. */
+    static String groupIcon(String key) {
+        String view = SectionLayout.viewOf(key);
+        for (io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityItem item : ActivityBar.items()) {
+            if (view != null && view.equals(item.viewId)) {
+                return item.icon;
+            }
+        }
+        return "files";
+    }
+
+    public static final class Payload implements Transferable {
+        final String key;
+
+        Payload(String key) {
+            this.key = key;
+        }
+
+        @Override
+        public DataFlavor[] getTransferDataFlavors() {
+            return new DataFlavor[] {FLAVOR};
+        }
+
+        @Override
+        public boolean isDataFlavorSupported(DataFlavor flavor) {
+            return FLAVOR.equals(flavor);
+        }
+
+        @Override
+        public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException {
+            if (!isDataFlavorSupported(flavor)) {
+                throw new UnsupportedFlavorException(flavor);
+            }
+            return this;
+        }
+    }
+
+    /** The glass pane during a drag: finds the target, shows the insertion line, opens a view on icon hover. */
+    private static final class Layer extends JComponent {
+        private final JRootPane root;
+        private final String key;
+        /** The locally ordered stack the section comes from, or null. */
+        private final Sections local;
+        private Rectangle line;
+        private String hoverView;
+        private final Timer hover;
+
+        Layer(JRootPane root, String key, Sections local) {
+            this.root = root;
+            this.key = key;
+            this.local = local;
+            setOpaque(false);
+            hover = new Timer(HOVER_OPENS_MS, e -> {
+                if (hoverView != null) {
+                    SideBar.show(hoverView, false);
+                }
+            });
+            hover.setRepeats(false);
+            setDropTarget(new DropTarget(this, DnDConstants.ACTION_MOVE, new DropTargetAdapter() {
+                @Override
+                public void dragOver(DropTargetDragEvent e) {
+                    if (!e.isDataFlavorSupported(FLAVOR)) {
+                        e.rejectDrag();
+                        return;
+                    }
+                    Target t = targetAt(root, e.getLocation(), local);
+                    show(t);
+                    if (t == null) {
+                        e.rejectDrag();
+                    } else {
+                        e.acceptDrag(DnDConstants.ACTION_MOVE);
+                    }
+                }
+
+                @Override
+                public void dragExit(DropTargetEvent e) {
+                    show(null);
+                }
+
+                @Override
+                public void drop(DropTargetDropEvent e) {
+                    Target t = targetAt(root, e.getLocation(), local);
+                    show(null);
+                    if (t == null || !e.isDataFlavorSupported(FLAVOR)) {
+                        e.rejectDrop();
+                        return;
+                    }
+                    e.acceptDrop(DnDConstants.ACTION_MOVE);
+                    SectionDrag.drop(Layer.this.key, t);
+                    e.dropComplete(true);
+                }
+            }, true));
+        }
+
+        private void show(Target t) {
+            String view = t == null ? null : t.barView;
+            if (view == null || !view.equals(hoverView)) {
+                hover.stop();
+                hoverView = view;
+                if (view != null && !SideBar.isShowing(view)) {
+                    hover.restart();
+                }
+            }
+            Rectangle next = null;
+            if (t != null && t.newView) { // below the last icon: there it will be
+                java.awt.Container top = t.bar.top;
+                Point o = SwingUtilities.convertPoint(top, 0, top.getComponentCount() == 0 ? 0
+                        : top.getComponent(top.getComponentCount() - 1).getY()
+                        + top.getComponent(top.getComponentCount() - 1).getHeight(), this);
+                next = new Rectangle(o.x + 6, Math.max(0, o.y), top.getWidth() - 12, 3);
+            } else if (t != null && t.stack != null) {
+                Point o = SwingUtilities.convertPoint(t.stack, 0, t.stack.lineY(t.index), this);
+                next = new Rectangle(o.x, Math.max(0, o.y - 1), t.stack.getWidth(), 2);
+            }
+            if (!java.util.Objects.equals(next, line)) {
+                line = next;
+                repaint();
+            }
+        }
+
+        void stop() {
+            hover.stop();
+            setVisible(false);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            if (line != null) {
+                g.setColor(Colors.color("VSCodeLook.dropLine", "#0078D4", "#005FB8"));
+                g.fillRect(line.x, line.y, line.width, line.height);
+            }
+        }
+    }
+}
