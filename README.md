@@ -3,6 +3,22 @@
 A plugin for **Apache NetBeans** (tested with NetBeans 31, FlatLaf Dark and Light) that makes the IDE look and work
 like Visual Studio Code. It is not a VS Code extension: it installs into NetBeans as an NBM.
 
+![NetBeans with VS Code Look, dark](docs/media/overview-dark.png)
+
+| Side bar views | Command palette |
+| --- | --- |
+| ![Explorer, Search, Source Control, Plugins](docs/media/side-bar.gif) | ![Commands and files in the palette](docs/media/command-palette.gif) |
+
+| Source Control | Search |
+| --- | --- |
+| ![Changes as a folder tree](docs/media/source-control.png) | ![Search results with line numbers](docs/media/search.png) |
+
+| Options | Light theme |
+| --- | --- |
+| ![All NetBeans options as a tree](docs/media/options.png) | ![NetBeans with VS Code Look, light](docs/media/overview-light.png) |
+
+The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
+
 ## What it adds
 
 - **Theme**: VS Code Dark Modern and Light Modern colors for FlatLaf, Dark+ / Light+ editor syntax colors.
