@@ -180,6 +180,90 @@ dependencies {
 }
 
 // ============================================================================
+// README pictures: gradlew :vscode-look:demo
+// Fresh userdir, a demo project (copy of these sources as a Maven project in its own Git repository, with a few
+// changes), then three starts: theme install, dark pictures, light picture (DemoScenario). Output: docs/media.
+// ============================================================================
+tasks.register('demo') {
+    group = 'documentation'
+    description = 'Paints screenshots and slow GIFs of the plugin into docs/media'
+    dependsOn 'jar'
+    outputs.upToDateWhen { false }
+
+    doLast {
+        def nbInstall = file(netbeansInstallDir)
+        def root = new File(System.getProperty('java.io.tmpdir'), 'vscodelook-demo') // no spaces: -J-D arguments
+        if (root.exists()) {
+            root.eachFileRecurse { it.setWritable(true) }
+        }
+        project.delete(root)
+        def userdir = new File(root, 'userdir')
+        def jarFile = jar.archiveFile.get().asFile
+        project.copy { from jarFile; into new File(userdir, 'modules') }
+        project.copy { from configurations.bundled; into new File(userdir, "modules/${bundledExtDir}") }
+        new File(userdir, "config/Modules").mkdirs()
+        new File(userdir, 'var').mkdirs()
+        new File(userdir, 'var/imported').text = '' // no "Import settings from a previous version?" dialog
+        new File(userdir, "config/Modules/${moduleCodeNameDashed}.xml").text = """\
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE module PUBLIC "-//NetBeans//DTD Module Status 1.0//EN" "http://www.netbeans.org/dtds/module-status-1_0.dtd">
+<module name="${moduleName}">
+    <param name="autoload">false</param>
+    <param name="eager">false</param>
+    <param name="enabled">true</param>
+    <param name="jar">modules/${jarFile.name}</param>
+    <param name="reloadable">false</param>
+</module>
+"""
+        // demo project: these sources, committed, then a few changes for Source Control
+        def demo = new File(root, 'projects/vscode-look')
+        project.copy { from('src/main/java'); into new File(demo, 'src/main/java') }
+        project.copy { from('README.md'); into demo }
+        new File(demo, 'pom.xml').text = '''<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>io.github.chris2011</groupId><artifactId>vscode-look</artifactId><version>1.0</version>
+  <name>vscode-look</name>
+  <properties><maven.compiler.release>21</maven.compiler.release></properties>
+</project>
+'''
+        def git = { List args ->
+            def p = new ProcessBuilder(['git', '-c', 'user.name=Demo', '-c', 'user.email=demo@example.invalid', '-c', 'core.longpaths=true'] + args)
+                    .directory(demo).redirectErrorStream(true).start()
+            p.inputStream.text
+            if (p.waitFor() != 0) { throw new GradleException("git ${args} failed") }
+        }
+        git(['init', '-q', '-b', 'main'])
+        git(['add', '-A'])
+        git(['commit', '-q', '-m', 'Initial import'])
+        def pkg = new File(demo, 'src/main/java/io/github/chris2011/netbeans/plugins/vscodelook')
+        ['sidebar/SideBar.java', 'activitybar/ActivityBar.java', 'palette/Palette.java'].each {
+            def f = new File(pkg, it)
+            f.text = f.text.replaceFirst(/(?m)^(public (final )?class)/, '// demo change\n$1')
+        }
+        new File(pkg, 'sidebar/Breadcrumbs.java').text = 'package io.github.chris2011.netbeans.plugins.vscodelook.sidebar;\n\nfinal class Breadcrumbs {\n}\n'
+        new File(pkg, 'common/Windows.java').delete()
+
+        def out = new File(root, 'out')
+        def exe = new File(nbInstall, System.getProperty('os.name').toLowerCase().contains('win') ? 'bin/netbeans64.exe' : 'bin/netbeans')
+        ['install', 'dark', 'light'].each { stage ->
+            def cmd = [exe.path, '--userdir', userdir.path, '--cachedir', new File(root, 'cache').path,
+                       '--jdkhome', new File(nbInstall, 'jdk').path, '--nosplash',
+                       '--laf', stage == 'light' ? 'com.formdev.flatlaf.FlatLightLaf' : 'com.formdev.flatlaf.FlatDarkLaf',
+                       "-J-Dvscodelook.demo=${out}", "-J-Dvscodelook.demo.project=${demo}", "-J-Dvscodelook.demo.stage=${stage}"]
+            println "Demo start ${stage}"
+            def proc = new ProcessBuilder(cmd*.toString()).redirectErrorStream(true)
+                    .redirectOutput(new File(root, "netbeans-${stage}.log")).start()
+            if (!proc.waitFor(10, java.util.concurrent.TimeUnit.MINUTES)) {
+                proc.destroyForcibly()
+                throw new GradleException("demo start ${stage}: timeout (see ${userdir}/var/log/messages.log)")
+            }
+        }
+        project.copy { from out; into 'docs/media' }
+        println "Demo pictures: ${file('docs/media')}"
+    }
+}
+
+// ============================================================================
 // E2E in the real IDE (SPEC.md, section 5): gradlew :vscode-look:e2e
 // Copies a userdir (default: %APPDATA%/NetBeans/31, override with -Pe2eUserdirTemplate=...) into the temp dir,
 // installs this module, then starts NetBeans twice; E2EScenario inside the IDE writes PASS/FAIL/SKIP lines.

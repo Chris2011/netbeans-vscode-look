@@ -165,7 +165,7 @@ public final class ScmView extends JPanel {
     }
 
     /** Shows the last read state again (sort order or tree/list changed). Call on the EDT. */
-    void reshow() {
+    public void reshow() {
         show(shownStates);
     }
 

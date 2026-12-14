@@ -51,6 +51,7 @@ public final class Installer extends ModuleInstall {
                 FileIndex.INSTANCE.get();
             }, 5000, Thread.MIN_PRIORITY);
             step("e2e", E2EScenario::runIfRequested, new StringBuilder());
+            step("demo", io.github.chris2011.netbeans.plugins.vscodelook.e2e.DemoScenario::runIfRequested, new StringBuilder());
         });
     }
 
