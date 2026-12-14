@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mode PUBLIC "-//NetBeans//DTD Mode Properties 2.0//EN" "http://www.netbeans.org/dtds/mode-properties2_0.dtd">
+<!-- Side bar of the VS Code look: a column left of everything else; hidden while empty; permanent, else the window system drops the empty mode at startup and
+     the side bar would open in the editor area. -->
+<mode version="2.0">
+    <name unique="vscodeSideBar" />
+    <kind type="view" />
+    <state type="joined" />
+    <constraints>
+        <path orientation="horizontal" number="10" weight="0.2" />
+    </constraints>
+    <relative-bounds x="0" y="0" width="20" height="100" />
+    <empty-behavior permanent="true" />
+</mode>
