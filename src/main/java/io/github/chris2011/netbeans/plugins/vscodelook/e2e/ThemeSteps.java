@@ -1,0 +1,197 @@
+package io.github.chris2011.netbeans.plugins.vscodelook.e2e;
+
+import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityTab;
+import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
+import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar;
+import io.github.chris2011.netbeans.plugins.vscodelook.theme.RoundedPanes;
+import io.github.chris2011.netbeans.plugins.vscodelook.theme.ThemeInstaller;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Arrays;
+import javax.swing.UIManager;
+import org.openide.filesystems.FileObject;
+import org.openide.filesystems.FileUtil;
+
+/** E2E: activity bar present, theme files, dark/light theme, font size, rounded panes. */
+public final class ThemeSteps extends E2ESupport {
+
+    public Boolean barInstalled() throws Exception {
+        return onEdt(() -> {
+            ActivityBar bar = ActivityBar.installed();
+            if (bar == null || !bar.isShowing() || bar.getWidth() != ActivityBar.BAR_SIZE) {
+                return false;
+            }
+            return tabs(bar) == ActivityBar.items().size() + ActivityBar.BOTTOM.size();
+        });
+    }
+
+    public static int tabs(Container c) {
+        int n = 0;
+        for (Component child : c.getComponents()) {
+            if (child instanceof ActivityTab) {
+                n += child.getWidth() == ActivityBar.BAR_SIZE && child.getHeight() == ActivityBar.BAR_SIZE ? 1 : 0;
+            } else if (child instanceof Container) {
+                n += tabs((Container) child);
+            }
+        }
+        return n;
+    }
+
+    public Boolean themeInstalled() throws IOException {
+        for (String[] file : ThemeInstaller.FILES) {
+            FileObject installed = FileUtil.getConfigFile(file[0]);
+            try (InputStream bundled = ThemeInstaller.class.getResourceAsStream("/io/github/chris2011/netbeans/plugins/vscodelook/theme/" + file[0])) {
+                if (installed == null || !Arrays.equals(installed.asBytes(), bundled.readAllBytes())) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    public Boolean lightThemeActive() {
+        return !Colors.isDark()
+                && new Color(0xF8F8F8).equals(UIManager.getColor("ActivityBar.background"))
+                && new Color(0x005FB8).equals(UIManager.getColor("ActivityBar.activeBorder"));
+    }
+
+    /** FlatLaf.properties is read at startup, so this only holds on the start after the install. */
+    public Boolean themeActive() {
+        return new Color(0x181818).equals(UIManager.getColor("ActivityBar.background"));
+    }
+
+    public Boolean fontSize() {
+        java.awt.Font f = UIManager.getFont("Label.font");
+        if (f == null || f.getSize() < 14) {
+            throw new AssertionError("Label.font=" + f);
+        }
+        return true;
+    }
+
+    public Boolean roundedPanes() throws Exception {
+        return onEdt(() -> {
+            int cards = 0;
+            java.util.Deque<java.awt.Component> todo = new java.util.ArrayDeque<>();
+            todo.add(org.openide.windows.WindowManager.getDefault().getMainWindow());
+            while (!todo.isEmpty()) {
+                java.awt.Component c = todo.poll();
+                if (c instanceof javax.swing.JComponent && ((javax.swing.JComponent) c).getBorder() instanceof RoundedPanes.CardBorder) {
+                    cards++;
+                }
+                if (c instanceof java.awt.Container) {
+                    todo.addAll(java.util.Arrays.asList(((java.awt.Container) c).getComponents()));
+                }
+            }
+            int editors = RoundedPanes.decorateEditors(true);
+            if (cards == 0 || editors == 0) {
+                StringBuilder chain = new StringBuilder();
+                for (org.openide.windows.Mode m : org.openide.windows.WindowManager.getDefault().getModes()) {
+                    if (org.openide.windows.WindowManager.getDefault().isEditorMode(m) && m.getTopComponents().length > 0) {
+                        for (java.awt.Container p = m.getTopComponents()[0].getParent(); p != null && chain.length() < 900; p = p.getParent()) {
+                            javax.swing.border.Border bd = p instanceof javax.swing.JComponent ? ((javax.swing.JComponent) p).getBorder() : null;
+                            chain.append(p.getClass().getSimpleName()).append('[').append(bd == null ? "-" : bd.getClass().getSimpleName()).append("] ");
+                        }
+                        break;
+                    }
+                }
+                javax.swing.border.Border nb = UIManager.getBorder("Nb.ScrollPane.border");
+                throw new AssertionError("panes with the rounded card border: " + cards + ", editor containers: " + editors
+                        + ", Nb.ScrollPane.border=" + (nb == null ? null : nb.getClass().getSimpleName()) + ", editor ancestors: " + chain);
+            }
+            return true;
+        });
+    }
+
+    /** No title in the title bar; the search box names the IDE with its version. */
+    public Boolean titleInSearchBox() throws Exception {
+        String box = io.github.chris2011.netbeans.plugins.vscodelook.palette.PaletteSearchBox.title();
+        boolean named = box.contains("NetBeans") && box.matches(".*\\d.*") && box.endsWith("Search");
+        if (!named) {
+            throw new AssertionError("search box text: " + box);
+        }
+        return waitFor(io.github.chris2011.netbeans.plugins.vscodelook.titlebar.WindowTitle::isHidden);
+    }
+
+    /** settings.json holds every category; the settings page builds its tree; the palette toggles a setting. */
+    public Boolean settingsJson() throws Exception {
+        String text = io.github.chris2011.netbeans.plugins.vscodelook.settings.JsonPreferences.get().file().asText("UTF-8");
+        for (String c : io.github.chris2011.netbeans.plugins.vscodelook.settings.SettingsRegistry.CATEGORIES.keySet()) {
+            if (!text.contains("\"" + c + "\": {")) {
+                throw new AssertionError("category " + c + " missing in settings.json:\n" + text);
+            }
+        }
+        int nodes = onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.options.SettingsPage page =
+                    new io.github.chris2011.netbeans.plugins.vscodelook.options.SettingsPage(java.util.Map.of(), () -> { });
+            return page.categoryCount();
+        });
+        return nodes == io.github.chris2011.netbeans.plugins.vscodelook.settings.SettingsRegistry.CATEGORIES.size();
+    }
+
+    /** The new options dialog: every category with its pages, a page opens, Tools > Options points to it. */
+    public Boolean optionsDialog() throws Exception {
+        String report = onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsWindow w =
+                    new io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsWindow();
+            java.util.List<String> names = new java.util.ArrayList<>();
+            int pages = 0;
+            for (io.github.chris2011.netbeans.plugins.vscodelook.options.AllOptions.Page c : w.categories()) {
+                names.add(c.path + "(" + c.pages.size() + ")");
+                pages += c.pages.size();
+            }
+            w.select("Appearance/VSCodeLook");
+            boolean opened = w.isShown("Appearance/VSCodeLook");
+            w.cancelAll();
+            return names.size() + " categories, " + pages + " pages, VS Code Look opened=" + opened + " " + names;
+        });
+        boolean menu = "Actions/Window/io-github-chris2011-netbeans-plugins-vscodelook-OpenOptions.instance".equals(
+                FileUtil.getConfigFile("Menu/Tools/org-netbeans-modules-options-OptionsWindowAction.shadow").getAttribute("originalFile"));
+        if (!menu || !report.contains("opened=true") || Integer.parseInt(report.split(" ")[0]) < 5) {
+            throw new AssertionError("menu=" + menu + " " + report);
+        }
+        return true;
+    }
+
+    /** Picture and tree outline of the options dialog (options.png, options-tree.txt next to the result). */
+    public Boolean optionsPicture() throws Exception {
+        java.io.File dir = new java.io.File(System.getProperty(E2EScenario.PROP)).getParentFile();
+        javax.swing.JDialog[] dialog = new javax.swing.JDialog[1];
+        io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsWindow w = onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsWindow ow =
+                    new io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsWindow();
+            dialog[0] = new javax.swing.JDialog(org.openide.windows.WindowManager.getDefault().getMainWindow(), "Options", false);
+            dialog[0].setContentPane(ow.component());
+            dialog[0].setSize(1200, 800);
+            dialog[0].setVisible(true);
+            ow.select("Editor");
+            return ow;
+        });
+        Thread.sleep(2500);
+        String outline = onEdt(() -> {
+            StringBuilder sb = new StringBuilder();
+            javax.swing.JTree tree = w.tree();
+            for (int i = 0; i < tree.getRowCount(); i++) {
+                tree.expandRow(i);
+            }
+            for (int i = 0; i < tree.getRowCount(); i++) {
+                javax.swing.tree.TreePath p = tree.getPathForRow(i);
+                sb.append("  ".repeat(p.getPathCount() - 1)).append(p.getLastPathComponent()).append('\n');
+            }
+            java.awt.Container root = dialog[0].getRootPane();
+            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(root.getWidth(), root.getHeight(),
+                    java.awt.image.BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D g = img.createGraphics();
+            root.paint(g);
+            g.dispose();
+            javax.imageio.ImageIO.write(img, "png", new java.io.File(dir, "options.png"));
+            w.cancelAll();
+            dialog[0].dispose();
+            return sb.toString();
+        });
+        java.nio.file.Files.writeString(new java.io.File(dir, "options-tree.txt").toPath(), outline);
+        return true;
+    }
+}

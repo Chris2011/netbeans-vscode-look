@@ -1,0 +1,386 @@
+package io.github.chris2011.netbeans.plugins.vscodelook.e2e;
+
+import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityTab;
+import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityItem;
+import io.github.chris2011.netbeans.plugins.vscodelook.common.Windows;
+import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar;
+import io.github.chris2011.netbeans.plugins.vscodelook.explorer.ExplorerViews;
+import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
+import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NbWindows;
+import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar;
+import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBarWindows;
+import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionDrag;
+import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionLayout;
+import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.Sections;
+import java.awt.Component;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.List;
+import javax.swing.SwingUtilities;
+import org.netbeans.api.project.ui.OpenProjects;
+import org.openide.filesystems.FileUtil;
+import org.openide.windows.TopComponent;
+
+/** E2E: side bar replacing NetBeans' explorer windows, views, sections, contributed windows. */
+public final class SideBarSteps extends E2ESupport {
+
+    public Boolean sectionsMove() throws Exception {
+        SideBar.show("explorer", false);
+        SideBar bar = onEdt(SideBar::get);
+        if (!waitFor(() -> SideBar.isShowing("explorer"))) {
+            return false;
+        }
+        List<String> before = onEdt(() -> bar.sectionKeys("explorer"));
+        // reorder: Favorites to the top of the Explorer
+        onEdt(() -> {
+            SectionLayout.move("explorer.favorites", "explorer", 0);
+            return null;
+        });
+        boolean top = onEdt(() -> bar.sectionKeys("explorer").get(0).equals("explorer.favorites"));
+        // into another view, then the drop target of an activity bar icon and of the shown stack
+        onEdt(() -> {
+            SectionLayout.move("explorer.favorites", "scm", Integer.MAX_VALUE);
+            return null;
+        });
+        boolean inScm = onEdt(() -> bar.sectionKeys("scm").contains("explorer.favorites")
+                && !bar.sectionKeys("explorer").contains("explorer.favorites"));
+        boolean targets = onEdt(() -> {
+            javax.swing.JRootPane root = ((javax.swing.JFrame) org.openide.windows.WindowManager.getDefault().getMainWindow()).getRootPane();
+            ActivityTab scmTab = null;
+            for (java.awt.Component c : ActivityBar.installed().top.getComponents()) {
+                if (c instanceof ActivityTab && "scm".equals(((ActivityTab) c).item.viewId)) {
+                    scmTab = (ActivityTab) c;
+                }
+            }
+            java.awt.Point onTab = javax.swing.SwingUtilities.convertPoint(scmTab, scmTab.getWidth() / 2, scmTab.getHeight() / 2, root);
+            SectionDrag.Target t = SectionDrag.targetAt(root, onTab);
+            Sections explorer = (Sections) bar.getComponent(0);
+            java.awt.Point inView = javax.swing.SwingUtilities.convertPoint(explorer, explorer.getWidth() / 2, 2, root);
+            SectionDrag.Target v = SectionDrag.targetAt(root, inView);
+            return t != null && "scm".equals(t.barView) && v != null && "explorer".equals(v.stack.view) && v.index == 0;
+        });
+        // back home, original order
+        onEdt(() -> {
+            SectionLayout.move("explorer.favorites", "explorer", before.indexOf("explorer.favorites"));
+            return null;
+        });
+        boolean back = onEdt(() -> bar.sectionKeys("explorer").equals(before));
+        if (!top || !inScm || !targets || !back) {
+            throw new AssertionError("top=" + top + " inScm=" + inScm + " targets=" + targets + " back=" + back + " before=" + before);
+        }
+        return true;
+    }
+
+    public Boolean nbWindowsReplaced() throws Exception {
+        // also when one of them is opened again later (Window > Projects): it must end up in the side bar
+        onEdt(() -> {
+            TopComponent projects = Windows.finder.apply("projectTabLogical_tc");
+            if (projects != null) {
+                projects.open();
+            }
+            return null;
+        });
+        boolean closed = waitFor(() -> Arrays.stream(NbWindows.REPLACED).allMatch(id -> Windows.opened(id) == null)
+                && SideBar.isShowing("explorer"));
+        if (!closed) {
+            throw new AssertionError("still open: " + onEdt(() -> Arrays.stream(NbWindows.REPLACED)
+                    .filter(id -> Windows.opened(id) != null).collect(java.util.stream.Collectors.toList())));
+        }
+        return true;
+    }
+
+    public Boolean toggle() throws Exception {
+        ActivityItem explorer = item("explorer");
+        boolean before = onEdt(() -> SideBar.isShowing("explorer"));
+        click(explorer);
+        if (!waitFor(() -> SideBar.isShowing("explorer") != before)) {
+            return false;
+        }
+        click(explorer);
+        if (!waitFor(() -> SideBar.isShowing("explorer") == before)) {
+            return false;
+        }
+        if (!before) {
+            click(explorer); // leave the explorer shown for the next steps
+        }
+        return waitFor(() -> SideBar.isShowing("explorer"));
+    }
+
+    public Boolean sideBarAtLeft() throws Exception {
+        return onEdt(() -> {
+            org.openide.windows.WindowManager wm = org.openide.windows.WindowManager.getDefault();
+            TopComponent bar = Windows.opened(SideBar.ID);
+            if (bar == null || !SideBarWindows.MODE.equals(wm.findMode(bar).getName())) {
+                throw new AssertionError("side bar mode: " + (bar == null ? "closed" : wm.findMode(bar).getName()));
+            }
+            java.awt.Point p = javax.swing.SwingUtilities.convertPoint(bar, 0, 0, wm.getMainWindow());
+            if (p.x > ActivityBar.BAR_SIZE + 40) { // right next to the activity bar
+                throw new AssertionError("side bar starts at x=" + p.x);
+            }
+            return true;
+        });
+    }
+
+    public Boolean noLeftColumn() throws Exception {
+        // a window opened later in the old left column (Navigator) must also land in the side bar column
+        onEdt(() -> {
+            TopComponent navigator = Windows.finder.apply("navigatorTC");
+            org.openide.windows.Mode old = org.openide.windows.WindowManager.getDefault().findMode("navigator");
+            if (navigator != null && old != null) {
+                old.dockInto(navigator);
+                navigator.open();
+            }
+            return null;
+        });
+        boolean empty = waitFor(() -> TopComponent.getRegistry().getOpened().stream().noneMatch(SideBarWindows::inLeftColumn));
+        if (!empty) {
+            throw new AssertionError("still in the left column: " + onEdt(() -> TopComponent.getRegistry().getOpened().stream()
+                    .filter(SideBarWindows::inLeftColumn).map(TopComponent::getName)
+                    .collect(java.util.stream.Collectors.toList())));
+        }
+        return true;
+    }
+
+    public Boolean debugInSideBar() throws Exception {
+        click(item("explorer"));
+        waitFor(() -> SideBar.isShowing("explorer"));
+        ActivityItem debug = ActivityBar.TOP.stream().filter(i -> "debuggingView".equals(i.windowId))
+                .findFirst().orElseThrow();
+        click(debug);
+        boolean docked = waitFor(() -> {
+            TopComponent tc = Windows.opened("debuggingView");
+            return tc != null && SideBarWindows.MODE.equals(
+                    org.openide.windows.WindowManager.getDefault().findMode(tc).getName())
+                    && !SideBar.isShowing("explorer");
+        });
+        if (!docked) {
+            return false;
+        }
+        click(item("explorer"));
+        return waitFor(() -> SideBar.isShowing("explorer") && Windows.opened("debuggingView") == null);
+    }
+
+    public Boolean singleView() throws Exception {
+        click(item("search"));
+        return waitFor(() -> SideBar.isShowing("search") && !SideBar.isShowing("explorer"));
+    }
+
+    public Boolean multipleViews() throws Exception {
+        Settings.prefs().putBoolean(Settings.MULTIPLE_VIEWS, true);
+        try {
+            click(item("explorer"));
+            return waitFor(() -> SideBar.isShowing("search") && SideBar.isShowing("explorer"));
+        } finally {
+            Settings.prefs().remove(Settings.MULTIPLE_VIEWS);
+            click(item("search")); // hide search again: explorer stays
+        }
+    }
+
+    public Boolean explorerLists() throws Exception {
+        return waitFor(() -> ExplorerViews.projectsRoot(true).getChildren().getNodes(true).length
+                == OpenProjects.getDefault().getOpenProjects().length);
+    }
+
+    public Boolean testResultsPanel() throws Exception {
+        ActivityItem tests = ActivityBar.TOP.stream().filter(i -> "gsf-testrunner-results".equals(i.windowId))
+                .findFirst().orElseThrow();
+        if (onEdt(() -> Windows.finder.apply(tests.windowId)) == null) {
+            return null; // test runner UI not installed
+        }
+        click(tests);
+        boolean docked = waitFor(() -> {
+            TopComponent tc = Windows.opened(tests.windowId);
+            return tc != null && SideBarWindows.MODE.equals(
+                    org.openide.windows.WindowManager.getDefault().findMode(tc).getName());
+        });
+        if (!docked) {
+            return false;
+        }
+        click(tests);
+        boolean closed = waitFor(() -> Windows.opened(tests.windowId) == null);
+        click(item("explorer"));
+        return closed;
+    }
+
+    public Boolean contribution() throws Exception {
+        if (FileUtil.getConfigFile("Windows2/Components/OpenFilesListTopComponent.settings") == null) {
+            return null; // Opened Files is not installed in this profile
+        }
+        ActivityItem opened = ActivityBar.items().stream()
+                .filter(i -> "OpenFilesListTopComponent".equals(i.windowId)).findFirst().orElse(null);
+        if (opened == null || !opened.sideBar) {
+            throw new AssertionError("no Opened Files item: " + ActivityBar.items().size() + " items");
+        }
+        if (onEdt(() -> ActivityBar.isActive(opened))) {
+            click(opened); // already shown (it may have been moved into the column at startup): toggle off first
+            waitFor(() -> !ActivityBar.isActive(opened));
+        }
+        click(opened);
+        boolean docked = waitFor(() -> {
+            TopComponent tc = Windows.opened("OpenFilesListTopComponent");
+            return tc != null && SideBarWindows.MODE.equals(
+                    org.openide.windows.WindowManager.getDefault().findMode(tc).getName());
+        });
+        click(item("explorer"));
+        return docked && waitFor(() -> SideBar.isShowing("explorer"));
+    }
+
+    /** The tab row's minus (minimize group) closes the side bar instead of leaving a slim strip. */
+    public Boolean minimizeCloses() throws Exception {
+        SideBar.show("explorer", false);
+        if (!waitFor(() -> SideBar.isShowing("explorer"))) {
+            return false;
+        }
+        onEdt(() -> {
+            org.openide.windows.WindowManager.getDefault().setTopComponentMinimized(SideBar.get(), true);
+            return null;
+        });
+        boolean closed = waitFor(() -> !SideBar.get().isOpened()
+                && !org.openide.windows.WindowManager.getDefault().isTopComponentMinimized(SideBar.get()));
+        SideBar.show("explorer", false);
+        return closed && waitFor(() -> SideBar.isShowing("explorer"));
+    }
+
+    /** Source Control's "Changes" is a normal section: into the Explorer and back home. */
+    public Boolean scmSectionMoves() throws Exception {
+        SideBar.show("explorer", false);
+        SideBar bar = onEdt(SideBar::get);
+        if (!waitFor(() -> SideBar.isShowing("explorer"))) {
+            return false;
+        }
+        onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionLayout.move("scm.changes", "explorer", 0);
+            return null;
+        });
+        boolean inExplorer = onEdt(() -> bar.sectionKeys("explorer").get(0).equals("scm.changes")
+                && !bar.sectionKeys("scm").contains("scm.changes"));
+        onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionLayout.move("scm.changes", "scm", 1);
+            return null;
+        });
+        boolean home = onEdt(() -> bar.sectionKeys("scm").equals(java.util.List.of("scm.repositories", "scm.changes")));
+        if (!inExplorer || !home) {
+            throw new AssertionError("inExplorer=" + inExplorer + " home=" + home + " scm=" + onEdt(() -> bar.sectionKeys("scm")));
+        }
+        return true;
+    }
+
+    /** Hover: the view lies over the editor, the docked side bar stays as it is, a click elsewhere closes it. */
+    public Boolean hoverOverlay() throws Exception {
+        SideBar.show("explorer", false);
+        if (!waitFor(() -> SideBar.isShowing("explorer"))) {
+            return false;
+        }
+        onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBarOverlay.peek("search");
+            return null;
+        });
+        boolean shown = waitFor(io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBarOverlay::isShowing);
+        boolean sideBarKept = onEdt(() -> SideBar.isShowing("explorer") && !SideBar.isShowing("search"));
+        onEdt(() -> {
+            java.awt.Component editorArea = org.openide.windows.WindowManager.getDefault().getMainWindow();
+            javax.swing.JRootPane root = ((javax.swing.JFrame) editorArea).getRootPane();
+            java.awt.Component target = javax.swing.SwingUtilities.getDeepestComponentAt(root.getContentPane(),
+                    root.getContentPane().getWidth() - 20, root.getContentPane().getHeight() / 2);
+            java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(new java.awt.event.MouseEvent(target,
+                    java.awt.event.MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), 0, 5, 5, 1, false));
+            return null;
+        });
+        boolean closed = waitFor(() -> !io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBarOverlay.isShowing());
+        if (!shown || !sideBarKept || !closed) {
+            throw new AssertionError("shown=" + shown + " sideBarKept=" + sideBarKept + " closed=" + closed);
+        }
+        return true;
+    }
+
+    /** The Projects section shows how many projects are open; project nodes carry NetBeans' versioning label. */
+    public Boolean projectsCount() throws Exception {
+        SideBar.show("explorer", false);
+        SideBar bar = onEdt(SideBar::get);
+        int open = OpenProjects.getDefault().getOpenProjects().length;
+        return waitFor(() -> {
+            for (java.awt.Component c : ((java.awt.Container) bar.getComponent(0)).getComponents()) {
+                if (c instanceof io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.Section
+                        && "explorer.projects".equals(((io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.Section) c).key)) {
+                    String header = ((io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.Section) c).headerText();
+                    return header.endsWith("PROJECTS  " + open);
+                }
+            }
+            return false;
+        });
+    }
+
+    /**
+     * Right click on a project in the explorer without the focus there first: Rename, Move and Copy are enabled
+     * (the tree is the context of its menu, not the side bar's activated nodes, which follow the focus later).
+     */
+    public Boolean projectActionsEnabled() throws Exception {
+        SideBar.show("explorer", false);
+        String report = waitForValue(() -> onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree tree = findTree(SideBar.viewFor("explorer"));
+            if (tree == null) {
+                return "no tree";
+            }
+            org.openide.nodes.Node[] projects = tree.getExplorerManager().getRootContext().getChildren().getNodes(true);
+            if (projects.length == 0) {
+                return "no project";
+            }
+            tree.getExplorerManager().setSelectedNodes(new org.openide.nodes.Node[] {projects[0]});
+            StringBuilder sb = new StringBuilder();
+            for (java.awt.Component c : tree.contextMenu().getComponents()) {
+                if (c instanceof javax.swing.JMenuItem) {
+                    String t = ((javax.swing.JMenuItem) c).getText();
+                    if (t != null && (t.startsWith("Rename") || t.startsWith("Move") || t.startsWith("Copy"))) {
+                        sb.append(t).append('=').append(c.isEnabled()).append(' ');
+                    }
+                }
+            }
+            return sb.toString().trim();
+        }), r -> r.contains("Rename") && r.contains("Move") && r.contains("Copy") && !r.contains("=false"));
+        if (!(report.contains("Rename") && report.contains("Move") && report.contains("Copy") && !report.contains("=false"))) {
+            throw new AssertionError("project menu: " + report);
+        }
+        return true;
+    }
+
+    private static io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree findTree(java.awt.Component c) {
+        if (c instanceof io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree) {
+            return (io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree) c;
+        }
+        if (c instanceof java.awt.Container) {
+            for (java.awt.Component child : ((java.awt.Container) c).getComponents()) {
+                io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree t = findTree(child);
+                if (t != null) {
+                    return t;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** A section dropped on the free activity bar: own icon (its group's), its view shows it; moved back, it goes. */
+    public Boolean sectionToActivityBar() throws Exception {
+        String id = onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.CustomViews.create(
+                "plugins.available", "plugins"));
+        boolean icon = waitFor(() -> java.util.Arrays.stream(ActivityBar.installed().top.getComponents())
+                .anyMatch(c -> c instanceof io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityTab
+                        && id.equals(((io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityTab) c).item.viewId)
+                        && "plugins".equals(((io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityTab) c).item.icon)));
+        onEdt(() -> {
+            SideBar.show(id, false);
+            return null;
+        });
+        boolean shown = waitFor(() -> SideBar.isShowing(id) && SideBar.get().sectionKeys(id).contains("plugins.available"));
+        onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionLayout.move("plugins.available", "plugins", 99);
+            return null;
+        });
+        boolean gone = waitFor(() -> java.util.Arrays.stream(ActivityBar.installed().top.getComponents())
+                .noneMatch(c -> c instanceof io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityTab
+                        && id.equals(((io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityTab) c).item.viewId)));
+        if (!icon || !shown || !gone) {
+            throw new AssertionError("icon=" + icon + " shown=" + shown + " gone=" + gone);
+        }
+        return true;
+    }
+}

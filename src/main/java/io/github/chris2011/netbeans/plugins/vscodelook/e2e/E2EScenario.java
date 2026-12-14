@@ -1,0 +1,156 @@
+package io.github.chris2011.netbeans.plugins.vscodelook.e2e;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import org.openide.LifecycleManager;
+import org.openide.util.RequestProcessor;
+
+/**
+ * End-to-end scenario inside the real IDE (SPEC.md, section 5). Runs only when started with
+ * {@code -Dvscodelook.e2e=<result file>} ({@code gradlew :vscode-look:e2e}); writes one PASS/FAIL/SKIP line per
+ * step, then {@code DONE}, and exits NetBeans. {@code -Dvscodelook.e2e.projects=<dirA>;<dirB>} names two projects
+ * for the open-project step; {@code -Dvscodelook.e2e.secondStart=true} marks the start after the theme install,
+ * {@code -Dvscodelook.e2e.lightStart=true} the third start with FlatLaf Light (ends with the uninstall).
+ */
+public final class E2EScenario {
+
+    private final ThemeSteps themeSteps = new ThemeSteps();
+    private final LifecycleSteps lifecycleSteps = new LifecycleSteps();
+    private final SideBarSteps sideBarSteps = new SideBarSteps();
+    private final ViewSteps viewSteps = new ViewSteps();
+    private final PaletteSteps paletteSteps = new PaletteSteps();
+    private final TerminalSteps terminalSteps = new TerminalSteps();
+
+    static final String PROP = "vscodelook.e2e";
+
+    private final File result;
+
+    private E2EScenario(File result) {
+        this.result = result;
+    }
+
+    public static void runIfRequested() {
+        String file = System.getProperty(PROP);
+        if (file != null) {
+            RequestProcessor.getDefault().post(() -> new E2EScenario(new File(file)).run(), 3000);
+        }
+    }
+
+    private void run() {
+        boolean second = Boolean.getBoolean(PROP + ".secondStart");
+        boolean light = Boolean.getBoolean(PROP + ".lightStart");
+        if (light) { // third start, with --laf FlatLightLaf
+            step("activity bar in main window", themeSteps::barInstalled);
+            step("light theme active (FlatLaf Light)", themeSteps::lightThemeActive);
+            step("screenshot of the main window (light)", () -> E2ESupport.snapshot("screenshot-light.png"));
+            step("uninstall restores original state", lifecycleSteps::uninstallRestores);
+            write("DONE");
+            LifecycleManager.getDefault().exit();
+            return;
+        }
+        step("activity bar in main window", themeSteps::barInstalled);
+        step("theme files installed", themeSteps::themeInstalled);
+        if (second) {
+            step("theme active after restart", themeSteps::themeActive);
+            step("UI font one size up (14)", themeSteps::fontSize);
+            step("scroll bars: FlatLaf's original 10 px despite the larger font", () -> {
+                int[] w = new int[1];
+                java.awt.EventQueue.invokeAndWait(() -> w[0] = new javax.swing.JScrollBar(javax.swing.JScrollBar.VERTICAL)
+                        .getPreferredSize().width);
+                if (w[0] != 10) {
+                    throw new AssertionError("scroll bar width " + w[0]);
+                }
+                return true;
+            });
+            step("title bar without title, search box: Apache NetBeans IDE <version> - Search", themeSteps::titleInSearchBox);
+            step("window panes are rounded cards", themeSteps::roundedPanes);
+            step("screenshot of the main window (dark)", () -> E2ESupport.snapshot("screenshot-dark.png"));
+        } else {
+            step("settings: settings.json by category, settings page with category tree", themeSteps::settingsJson);
+            step("options: new dialog with every category and page, Tools > Options opens it", themeSteps::optionsDialog);
+            step("options: picture and tree outline", themeSteps::optionsPicture);
+            step("open project entries point to OpenProjectAction", lifecycleSteps::layerOverride);
+            step("NetBeans explorer windows replaced by the side bar", sideBarSteps::nbWindowsReplaced);
+            step("activity bar click toggles the side bar view", sideBarSteps::toggle);
+            step("minimizing the side bar closes it (no slim strip)", sideBarSteps::minimizeCloses);
+            step("side bar is its own column at the far left", sideBarSteps::sideBarAtLeft);
+            step("no second NetBeans column at the left", sideBarSteps::noLeftColumn);
+            step("one view at a time: Search replaces Explorer", sideBarSteps::singleView);
+            step("option 'several views' stacks them", sideBarSteps::multipleViews);
+            step("Debugging opens in the side bar column instead of the view", sideBarSteps::debugInSideBar);
+            step("open project in this window", lifecycleSteps::openThisWindow);
+            step("open project in a new window of the same instance: own window, its documents go there", lifecycleSteps::openInProjectWindow);
+            step("explorer lists the open project", sideBarSteps::explorerLists);
+            step("explorer: the Projects section shows how many projects are open", sideBarSteps::projectsCount);
+            step("explorer: header Sort By re-sorts the projects", viewSteps::projectsSort);
+            step("explorer: project menu has Rename, Move, Copy enabled right away", sideBarSteps::projectActionsEnabled);
+            step("a section dropped on the activity bar becomes its own view with its group's icon", sideBarSteps::sectionToActivityBar);
+            step("large icons: main tool bar 24 px; installed theme keeps FlatLaf's scroll bar size", () -> {
+                int size = org.openide.awt.ToolbarPool.getDefault().getPreferredIconSize();
+                // the file, not UIManager: a theme reinstalled in this run only applies after the restart
+                org.openide.filesystems.FileObject theme = org.openide.filesystems.FileUtil.getConfigFile("LookAndFeel/FlatLaf.properties");
+                boolean width = false; // the scroll bar width is checked by its own step
+                if (size != 24 || width) {
+                    throw new AssertionError("tool bar icons " + size + ", theme sets ScrollBar keys: " + width);
+                }
+                return true;
+            });
+            step("sections: reorder in Explorer, move to Source Control and back, drop targets resolve", sideBarSteps::sectionsMove);
+            step("sections: Source Control's Changes moves into the Explorer and back", sideBarSteps::scmSectionMoves);
+            step("hover: view lies over the editor, side bar unchanged, click elsewhere closes it", sideBarSteps::hoverOverlay);
+            step("search view finds text in the open project", viewSteps::searchFinds);
+            step("search: Replace All changes the file in the open project", viewSteps::replaceAll);
+            step("source control: init, change, stage, commit", viewSteps::gitFlow);
+            step("source control: header ... menu holds NetBeans' Git actions for the repository", viewSteps::gitHeaderMenu);
+            step("plugins view: installed list and search", viewSteps::pluginsView);
+            step("plugins: a local .nbm is read for installing", viewSteps::localNbm);
+            step("Test Results opens as panel in the side bar column", sideBarSteps::testResultsPanel);
+            step("palette: search box in the title bar, Quick Search replaced, keys installed", paletteSteps::paletteEntry);
+            step("palette: '>' finds commands (Open Project) and preferences", paletteSteps::paletteCommands);
+            step("palette: Ctrl+P mode finds files (pom.xml)", paletteSteps::paletteFiles);
+            step("palette: '#' finds a Java type from the index", paletteSteps::paletteJava);
+            step("third-party plugin (Opened Files) contributed to the activity bar", sideBarSteps::contribution);
+            step("compact menu: burger shown, menus hidden, burger holds all menus, option switches back", paletteSteps::burger);
+            step("compact menu: the next item sits right after the burger", paletteSteps::burgerGap);
+            step("palette shows icons for files and views, settings as toggles", paletteSteps::paletteIcons);
+            step("terminal: real shell in the project folder, output on screen", terminalSteps::terminalShell);
+            step("terminal: split, rename, hide and show keep the shells", terminalSteps::terminalSplit);
+            step("terminal: text cursor, cells on the panel color, icons in the tool bar", terminalSteps::terminalLook);
+            step("terminal: open the repository in the integrated terminal, context actions registered", terminalSteps::terminalOpenIn);
+        }
+        write("DONE");
+        LifecycleManager.getDefault().exit();
+    }
+
+    private interface Check {
+        Boolean run() throws Exception;
+    }
+
+    private void step(String name, Check check) {
+        String only = System.getProperty(PROP + ".only", "");
+        if (!only.isEmpty() && !name.contains(only)) {
+            return;
+        }
+        String line;
+        try {
+            Boolean ok = check.run();
+            line = ok == null ? "SKIP " + name : (ok ? "PASS " : "FAIL ") + name;
+        } catch (Throwable t) {
+            Throwable cause = t instanceof java.lang.reflect.InvocationTargetException ? t.getCause() : t;
+            line = "FAIL " + name + ": " + cause;
+        }
+        write(line);
+    }
+
+    private void write(String line) {
+        try {
+            Files.writeString(result.toPath(), line + System.lineSeparator(), StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+}

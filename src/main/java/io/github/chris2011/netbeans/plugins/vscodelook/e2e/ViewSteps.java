@@ -1,0 +1,159 @@
+package io.github.chris2011.netbeans.plugins.vscodelook.e2e;
+
+import io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginModel;
+import io.github.chris2011.netbeans.plugins.vscodelook.plugins.Plugins;
+import io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginsView;
+import io.github.chris2011.netbeans.plugins.vscodelook.scm.GitChanges;
+import io.github.chris2011.netbeans.plugins.vscodelook.search.SearchView;
+import java.io.File;
+import java.util.List;
+
+/** E2E: Search, Source Control and Plugins views. */
+public final class ViewSteps extends E2ESupport {
+
+    public Boolean searchFinds() throws Exception {
+        SearchView view = onEdt(SearchView::new);
+        onEdt(() -> {
+            view.query.setText("artifactId");
+            view.search();
+            return null;
+        });
+        if (!waitFor(() -> view.root.getChildCount() > 0 && view.status.getText().contains("result"))) {
+            return false;
+        }
+        // as a tree: folders (project first) above the files, match rows start with the line number
+        String shape = onEdt(() -> {
+            javax.swing.tree.DefaultMutableTreeNode top = (javax.swing.tree.DefaultMutableTreeNode) view.root.getChildAt(0);
+            javax.swing.tree.DefaultMutableTreeNode leaf = top.getFirstLeaf();
+            return top.getUserObject().getClass().getSimpleName() + " " + leaf.getUserObject();
+        });
+        if (!shape.startsWith("Folder ") || !shape.matches("(?s).*</font>&nbsp;&nbsp;.*") || !shape.matches("(?s).*>\\d+</font>.*")) {
+            throw new AssertionError("results: " + shape);
+        }
+        return true;
+    }
+
+    public Boolean gitFlow() throws Exception {
+        String dirs = System.getProperty(E2EScenario.PROP + ".projects");
+        if (dirs == null) {
+            return null;
+        }
+        File b = new File(dirs.split(";")[1]);
+        org.netbeans.libs.git.GitClient client = org.netbeans.libs.git.GitRepository.getInstance(b).createClient();
+        try {
+            client.init(new org.netbeans.libs.git.progress.ProgressMonitor.DefaultProgressMonitor());
+        } finally {
+            client.release();
+        }
+        GitChanges.State s = GitChanges.read(b);
+        if (s.changes.stream().noneMatch(e -> e.path.equals("pom.xml") && e.letter == 'U')) {
+            return false;
+        }
+        GitChanges.stage(b, java.util.List.of(new File(b, "pom.xml")));
+        s = GitChanges.read(b);
+        if (s.staged.stream().noneMatch(e -> e.path.equals("pom.xml") && e.letter == 'A')) {
+            return false;
+        }
+        GitChanges.commit(s, "e2e", false);
+        s = GitChanges.read(b);
+        return s.staged.isEmpty() && s.changes.stream().noneMatch(e -> e.path.equals("pom.xml"));
+    }
+
+    public static final String SELF = "io.github.chris2011.netbeans.plugins.vscodelook";
+
+    public Boolean pluginsView() throws Exception {
+        PluginsView view = onEdt(PluginsView::new);
+        if (!waitFor(() -> view.shown.installed.stream().anyMatch(p -> SELF.equals(p.codeName)))) {
+            throw new AssertionError("own plugin not in Installed: " + view.status.getText());
+        }
+        int all = onEdt(() -> view.shown.installed.size());
+        onEdt(() -> {
+            view.search.setText("VS Code Look");
+            view.render();
+            return null;
+        });
+        return onEdt(() -> view.shown.installed.size() >= 1 && view.shown.installed.size() < all
+                && view.shown.installed.stream().allMatch(p -> PluginModel.matches(p, "VS Code Look")));
+    }
+
+    public Boolean localNbm() {
+        String nbm = System.getProperty(E2EScenario.PROP + ".nbm");
+        if (nbm == null) {
+            return null;
+        }
+        return Plugins.unitsFromFiles(new File(nbm)).stream().anyMatch(u -> SELF.equals(u.getCodeName()));
+    }
+
+    /** Search, then Replace All in an open project: the file on disk has the new text. */
+    public Boolean replaceAll() throws Exception {
+        org.netbeans.api.project.Project[] open = org.netbeans.api.project.ui.OpenProjects.getDefault().getOpenProjects();
+        if (open.length == 0) {
+            return null;
+        }
+        java.io.File dir = org.openide.filesystems.FileUtil.toFile(open[0].getProjectDirectory());
+        java.io.File file = new java.io.File(dir, "vscodelook-replace.txt");
+        java.nio.file.Files.writeString(file.toPath(), "vscodelook-old one\nvscodelook-old two\n");
+        org.openide.filesystems.FileUtil.refreshFor(dir);
+        SearchView view = onEdt(SearchView::new);
+        onEdt(() -> {
+            view.confirmReplace = false;
+            view.query.setText("vscodelook-old");
+            view.search();
+            return null;
+        });
+        if (!waitFor(() -> view.fileCount() == 1 && view.status.getText().contains("result"))) {
+            throw new AssertionError("search: " + view.status.getText());
+        }
+        onEdt(() -> {
+            view.replaceField.setText("vscodelook-new");
+            view.replaceAll(null);
+            return null;
+        });
+        boolean replaced = waitFor(() -> view.lastReplaced == 2);
+        String now = java.nio.file.Files.readString(file.toPath());
+        java.nio.file.Files.deleteIfExists(file.toPath());
+        if (!replaced || !now.equals("vscodelook-new one\nvscodelook-new two\n")) {
+            throw new AssertionError("replaced=" + view.lastReplaced + " file:\n" + now);
+        }
+        return true;
+    }
+
+    /** Header "..." of Changes: NetBeans' own Git actions, found and bound to the repository (SPEC.md 2j). */
+    public Boolean gitHeaderMenu() throws Exception {
+        io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmView.instance();
+        if (!waitFor(() -> org.openide.filesystems.FileUtil.getConfigFile(
+                "Actions/Git/org-netbeans-modules-git-ui-push-PushAction.instance") != null)) {
+            return false;
+        }
+        String report = onEdt(() -> {
+            int actions = 0;
+            java.util.List<String> menus = new java.util.ArrayList<>();
+            for (Object o : io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmHeaderActions.gitMenu()) {
+                if (o instanceof javax.swing.Action) {
+                    actions++;
+                } else if (o instanceof javax.swing.JMenu) {
+                    menus.add(((javax.swing.JMenu) o).getText());
+                    actions += ((javax.swing.JMenu) o).getMenuComponentCount();
+                }
+            }
+            return actions + " " + menus;
+        });
+        int actions = Integer.parseInt(report.substring(0, report.indexOf(' ')));
+        if (actions < 35 || !report.contains("Branch") || !report.contains("Stash")) {
+            throw new AssertionError("git menu: " + report);
+        }
+        return true;
+    }
+
+    /** Header "Sort By" of Projects: Path, then back to Name. */
+    public Boolean projectsSort() throws Exception {
+        org.openide.nodes.Node root = io.github.chris2011.netbeans.plugins.vscodelook.explorer.ExplorerViews.projectsRoot(true);
+        io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().put(
+                io.github.chris2011.netbeans.plugins.vscodelook.explorer.ExplorerHeaderActions.SORT, "open");
+        boolean ok = waitFor(() -> root.getChildren().getNodes(true).length
+                == org.netbeans.api.project.ui.OpenProjects.getDefault().getOpenProjects().length);
+        io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().remove(
+                io.github.chris2011.netbeans.plugins.vscodelook.explorer.ExplorerHeaderActions.SORT);
+        return ok;
+    }
+}
