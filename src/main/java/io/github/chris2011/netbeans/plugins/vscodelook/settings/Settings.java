@@ -7,7 +7,6 @@ import java.util.prefs.Preferences;
 /** User options (Tools &gt; Options &gt; Appearance &gt; VS Code Look, settings.json) and remembered UI state. */
 public final class Settings {
 
-    public static final String HOVER_OPENS = "hoverOpens";
     public static final String MULTIPLE_VIEWS = "multipleViews";
     public static final String ITEM_ORDER = "itemOrder";
     public static final String KEYS_VSCODE = "keysVsCode";
@@ -20,10 +19,6 @@ public final class Settings {
     /** Stored in config/VSCodeLook/settings.json (SPEC.md 2e.3). */
     public static Preferences prefs() {
         return JsonPreferences.get();
-    }
-
-    public static boolean hoverOpens() {
-        return prefs().getBoolean(HOVER_OPENS, false);
     }
 
     /** Ctrl+P, Ctrl+Shift+P and Ctrl+I open the palette (on unless switched off). */

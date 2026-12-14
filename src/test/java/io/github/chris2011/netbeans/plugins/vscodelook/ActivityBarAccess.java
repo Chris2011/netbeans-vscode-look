@@ -77,10 +77,6 @@ public final class ActivityBarAccess {
         Settings.prefs().clear();
     }
 
-    public static String hoverOpens() {
-        return Settings.HOVER_OPENS;
-    }
-
     public static String multipleViews() {
         return Settings.MULTIPLE_VIEWS;
     }

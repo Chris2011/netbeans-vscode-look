@@ -27,15 +27,15 @@ public class JsonPreferencesTest {
     @Test
     public void formatGroupsSettingsByCategoryAndKeepsStateApart() throws Exception {
         Map<String, String> v = new HashMap<>();
-        v.put(Settings.HOVER_OPENS, "true");
+        v.put(Settings.MULTIPLE_VIEWS, "true");
         v.put("terminal.defaultProfile", "PowerShell");
         v.put("expanded.explorer.files", "false");
         String json = JsonPreferences.format(v);
-        assertTrue(json, json.contains("\"sideBar\": {\n    \"hoverOpens\": true,\n    \"multipleViews\": false\n  }"));
+        assertTrue(json, json.contains("\"sideBar\": {\n    \"multipleViews\": true\n  }"));
         assertTrue(json, json.contains("\"terminal\": {\n    \"defaultProfile\": \"PowerShell\""));
         assertTrue(json, json.contains("\"state\": {\n    \"expanded.explorer.files\": \"false\"\n  }"));
         Map<String, String> back = JsonPreferences.parse(json);
-        assertEquals("true", back.get(Settings.HOVER_OPENS));
+        assertEquals("true", back.get(Settings.MULTIPLE_VIEWS));
         assertEquals("PowerShell", back.get("terminal.defaultProfile"));
         assertEquals("false", back.get("expanded.explorer.files"));
         assertEquals("true", back.get(Settings.BURGER_MENU)); // defaults are written out, too

@@ -100,7 +100,6 @@ public final class E2EScenario {
             });
             step("sections: reorder in Explorer, move to Source Control and back, drop targets resolve", sideBarSteps::sectionsMove);
             step("sections: Source Control's Changes moves into the Explorer and back", sideBarSteps::scmSectionMoves);
-            step("hover: view lies over the editor, side bar unchanged, click elsewhere closes it", sideBarSteps::hoverOverlay);
             step("search view finds text in the open project", viewSteps::searchFinds);
             step("search: Replace All changes the file in the open project", viewSteps::replaceAll);
             step("source control: init, change, stage, commit", viewSteps::gitFlow);

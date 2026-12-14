@@ -108,36 +108,12 @@ public class SideBarE2ETest {
     }
 
     @Test
-    public void hoverOpensOnlyWithTheOption() throws Exception {
+    public void hoverNeverOpensAView() throws Exception {
         JComponent scm = edt(() -> ActivityBarAccess.viewTab("Source Control", "scm"));
-
         mouse(scm, MouseEvent.MOUSE_ENTERED);
         Thread.sleep(700);
-        assertFalse("option off: hover does nothing", edt(sideBar::isOpened));
+        assertFalse("hover only highlights the icon", edt(sideBar::isOpened));
         mouse(scm, MouseEvent.MOUSE_EXITED);
-
-        ActivityBarAccess.setOption(ActivityBarAccess.hoverOpens(), true);
-        javax.swing.JFrame frame = edt(() -> { // the hover view lies over the window next to the bar
-            javax.swing.JFrame f = new javax.swing.JFrame();
-            javax.swing.JPanel column = new javax.swing.JPanel();
-            column.add(scm);
-            f.getContentPane().add(column, java.awt.BorderLayout.WEST);
-            f.setSize(600, 400);
-            f.setVisible(true);
-            return f;
-        });
-        try {
-            mouse(scm, MouseEvent.MOUSE_ENTERED);
-            assertTrue("option on: hover shows the view over the editor",
-                    waitFor(() -> "scm".equals(io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBarOverlay.view())));
-            assertFalse("the side bar itself is not opened", edt(sideBar::isOpened));
-        } finally {
-            edt(() -> {
-                io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBarOverlay.close();
-                frame.dispose();
-                return null;
-            });
-        }
     }
 
     @Test

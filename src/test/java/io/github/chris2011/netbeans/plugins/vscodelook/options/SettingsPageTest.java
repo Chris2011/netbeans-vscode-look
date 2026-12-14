@@ -39,7 +39,7 @@ public class SettingsPageTest {
         assertTrue(edt(() -> page.rows().get(Settings.KEYS_SHIFT_SHIFT).isVisible()));
 
         // edit: pending until applied, the row gets the reset button
-        SettingRow hover = page.rows().get(Settings.HOVER_OPENS);
+        SettingRow hover = page.rows().get(Settings.MULTIPLE_VIEWS);
         edt(() -> {
             page.filter("");
             ((JCheckBox) hover.editorHolder.getComponent(0)).doClick();
@@ -47,13 +47,13 @@ public class SettingsPageTest {
         });
         assertTrue(page.isChanged());
         assertTrue(changes[0] > 0);
-        assertFalse("not yet applied", Settings.hoverOpens());
+        assertFalse("not yet applied", Settings.multipleViews());
         assertTrue(edt(hover.resetButton::isVisible));
         edt(() -> {
             page.apply();
             return null;
         });
-        assertTrue(Settings.hoverOpens());
+        assertTrue(Settings.multipleViews());
         assertFalse(page.isChanged());
 
         // reset to default, applied: the key is gone again
@@ -62,7 +62,7 @@ public class SettingsPageTest {
             page.apply();
             return null;
         });
-        assertFalse(Settings.hoverOpens());
+        assertFalse(Settings.multipleViews());
         assertFalse(edt(hover.resetButton::isVisible));
     }
 

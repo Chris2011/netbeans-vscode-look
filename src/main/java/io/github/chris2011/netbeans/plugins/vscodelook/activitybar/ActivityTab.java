@@ -15,7 +15,6 @@ import java.awt.event.MouseEvent;
 import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
-import javax.swing.Timer;
 import javax.swing.UIManager;
 import static io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar.*;
 public final class ActivityTab extends JComponent {
@@ -23,7 +22,6 @@ public final class ActivityTab extends JComponent {
     private final Icon icon;
     private boolean hover;
     private boolean dragged;
-    private final Timer hoverTimer;
 
     public ActivityTab(ActivityItem item) {
         this.item = item;
@@ -33,27 +31,16 @@ public final class ActivityTab extends JComponent {
         setPreferredSize(size);
         setMaximumSize(size);
         setMinimumSize(size);
-        hoverTimer = new Timer(HOVER_DELAY, e -> {
-            java.awt.Container bar = SwingUtilities.getAncestorOfClass(ActivityBar.class, this);
-            io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBarOverlay.peek(item.viewId,
-                    (javax.swing.JComponent) (bar != null ? bar : getParent()));
-        });
-        hoverTimer.setRepeats(false);
         MouseAdapter mouse = new MouseAdapter() {
             @Override
             public void mouseEntered(MouseEvent e) {
-                hover = true;
-                ActivityBar own = (ActivityBar) SwingUtilities.getAncestorOfClass(ActivityBar.class, ActivityTab.this);
-                if (item.viewId != null && Settings.hoverOpens() && (own == null || own.host == null)) { // main window
-                    hoverTimer.restart();
-                }
+                hover = true; // highlight only: hovering never opens a view (dragging a section does, SectionDrag)
                 repaint();
             }
 
             @Override
             public void mouseExited(MouseEvent e) {
                 hover = false;
-                hoverTimer.stop();
                 repaint();
             }
 
@@ -62,7 +49,6 @@ public final class ActivityTab extends JComponent {
                 ActivityBar bar = (ActivityBar) SwingUtilities.getAncestorOfClass(ActivityBar.class, ActivityTab.this);
                 if (bar != null && getParent() == bar.top) {
                     dragged = true;
-                    hoverTimer.stop();
                     bar.moveTo(ActivityTab.this, SwingUtilities.convertPoint(ActivityTab.this, e.getPoint(), bar.top).y);
                 }
             }
@@ -79,7 +65,6 @@ public final class ActivityTab extends JComponent {
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (SwingUtilities.isLeftMouseButton(e)) {
-                    hoverTimer.stop();
                     activate(ActivityTab.this.item, ActivityTab.this);
                 }
             }

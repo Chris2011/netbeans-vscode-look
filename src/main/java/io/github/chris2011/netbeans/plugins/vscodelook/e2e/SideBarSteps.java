@@ -265,34 +265,6 @@ public final class SideBarSteps extends E2ESupport {
         return true;
     }
 
-    /** Hover: the view lies over the editor, the docked side bar stays as it is, a click elsewhere closes it. */
-    public Boolean hoverOverlay() throws Exception {
-        SideBar.show("explorer", false);
-        if (!waitFor(() -> SideBar.isShowing("explorer"))) {
-            return false;
-        }
-        onEdt(() -> {
-            io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBarOverlay.peek("search");
-            return null;
-        });
-        boolean shown = waitFor(io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBarOverlay::isShowing);
-        boolean sideBarKept = onEdt(() -> SideBar.isShowing("explorer") && !SideBar.isShowing("search"));
-        onEdt(() -> {
-            java.awt.Component editorArea = org.openide.windows.WindowManager.getDefault().getMainWindow();
-            javax.swing.JRootPane root = ((javax.swing.JFrame) editorArea).getRootPane();
-            java.awt.Component target = javax.swing.SwingUtilities.getDeepestComponentAt(root.getContentPane(),
-                    root.getContentPane().getWidth() - 20, root.getContentPane().getHeight() / 2);
-            java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(new java.awt.event.MouseEvent(target,
-                    java.awt.event.MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), 0, 5, 5, 1, false));
-            return null;
-        });
-        boolean closed = waitFor(() -> !io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBarOverlay.isShowing());
-        if (!shown || !sideBarKept || !closed) {
-            throw new AssertionError("shown=" + shown + " sideBarKept=" + sideBarKept + " closed=" + closed);
-        }
-        return true;
-    }
-
     /** The Projects section shows how many projects are open; project nodes carry NetBeans' versioning label. */
     public Boolean projectsCount() throws Exception {
         SideBar.show("explorer", false);

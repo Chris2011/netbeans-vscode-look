@@ -23,7 +23,7 @@ import org.openide.util.NbPreferences;
 
 /**
  * The module's preferences stored in {@code config/VSCodeLook/settings.json}, grouped by category (SPEC.md 2e.3):
- * <pre>{ "sideBar": { "hoverOpens": false, ... }, "terminal": { "defaultProfile": "" }, "state": { ... } }</pre>
+ * <pre>{ "sideBar": { "multipleViews": false, ... }, "terminal": { "defaultProfile": "" }, "state": { ... } }</pre>
  * A {@link Preferences} like NetBeans' own, so getters, setters and change listeners work as before. Editing the
  * file by hand takes effect right away (listeners are told). The first start takes over the old NbPreferences values.
  */

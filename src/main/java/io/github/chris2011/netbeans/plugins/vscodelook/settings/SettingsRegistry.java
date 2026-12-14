@@ -30,8 +30,6 @@ public final class SettingsRegistry {
         CATEGORIES.put("projects", "Projects");
         CATEGORIES.put("terminal", "Terminal");
 
-        bool("sideBar", Settings.HOVER_OPENS, false, "Hover Opens Views",
-                "Hovering over an activity bar icon opens its view.");
         bool("sideBar", Settings.MULTIPLE_VIEWS, false, "Several Views at Once",
                 "Show several side bar views stacked instead of one at a time.");
         bool("titleBar", Settings.BURGER_MENU, true, "Compact Menu",

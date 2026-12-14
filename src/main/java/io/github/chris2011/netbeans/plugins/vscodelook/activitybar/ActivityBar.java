@@ -36,14 +36,13 @@ import org.openide.windows.WindowManager;
 /**
  * Vertical bar at the left edge of the main window, like the activity bar of VS Code (SPEC.md 2.2).
  * A click toggles: side bar views (Explorer, Search, Source Control, Services) and NetBeans windows go on and off.
- * Hover opens a view when the option is on. Items can be reordered by dragging; the order is saved.
+ * Items can be reordered by dragging; the order is saved.
  */
 public final class ActivityBar extends JPanel {
 
     public static final Logger LOG = Logger.getLogger(ActivityBar.class.getName());
     /** Width of the bar and size of one item (not WIDTH: JComponent inherits ImageObserver.WIDTH = 1). */
     public static final int BAR_SIZE = 48;
-    public static final int HOVER_DELAY = 400;
 
     public static final List<ActivityItem> TOP = List.of(
             new ActivityItem("Explorer", "projects", "explorer", null, null,
@@ -265,8 +264,6 @@ public final class ActivityBar extends JPanel {
 
     /** Click: toggle the view or window on/off, or run the action. */
     public static void activate(ActivityItem item, Object source) {
-        // a view shown on hover gives its component back before the side bar takes it (click docks it)
-        io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBarOverlay.close();
         ActivityHost host = hostOf(source);
         if (host != null) {
             host.activate(item, source);
