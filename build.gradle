@@ -1,0 +1,280 @@
+description = 'VS Code look for NetBeans: activity bar plus a bundled FlatLaf Dark theme and editor colors.'
+
+ext {
+    moduleName = 'io.github.chris2011.netbeans.plugins.vscodelook'
+    moduleDisplayName = 'VS Code Look'
+    moduleShortDescription = 'Activity bar and VS Code Dark Modern theme for FlatLaf Dark'
+    moduleCategory = 'Appearance'
+    moduleAuthor = 'Chris2011'
+    moduleHomepage = 'https://github.com/Chris2011/netbeans-plugin-collection'
+    moduleCodeNameDashed = moduleName.replace('.', '-')
+    moduleJarBaseName = 'vscode-look'
+    moduleNetbeansVersion = 'RELEASE240'
+
+    baseVersion = '1.0'
+    buildTimestamp = new Date().format('yyyyMMdd.HHmm')
+    specVersion = "${baseVersion}.${buildTimestamp}"
+    buildDate = new Date().format('yyyyMMdd')
+}
+
+version = specVersion
+
+repositories {
+    // JediTerm (JetBrains' terminal widget) is published only to JetBrains' own repository
+    maven { url 'https://packages.jetbrains.team/maven/p/ij/intellij-dependencies' }
+}
+
+configurations {
+    // libraries shipped inside the NBM as modules/ext/vscodelook/*.jar (Class-Path of the module jar)
+    bundled {
+        transitive = true
+        exclude group: 'net.java.dev.jna' // JNA comes from NetBeans (org.netbeans.libs.jna)
+    }
+    compileOnly.extendsFrom bundled
+    testImplementation.extendsFrom bundled
+}
+
+ext.bundledExtDir = 'ext/vscodelook'
+
+nbm {
+    moduleAuthor = 'Chris2011'
+    moduleName = 'VS Code Look'
+    codeNameBase = 'io.github.chris2011.netbeans.plugins.vscodelook'
+    homepageUrl = 'https://github.com/Chris2011/netbeans-plugin-collection'
+}
+
+// Process nbm template files: replace ${...} placeholders with values from ext block
+task processNbmTemplates(type: Copy) {
+    // the version is in the output, so it must be an input too; otherwise the task stays up-to-date
+    // and the NBM's module XML names an older jar than the one packaged
+    inputs.property('specVersion', specVersion)
+    from 'src/main/nbm'
+    into "${buildDir}/nbm-processed"
+    expand(
+        moduleName: moduleName,
+        version: specVersion,
+        baseVersion: baseVersion,
+        specVersion: specVersion,
+        moduleDisplayName: moduleDisplayName,
+        moduleShortDescription: moduleShortDescription,
+        moduleCategory: moduleCategory,
+        moduleAuthor: moduleAuthor,
+        moduleHomepage: moduleHomepage,
+        moduleCodeNameDashed: moduleCodeNameDashed,
+        moduleJarBaseName: moduleJarBaseName,
+        buildDate: buildDate
+    )
+}
+
+// Disable root's generateNbmInfo - we use our own values
+tasks.named('generateNbmInfo').configure {
+    enabled = false
+}
+
+tasks.named('jar').configure {
+    dependsOn processNbmTemplates
+}
+
+afterEvaluate {
+    jar {
+        archiveBaseName = moduleCodeNameDashed
+        manifest {
+            from("${buildDir}/nbm-processed/manifest.mf")
+            attributes('Class-Path': configurations.bundled.files.collect { "${bundledExtDir}/${it.name}" }.join(' '))
+        }
+    }
+}
+
+// Override packageNbm: use processed templates
+tasks.named('packageNbm').configure {
+    dependsOn processNbmTemplates
+    eachFile { details ->
+        def srcNbmPath = file('src/main/nbm').absolutePath
+        if (details.file.absolutePath.startsWith(srcNbmPath)) {
+            details.exclude()
+        }
+    }
+    from("${buildDir}/nbm-processed") {
+        include '**/*'
+        exclude 'manifest.mf'
+    }
+    from(configurations.bundled) {
+        into "netbeans/modules/${bundledExtDir}"
+    }
+}
+
+
+dependencies {
+    bundled 'org.jetbrains.pty4j:pty4j:0.13.10'
+    bundled 'org.jetbrains.jediterm:jediterm-core:3.76'
+    bundled 'org.jetbrains.jediterm:jediterm-ui:3.76'
+    // JNA as in the IDE (org.netbeans.libs.jna); a file dependency, so the exclude of 'bundled' does not drop it
+    testRuntimeOnly fileTree(dir: netbeansInstallDir, includes: ["platform/modules/ext/jna-*.jar"])
+
+    // processors for @ActionRegistration / @ActionReference (layer) and @Messages (Bundle)
+    annotationProcessor "org.netbeans.api:org-openide-modules:${moduleNetbeansVersion}"
+    annotationProcessor "org.netbeans.api:org-openide-windows:${moduleNetbeansVersion}"
+    annotationProcessor "org.netbeans.api:org-openide-filesystems:${moduleNetbeansVersion}"
+    annotationProcessor "org.netbeans.api:org-openide-util:${moduleNetbeansVersion}"
+    annotationProcessor "org.netbeans.api:org-openide-util-lookup:${moduleNetbeansVersion}"
+    annotationProcessor "org.netbeans.api:org-openide-awt:${moduleNetbeansVersion}"
+    annotationProcessor "org.netbeans.api:org-netbeans-api-annotations-common:${moduleNetbeansVersion}"
+    annotationProcessor "org.netbeans.api:org-netbeans-modules-settings:${moduleNetbeansVersion}"
+    annotationProcessor "org.netbeans.api:org-netbeans-modules-options-api:${moduleNetbeansVersion}"
+
+    compileOnly "org.netbeans.api:org-openide-modules:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-openide-util:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-openide-util-ui:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-openide-util-lookup:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-openide-filesystems:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-openide-windows:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-openide-loaders:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-openide-awt:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-openide-dialogs:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-netbeans-modules-projectapi:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-netbeans-modules-projectuiapi:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-netbeans-modules-projectuiapi-base:${moduleNetbeansVersion}"
+    // RecentProjects (public package org.netbeans.modules.project.ui.api of projectui)
+    compileOnly "org.netbeans.modules:org-netbeans-modules-projectui:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-openide-explorer:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-openide-nodes:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-openide-text:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-netbeans-modules-settings:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-netbeans-modules-options-api:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-netbeans-modules-queries:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-netbeans-libs-git:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-netbeans-modules-diff:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-netbeans-modules-autoupdate-services:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-netbeans-modules-autoupdate-ui:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-netbeans-api-progress:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-netbeans-modules-editor-lib2:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-netbeans-modules-java-source-base:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-netbeans-modules-java-sourceui:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-netbeans-api-java-classpath:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-netbeans-modules-editor-mimelookup:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-netbeans-libs-json_simple:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-netbeans-modules-editor-settings:${moduleNetbeansVersion}"
+
+    testImplementation "org.netbeans.api:org-openide-filesystems:${moduleNetbeansVersion}"
+    testImplementation "org.netbeans.api:org-openide-util:${moduleNetbeansVersion}"
+    testImplementation "org.netbeans.api:org-openide-util-lookup:${moduleNetbeansVersion}"
+    testImplementation "org.netbeans.api:org-openide-util-ui:${moduleNetbeansVersion}"
+    testImplementation "org.netbeans.api:org-openide-windows:${moduleNetbeansVersion}"
+    testImplementation "org.netbeans.api:org-openide-loaders:${moduleNetbeansVersion}"
+    testImplementation "org.netbeans.api:org-openide-awt:${moduleNetbeansVersion}"
+    testImplementation "org.netbeans.api:org-openide-modules:${moduleNetbeansVersion}"
+    // SVG icon loader is not on Maven Central: take it from the local installation (gradle.properties)
+    testRuntimeOnly fileTree(dir: netbeansInstallDir, includes: ["platform/modules/org-openide-util-ui-svg.jar", "platform/modules/ext/jsvg-*.jar"])
+    testImplementation "org.netbeans.api:org-netbeans-libs-git:${moduleNetbeansVersion}"
+    testImplementation "org.netbeans.api:org-netbeans-modules-editor-settings:${moduleNetbeansVersion}"
+    testImplementation "org.netbeans.api:org-netbeans-libs-json_simple:${moduleNetbeansVersion}"
+    testImplementation "org.netbeans.modules:org-netbeans-modules-projectui:${moduleNetbeansVersion}"
+    // ProjectManager's implementation, needed once projectui's queries are on the test class path
+    testRuntimeOnly "org.netbeans.modules:org-netbeans-modules-projectapi-nb:${moduleNetbeansVersion}"
+    testImplementation "org.netbeans.api:org-netbeans-modules-editor-mimelookup:${moduleNetbeansVersion}"
+    testImplementation "org.netbeans.api:org-netbeans-modules-settings:${moduleNetbeansVersion}"
+    testImplementation "org.netbeans.api:org-openide-nodes:${moduleNetbeansVersion}"
+    testImplementation "org.netbeans.api:org-openide-explorer:${moduleNetbeansVersion}"
+    // JGit runtime of the Git library, from the local installation like the SVG loader
+    testRuntimeOnly fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-eclipse-jgit.jar", "ide/modules/slf4j-api.jar", "ide/modules/com-jcraft-jsch.jar"])
+}
+
+// ============================================================================
+// E2E in the real IDE (SPEC.md, section 5): gradlew :vscode-look:e2e
+// Copies a userdir (default: %APPDATA%/NetBeans/31, override with -Pe2eUserdirTemplate=...) into the temp dir,
+// installs this module, then starts NetBeans twice; E2EScenario inside the IDE writes PASS/FAIL/SKIP lines.
+// ============================================================================
+tasks.register('e2e') {
+    group = 'verification'
+    description = 'Runs the end-to-end scenario inside a real NetBeans (two starts)'
+    dependsOn 'jar', 'packageNbm'
+    outputs.upToDateWhen { false }
+
+    doLast {
+        def nbInstall = file(netbeansInstallDir)
+        def template = file(project.findProperty('e2eUserdirTemplate') ?: "${System.getenv('APPDATA')}/NetBeans/31")
+        // temp dir: -J-D arguments must not contain spaces
+        def root = new File(System.getProperty('java.io.tmpdir'), 'vscodelook-e2e')
+        if (root.exists()) {
+            root.eachFileRecurse { it.setWritable(true) } // git object files are read-only on Windows
+        }
+        project.delete(root)
+        def userdir = new File(root, 'userdir')
+        def jarFile = jar.archiveFile.get().asFile
+
+        // userdir copy without caches, logs, lock and the open-project list; no state of an earlier install
+        project.copy {
+            from(template) {
+                exclude 'var/cache/**', 'var/log/**', 'lock', 'config/Preferences/org/netbeans/modules/projectui.properties'
+                exclude 'config/Preferences/io/github/chris2011/netbeans/plugins/vscodelook.properties', 'config/VSCodeLook/**'
+                exclude 'modules/io-github-chris2011-netbeans-plugins-vscodelook-*.jar'
+                // modules that would stop the unattended run (exit confirmation dialog)
+                exclude 'config/Modules/org-netbeans-module-confirmexit.xml'
+            }
+            into userdir
+        }
+        project.copy { from jarFile; into new File(userdir, 'modules') }
+        project.copy { from configurations.bundled; into new File(userdir, "modules/${bundledExtDir}") }
+        new File(userdir, "config/Modules/${moduleCodeNameDashed}.xml").text = """\
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE module PUBLIC "-//NetBeans//DTD Module Status 1.0//EN" "http://www.netbeans.org/dtds/module-status-1_0.dtd">
+<module name="${moduleName}">
+    <param name="autoload">false</param>
+    <param name="eager">false</param>
+    <param name="enabled">true</param>
+    <param name="jar">modules/${jarFile.name}</param>
+    <param name="reloadable">false</param>
+</module>
+"""
+        // two minimal Maven projects for the open-project step
+        ['a', 'b'].each { name ->
+            def dir = new File(root, "projects/${name}")
+            dir.mkdirs()
+            // b is a small Java project: the palette's '#' step looks its class up in the Java index
+            new File(dir, 'pom.xml').text = """<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>e2e</groupId><artifactId>${name}</artifactId><version>1</version><packaging>${name == 'b' ? 'jar' : 'pom'}</packaging>
+  <properties><maven.compiler.release>17</maven.compiler.release></properties>
+</project>
+"""
+            if (name == 'b') {
+                def src = new File(dir, 'src/main/java/demo')
+                src.mkdirs()
+                new File(src, 'PaletteProbe.java').text = 'package demo;\n\npublic class PaletteProbe {\n    public void probeMethod() {\n    }\n}\n'
+            }
+        }
+        def projects = "${new File(root, 'projects/a')};${new File(root, 'projects/b')}"
+        def exe = new File(nbInstall, System.getProperty('os.name').toLowerCase().contains('win') ? 'bin/netbeans64.exe' : 'bin/netbeans')
+
+        def failures = []
+        def only = project.findProperty('e2eOnly') ?: '' // -Pe2eOnly=terminal: first start, matching steps only
+        (only ? [1] : [1, 2, 3]).each { run -> // 1: install, 2: dark theme active, 3: light theme + uninstall
+            def result = new File(root, "result${run}.txt")
+            def cmd = [exe.path, '--userdir', userdir.path, '--cachedir', new File(root, 'cache').path,
+                       '--jdkhome', new File(nbInstall, 'jdk').path, '--nosplash',
+                       "-J-Dvscodelook.e2e=${result}", "-J-Dvscodelook.e2e.projects=${projects}",
+                       "-J-Dvscodelook.e2e.secondStart=${run == 2}", "-J-Dvscodelook.e2e.lightStart=${run == 3}",
+                       "-J-Dvscodelook.e2e.nbm=${packageNbm.archiveFile.get().asFile}", "-J-Dvscodelook.e2e.only=${only}"]
+            if (run == 3) {
+                cmd += ['--laf', 'com.formdev.flatlaf.FlatLightLaf']
+            }
+            println "E2E start ${run}: ${cmd.join(' ')}"
+            def proc = new ProcessBuilder(cmd*.toString()).redirectErrorStream(true)
+                    .redirectOutput(new File(root, "netbeans${run}.log")).start()
+            if (!proc.waitFor(10, java.util.concurrent.TimeUnit.MINUTES)) { // start + scenario + a slow IDE shutdown
+                proc.destroyForcibly()
+                failures << "start ${run}: timeout"
+            }
+            def lines = result.exists() ? result.readLines() : []
+            lines.each { println "  ${it}" }
+            if (!lines.contains('DONE')) {
+                failures << "start ${run}: scenario did not finish (see ${root}/userdir/var/log/messages.log)"
+            }
+            failures.addAll(lines.findAll { it.startsWith('FAIL') }.collect { "start ${run}: ${it}" })
+        }
+        if (failures) {
+            throw new GradleException("E2E failed:\n" + failures.join('\n'))
+        }
+        println 'E2E passed.'
+    }
+}

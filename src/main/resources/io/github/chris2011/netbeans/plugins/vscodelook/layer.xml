@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE filesystem PUBLIC "-//NetBeans//DTD Filesystem 1.2//EN" "http://www.netbeans.org/dtds/filesystem-1_2.dtd">
+<!--
+  Points the existing Open Project entries of org.netbeans.modules.projectui at OpenProjectAction.
+  Same file names as in projectui's layer: this module depends on projectui, so its layer wins,
+  and uninstalling the module brings the original entries back.
+-->
+<filesystem>
+    <!--
+      Extension point for other plugins (EXTENDING.md). Entries for well-known third-party plugins live here;
+      an entry whose window is not registered (plugin not installed) is skipped.
+    -->
+    <folder name="VSCodeLook">
+        <folder name="ActivityBar">
+            <file name="net-sf-openedfiles">
+                <attr name="displayName" stringvalue="Opened Files"/>
+                <attr name="icon" stringvalue="io/github/chris2011/netbeans/plugins/vscodelook/icons/openfiles.svg"/>
+                <attr name="topComponentId" stringvalue="OpenFilesListTopComponent"/>
+                <attr name="position" intvalue="100"/>
+            </file>
+        </folder>
+        <folder name="ExplorerSections"/>
+    </folder>
+    <folder name="Windows2">
+        <folder name="Modes">
+            <file name="vscodeSideBar.wsmode" url="vscodeSideBar.wsmode"/>
+        </folder>
+    </folder>
+    <folder name="Menu">
+        <!-- search box in the middle of the title bar (the menu bar adds Component instances); replaces Quick Search -->
+        <!-- compact menu: all menus behind one button at the very left (option, on by default) -->
+        <file name="io-github-chris2011-netbeans-plugins-vscodelook-BurgerMenu.instance">
+            <attr name="instanceClass" stringvalue="io.github.chris2011.netbeans.plugins.vscodelook.menu.BurgerMenu"/>
+            <attr name="position" intvalue="1"/>
+        </file>
+        <file name="io-github-chris2011-netbeans-plugins-vscodelook-PaletteSearchBox.instance">
+            <attr name="instanceClass" stringvalue="io.github.chris2011.netbeans.plugins.vscodelook.palette.PaletteSearchBox"/>
+            <attr name="position" intvalue="99999"/>
+        </file>
+        <file name="org-netbeans-modules-quicksearch-QuickSearchAction.shadow_hidden"/>
+        <folder name="Tools">
+            <!-- Tools > Options: the dialog with the tree of all pages; same name as NetBeans' entry, so it replaces it -->
+            <file name="org-netbeans-modules-options-OptionsWindowAction.shadow">
+                <attr name="originalFile" stringvalue="Actions/Window/io-github-chris2011-netbeans-plugins-vscodelook-OpenOptions.instance"/>
+                <attr name="position" intvalue="1700"/>
+            </file>
+        </folder>
+        <folder name="File">
+            <file name="org-netbeans-modules-project-ui-OpenProject.shadow">
+                <attr name="originalFile" stringvalue="Actions/Project/io-github-chris2011-netbeans-plugins-vscodelook-OpenProjectAction.instance"/>
+                <attr name="position" intvalue="500"/>
+            </file>
+            <!-- Open Recent Project: same name as NetBeans' entry, so ours replaces it; asks this/new window too -->
+            <file name="org-netbeans-modules-project-ui-RecentProjects.shadow">
+                <attr name="originalFile" stringvalue="Actions/Project/io-github-chris2011-netbeans-plugins-vscodelook-OpenRecentProjectAction.instance"/>
+                <attr name="position" intvalue="600"/>
+            </file>
+        </folder>
+    </folder>
+    <folder name="Toolbars">
+        <folder name="File">
+            <file name="org-netbeans-modules-project-ui-OpenProject.shadow">
+                <attr name="originalFile" stringvalue="Actions/Project/io-github-chris2011-netbeans-plugins-vscodelook-OpenProjectAction.instance"/>
+                <attr name="position" intvalue="300"/>
+            </file>
+        </folder>
+    </folder>
+    <folder name="Shortcuts">
+        <file name="D-I.shadow">
+            <attr name="originalFile" stringvalue="Actions/Edit/io-github-chris2011-netbeans-plugins-vscodelook-SearchEverywhere.instance"/>
+        </file>
+        <file name="D-P.shadow">
+            <attr name="originalFile" stringvalue="Actions/Edit/io-github-chris2011-netbeans-plugins-vscodelook-QuickOpenFile.instance"/>
+        </file>
+        <file name="DS-P.shadow">
+            <attr name="originalFile" stringvalue="Actions/Edit/io-github-chris2011-netbeans-plugins-vscodelook-CommandPalette.instance"/>
+        </file>
+        <file name="DS-O.shadow">
+            <attr name="originalFile" stringvalue="Actions/Project/io-github-chris2011-netbeans-plugins-vscodelook-OpenProjectAction.instance"/>
+        </file>
+    </folder>
+    <folder name="ProjectsTabActions">
+        <file name="org-netbeans-modules-project-ui-OpenProject.shadow">
+            <attr name="originalFile" stringvalue="Actions/Project/io-github-chris2011-netbeans-plugins-vscodelook-OpenProjectAction.instance"/>
+            <attr name="position" intvalue="400"/>
+        </file>
+        <file name="org-netbeans-modules-project-ui-RecentProjects.shadow">
+            <attr name="originalFile" stringvalue="Actions/Project/io-github-chris2011-netbeans-plugins-vscodelook-OpenRecentProjectAction.instance"/>
+            <attr name="position" intvalue="500"/>
+        </file>
+    </folder>
+</filesystem>

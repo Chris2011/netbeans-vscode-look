@@ -1,0 +1,50 @@
+Manifest-Version: 1.0
+OpenIDE-Module: io.github.chris2011.netbeans.plugins.vscodelook
+OpenIDE-Module-Specification-Version: ${specVersion}
+OpenIDE-Module-Implementation-Version: ${specVersion}-${buildDate}
+OpenIDE-Module-Name: ${moduleDisplayName}
+OpenIDE-Module-Short-Description: ${moduleShortDescription}
+OpenIDE-Module-Long-Description: ${moduleShortDescription}
+OpenIDE-Module-Display-Category: ${moduleCategory}
+OpenIDE-Module-Localizing-Bundle: io/github/chris2011/netbeans/plugins/vscodelook/ModuleBundle.properties
+OpenIDE-Module-Install: io/github/chris2011/netbeans/plugins/vscodelook/Installer.class
+OpenIDE-Module-Layer: io/github/chris2011/netbeans/plugins/vscodelook/layer.xml
+OpenIDE-Module-Module-Dependencies: org.openide.modules > 7.50,
+ org.openide.util > 9.20,
+ org.openide.util.ui > 9.20,
+ org.openide.util.lookup > 8.40,
+ org.openide.filesystems > 9.20,
+ org.openide.windows > 6.80,
+ org.openide.loaders > 7.80,
+ org.openide.awt > 7.80,
+ org.openide.dialogs > 7.50,
+ org.netbeans.modules.projectapi/1 > 1.90,
+ org.netbeans.modules.projectuiapi/1 > 1.100,
+ org.netbeans.modules.projectuiapi.base/1 > 1.100,
+ org.netbeans.modules.projectui > 1.80,
+ org.openide.explorer > 6.80,
+ org.openide.nodes > 7.60,
+ org.openide.text > 6.90,
+ org.netbeans.modules.settings/1 > 1.60,
+ org.netbeans.modules.options.api/1 > 1.70,
+ org.netbeans.modules.queries/1 > 1.70,
+ org.netbeans.libs.git/1 > 1.60,
+ org.netbeans.modules.diff/1 > 1.80,
+ org.netbeans.modules.autoupdate.services > 1.80,
+ org.netbeans.modules.autoupdate.ui > 1.70,
+ org.netbeans.api.progress/1 > 1.70,
+ org.netbeans.modules.editor.lib2/1 > 2.0,
+ org.netbeans.modules.java.source.base > 2.0,
+ org.netbeans.modules.java.sourceui/1 > 1.50,
+ org.netbeans.api.java.classpath/1 > 1.50,
+ org.netbeans.core.ide/1 > 1.40,
+ org.netbeans.spi.quicksearch > 1.30,
+ org.netbeans.libs.jna/2 > 2.0,
+ org.netbeans.libs.json_simple/1 > 0.40,
+ org.netbeans.libs.jna.platform/2 > 2.0,
+ org.netbeans.modules.editor.mimelookup/1 > 1.30,
+ org.netbeans.modules.editor.settings/1 > 1.40
+OpenIDE-Module-Requires: org.openide.modules.ModuleFormat1
+AutoUpdate-Show-In-Client: true
+AutoUpdate-Essential-Module: false
+
