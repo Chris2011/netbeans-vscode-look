@@ -14,14 +14,13 @@ public final class CommitBox extends javax.swing.JPanel {
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
         messageScroll = new javax.swing.JScrollPane();
-        message = new javax.swing.JTextArea();
+        message = new CommitMessage();
         commitButton = new javax.swing.JButton();
 
         setLayout(new java.awt.BorderLayout());
 
-        message.setRows(3);
-        message.setColumns(20);
-        message.setLineWrap(true);
+        messageScroll.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+
         messageScroll.setViewportView(message);
 
         add(messageScroll, java.awt.BorderLayout.CENTER);
