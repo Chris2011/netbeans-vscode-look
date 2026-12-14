@@ -80,6 +80,12 @@ public final class PaletteSearchBox extends JComponent {
         return new java.awt.Rectangle(x, (getHeight() - h) / 2, w, h);
     }
 
+    /** Only the drawn box takes the mouse; the free width around it stays title bar (drag, double-click). */
+    @Override
+    public boolean contains(int x, int y) {
+        return box().contains(x, y);
+    }
+
     /** The IDE with its version, then "Search" (the title bar itself shows no title). */
     public static String title() {
         return io.github.chris2011.netbeans.plugins.vscodelook.titlebar.WindowTitle.productName() + "  \u2013  Search";
