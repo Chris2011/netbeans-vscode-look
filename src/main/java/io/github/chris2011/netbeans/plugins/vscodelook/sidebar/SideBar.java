@@ -4,10 +4,10 @@ import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.Section;
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Windows;
 import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar;
 import io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginsView;
-import io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmView;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows;
 import io.github.chris2011.netbeans.plugins.vscodelook.search.SearchView;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
-import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionLayout;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.Sections;
 
 import java.awt.BorderLayout;
@@ -53,15 +53,12 @@ public final class SideBar extends TopComponent {
         TITLES.put(id, title);
     }
 
-    /** A view's own content (Search, Source Control, ...), made once. */
-    private final Map<String, JComponent> owns = new LinkedHashMap<>();
-    /** A view with its movable sections; rebuilt when sections move. */
-    private final Map<String, JComponent> created = new LinkedHashMap<>();
-    private final List<String> shown = new ArrayList<>();
+    private final ViewStack views = new ViewStack(ProjectScope.MAIN);
 
     public SideBar() {
         super();
         setLayout(new BorderLayout());
+        add(views, BorderLayout.CENTER);
         putClientProperty(PROP_SLIDING_DISABLED, Boolean.TRUE);
         putClientProperty(PROP_UNDOCKING_DISABLED, Boolean.TRUE);
         putClientProperty(PROP_MAXIMIZATION_DISABLED, Boolean.TRUE);
@@ -78,7 +75,7 @@ public final class SideBar extends TopComponent {
     /** True when the side bar is open and shows this view. */
     public static boolean isShowing(String view) {
         SideBar bar = get();
-        return bar != null && bar.isOpened() && bar.shown.contains(view);
+        return bar != null && bar.isOpened() && bar.views.shows(view);
     }
 
     /** Activity bar click: hide the view if it is shown, else show it (replacing the others unless several are allowed). */
@@ -87,7 +84,7 @@ public final class SideBar extends TopComponent {
         if (bar == null) {
             return;
         }
-        if (bar.isOpened() && bar.shown.contains(view)) {
+        if (bar.isOpened() && bar.views.shows(view)) {
             bar.hideView(view);
         } else {
             bar.showView(view, true);
@@ -97,7 +94,7 @@ public final class SideBar extends TopComponent {
     /** Shows a view without toggling (hover); {@code focus} false keeps the keyboard where it is. */
     public static void show(String view, boolean focus) {
         SideBar bar = get();
-        if (bar != null && !(bar.isOpened() && bar.shown.contains(view))) {
+        if (bar != null && !(bar.isOpened() && bar.views.shows(view))) {
             bar.showView(view, focus);
         }
     }
@@ -106,10 +103,8 @@ public final class SideBar extends TopComponent {
     public static void searchFor(String text) {
         show("search", true);
         SideBar bar = get();
-        if (bar != null && bar.owns.get("search") instanceof SearchView) {
-            SearchView view = (SearchView) bar.owns.get("search");
-            view.query.setText(text);
-            view.search();
+        if (bar != null) {
+            bar.views.searchFor(text);
         }
     }
 
@@ -122,7 +117,7 @@ public final class SideBar extends TopComponent {
     }
 
     public List<String> shownViews() {
-        return List.copyOf(shown);
+        return List.copyOf(views.shown);
     }
 
     void showView(String view, boolean focus) {
@@ -130,12 +125,10 @@ public final class SideBar extends TopComponent {
             return;
         }
         if (!Settings.multipleViews()) {
-            shown.clear();
             SideBarWindows.closeOthers(this); // Debugging/Navigator share the column: one area at a time
         }
-        shown.remove(view);
-        shown.add(view);
-        rebuild();
+        views.show(view);
+        setName(views.title());
         // modules added to an existing layout can have their window reference read before their mode:
         // dock explicitly, else the window system falls back to the editor area
         org.openide.windows.Mode column = org.openide.windows.WindowManager.getDefault().findMode(SideBarWindows.MODE);
@@ -154,88 +147,45 @@ public final class SideBar extends TopComponent {
     }
 
     void hideView(String view) {
-        shown.remove(view);
-        if (shown.isEmpty()) {
-            close();
-        } else {
-            rebuild();
-        }
+        views.hide(view);
+        shownChanged();
         ActivityBar.refresh();
     }
 
-    private void rebuild() {
-        shown.removeIf(id -> !VIEWS.containsKey(id)); // a view of its own that lost its last section is gone
-        if (shown.isEmpty()) {
-            removeAll();
+    private void shownChanged() {
+        if (views.isEmpty()) {
             close();
-            return;
-        }
-        removeAll();
-        if (shown.size() == 1) {
-            String id = shown.get(0);
-            add(view(id), BorderLayout.CENTER);
-            setName(TITLES.get(id));
         } else {
-            Sections stack = new Sections(false);
-            for (String id : VIEWS.keySet()) { // stable order, like VS Code's view containers
-                if (shown.contains(id)) {
-                    stack.add(id, TITLES.get(id), view(id), true);
-                }
-            }
-            add(stack, BorderLayout.CENTER);
-            setName(String.join(" · ", shown.stream().map(TITLES::get).toArray(String[]::new)));
+            setName(views.title());
         }
-        revalidate();
-        repaint();
     }
 
-    /**
-     * A view (its sections) for another window's side bar (a project window): the same components as here, so they
-     * move there; {@link #reclaim()} brings them back.
-     */
+    /** The main window's view with its sections (E2E). */
     public static JComponent viewFor(String id) {
         SideBar bar = get();
-        return bar == null ? null : bar.view(id);
+        return bar == null ? null : bar.views.view(id);
     }
 
-    /** Takes back the views another window borrowed, if this side bar shows them. */
-    public static void reclaim() {
-        SideBar bar = get();
-        if (bar != null && bar.isOpened() && !bar.shown.isEmpty()) {
-            bar.rebuild();
-        }
+    /** What the side bar shows now (E2E). */
+    public java.awt.Container shownStack() {
+        return (java.awt.Container) views.getComponent(0);
     }
 
-    JComponent view(String id) {
-        JComponent view = created.get(id);
-        if (view == null) {
-            JComponent own = owns.get(id);
-            if (own == null) {
-                own = VIEWS.get(id).get();
-                if (own != null) {
-                    owns.put(id, own);
-                }
-            }
-            view = SectionLayout.compose(id, TITLES.get(id), own);
-            created.put(id, view);
-        }
-        return view;
-    }
-
-    /** Sections were dragged: show every view with its new sections. */
+    /** Sections were dragged: every window shows its views with the new sections. */
     public static void sectionsMoved() {
         SideBar bar = get();
         if (bar != null) {
-            bar.created.clear();
-            if (bar.isOpened() && !bar.shown.isEmpty()) {
-                bar.rebuild();
+            bar.views.sectionsMoved();
+            if (bar.isOpened()) {
+                bar.shownChanged();
             }
         }
+        ProjectWindows.sectionsMoved();
     }
 
     /** The section keys a view shows now (tests, E2E). */
     public List<String> sectionKeys(String id) {
-        Sections s = (Sections) view(id);
+        Sections s = (Sections) views.view(id);
         List<String> keys = new ArrayList<>();
         for (java.awt.Component c : s.getComponents()) {
             keys.add(((Section) c).key);
@@ -250,13 +200,13 @@ public final class SideBar extends TopComponent {
 
     @Override
     protected void componentClosed() {
-        shown.clear();
+        views.shown.clear();
         ActivityBar.refresh();
     }
 
     @Override
     protected void componentOpened() {
-        if (shown.isEmpty()) {
+        if (views.isEmpty()) {
             showView("explorer", false); // restored by the window system without a view
         }
         SwingUtilities.invokeLater(this::noMinimizedState);
@@ -282,17 +232,18 @@ public final class SideBar extends TopComponent {
 
     void writeProperties(Properties p) {
         p.setProperty("version", "1.0");
-        p.setProperty("views", String.join(",", shown));
+        p.setProperty("views", String.join(",", views.shown));
     }
 
     void readProperties(Properties p) {
         for (String id : p.getProperty("views", "").split(",")) {
             if (VIEWS.containsKey(id)) {
-                shown.add(id);
+                views.shown.add(id);
             }
         }
-        if (!shown.isEmpty()) {
-            rebuild();
+        if (!views.isEmpty()) {
+            views.rebuild();
+            setName(views.title());
         }
     }
 }

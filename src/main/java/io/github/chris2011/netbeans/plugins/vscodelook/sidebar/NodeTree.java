@@ -78,7 +78,13 @@ public final class NodeTree extends JPanel implements ExplorerManager.Provider, 
         if (tc != null) {
             tc.setActivatedNodes(manager.getSelectedNodes());
         } else {
-            SideBar.activate(manager.getSelectedNodes());
+            io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityHost host =
+                    io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope.of(this).host();
+            if (host != null) {
+                host.select(manager.getSelectedNodes());
+            } else {
+                SideBar.activate(manager.getSelectedNodes());
+            }
         }
     }
 
