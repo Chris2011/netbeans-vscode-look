@@ -464,6 +464,15 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
   alten (nicht gezeigten) Panel. Erkannt wird es am Klassennamen; ändert NetBeans den, erscheint wieder der alte Dialog.
   „Classic Options…“ öffnet weiter den alten.
 
+## 2n. Runde: Plugins immer links, Options-Seiten ohne Fehler
+
+- [x] **Plugins öffnet immer die Ansicht links** (`PluginsRedirect`): Tools › Plugins und jeder andere Aufruf von NetBeans'
+  Plugin-Manager zeigen die Plugins-Ansicht, im Fenster, in dem man gerade ist. Gleicher Weg wie bei den Optionen (eigener
+  `DialogDisplayer`). „Plugin Manager...“ im Menü der Ansicht öffnet weiter den alten.
+- [x] **NPEs auf Options-Seiten** (Makros, Code Completion, Hints, ...): Die Seiten verlassen sich auf die Reihenfolge von
+  NetBeans' Dialog: `getComponent`, Listener, einhängen, dann `update()`. Unser Dialog rief `update()` zuerst auf, da gab
+  es das Panel noch nicht. E2E öffnet jede Seite, speichert mit OK und meldet jede `RuntimeException`, auch nur geloggte.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.
@@ -510,7 +519,7 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
 
 ## 5. Tests
 
-Letzter Lauf (2026-12-15, + Runden 2l und 2m): Unit + In-process 92/92 grün, IDE-E2E 57/57 PASS im Gesamtlauf.
+Letzter Lauf (2026-12-15, + Runden 2l bis 2n): Unit + In-process 92/92 grün, IDE-E2E 59/59 PASS im Gesamtlauf.
 
 Davor: Letzter Lauf (2026-12-14, + Runde 2k): Unit + In-process alle grün (`gradlew build`), IDE-E2E 55/55 PASS im Gesamtlauf; der danach ergänzte Schritt „Abschnitt auf die Activity Bar“ einzeln: PASS.
 Davor (2026-12-14, + Runde 2j und Projekt-Fenster-Rahmen): Unit + In-process 79/79 grün, IDE-E2E 51/52 PASS im Gesamtlauf; der eine Fehlschlag (Burger-Abstand) behoben und einzeln nachgeprüft: PASS.
