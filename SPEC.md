@@ -15,7 +15,7 @@ umgesetzt (nur mit Hacks möglich), die Begründung steht dabei.
   deshalb eigene Views auf diesen APIs. Eine Kopie wäre nur nötig, wenn eine Funktion ausschließlich hinter Friend-APIs
   läge (geprüft: nur die Favorites-API, Lösung über `config/Favorites`).
 - [x] **Deinstallieren oder Deaktivieren stellt den Urzustand her** (Abschnitt 4).
-- [x] **Hell und dunkel**: Jeder Theme-Key gibt es als `[dark]` (VS Code Dark Modern) und `[light]` (VS Code Light Modern).
+- [x] **Hell und dunkel**: Jeder Theme-Key gibt es als `[dark]` (VS Code Dark Modern) und `[light]` (VS Code Light 2026).
   FlatLaf wählt den passenden Satz, sobald in NetBeans zwischen FlatLaf Light und Dark gewechselt wird.
 
 ## 1. Theme (FlatLaf + Editor-Farben)
@@ -27,9 +27,12 @@ umgesetzt (nur mit Hacks möglich), die Begründung steht dabei.
 - [x] Editor-Profil `FlatLafDark`: Syntax wie Dark+ (Keywords `#569CD6`, Strings `#CE9178`, Kommentare `#6A9955`,
   Methoden `#DCDCAA`, Typen `#4EC9B0`, Variablen `#9CDCFE`). Dazu Auswahl, aktuelle Zeile und Zeilennummern.
   Eigene Dateien für Java, JavaScript und PHP.
-- [x] Light: `[light]`-Keys mit der Palette von Light Modern (Chrome `#F8F8F8`, Editor `#FFFFFF`, Rahmen `#E5E5E5`,
-  Akzent `#005FB8`, Text `#3B3B3B`, Listenauswahl `#CCE4F7`, Textauswahl `#ADD6FF`). Erzeugt aus den Dark-Keys,
-  dazu gezielte Overrides (z. B. kein weißer Text auf heller Auswahl).
+- [x] Light: `[light]`-Keys mit der Palette von **Light 2026**, VS Codes aktuellem hellen Standard-Theme (Chrome `#FAFAFD`,
+  Editor `#FFFFFF`, Rahmen `#E4E5E6`, Akzent `#0069CC`, Text `#202020`, Listenauswahl `#D6D6D8`, Menüauswahl `#E1EBF8`,
+  Textauswahl `#BFD9F2`, Linie am aktiven Tab schwarz). Werte aus `2026-light.json` einer VS-Code-Installation,
+  durchscheinende Farben vorab verrechnet. Abweichung: Haken in Checkboxen blau, damit „an“ gut zu sehen ist.
+  Gedrückte Werkzeugleisten-Knöpfe haben eigene Keys (`ToggleButton.toolbar.selected*`): FlatLaf nahm im hellen Modus das
+  satte Blau der Umschalter mit dunkler Schrift. `LightContrastTest` prüft die Lesbarkeit in beiden Modi.
 - [x] Editor-Profil `FlatLafLight` mit Light+ (Keywords `#0000FF`, Steuerfluss `#AF00DB`, Strings `#A31515`, Kommentare `#008000`,
   Zahlen `#098658`, Typen `#267F99`, Methoden `#795E26`, Variablen `#001080`).
 - [x] Die eigenen Komponenten (Activity Bar, Abschnitte, Suche, Source Control) nehmen ihre Farben aus `UIManager`
@@ -490,6 +493,15 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
   Einstellung). Hinzufügen gibt es nur im Hauptfenster; ein Projekt-Fenster gehört zu genau einem Projekt.
 - [ ] „Synchronize Editor with Views“ wirkt nur auf NetBeans' eigene Fenster, nicht auf unsere Bäume.
 
+## 2p. Runde: Helles Theme wie VS Code, Demo-Bilder
+
+- [x] **Helles Theme folgt Light 2026**, dem hellen Standard-Theme der aktuellen VS-Code-Version (vorher Light Modern).
+  Details in Abschnitt 1. Auch die Ersatzfarben im Code und die Editor-Farben (Auswahl, Links, Suche) sind angepasst.
+- [x] **Gedrückte Knöpfe in Werkzeugleisten** („Source“ im Editor) sind grau statt blau, in beiden Modi.
+- [x] **Demo-Bilder**: Der Editor hat in den dunklen Bildern das Profil „FlatLaf Dark“, in den hellen „FlatLaf Light“.
+  `--laf` allein schaltet das Profil nicht um. Neu: Source Control und Optionen auch hell.
+- [ ] Dunkles Theme bleibt Dark Modern; VS Codes neuer Standard ist Dark 2026.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.
@@ -536,7 +548,11 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
 
 ## 5. Tests
 
-Letzter Lauf (2026-12-15, + Runde 2o): Unit + In-process 93/93 grün. IDE-E2E im Gesamtlauf 62/63; der eine Fehler war eine
+Letzter Lauf (2026-12-15, + Runde 2p): Unit + In-process 94/94 grün. IDE-E2E im Gesamtlauf 62/63; im Schritt „Plugins
+action“ war ein unbekannter Dialog offen, die Ansicht ging auf. Danach zweimal gezielt PASS, Ursache offen; der Test
+nennt jetzt Klasse und Titel des Dialogs.
+
+Davor: Letzter Lauf (2026-12-15, + Runde 2o): Unit + In-process 93/93 grün. IDE-E2E im Gesamtlauf 62/63; der eine Fehler war eine
 veraltete Erwartung im Test (vier statt drei Werte bei „Open Project In“), danach einzeln PASS.
 
 Davor: Letzter Lauf (2026-12-15, + Runden 2l bis 2n): Unit + In-process 92/92 grün, IDE-E2E 59/59 PASS im Gesamtlauf.
