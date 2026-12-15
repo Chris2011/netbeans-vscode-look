@@ -85,6 +85,10 @@ public final class E2EScenario {
             step("Debugging opens in the side bar column instead of the view", sideBarSteps::debugInSideBar);
             step("open project in this window", lifecycleSteps::openThisWindow);
             step("open project in a new window of the same instance: own window, its documents go there", lifecycleSteps::openInProjectWindow);
+            step("open project: added to this window", lifecycleSteps::addToThisWindow);
+            step("window commands: Ctrl+1, 2, 3, 5 open our sections with room", sideBarSteps::windowShortcuts);
+            step("window commands: Select in Projects and Files", sideBarSteps::selectIn);
+            step("window commands: right click on the free area shows the Projects menu", sideBarSteps::freeAreaMenu);
             step("explorer lists the open project", sideBarSteps::explorerLists);
             step("explorer: the Projects section shows how many projects are open", sideBarSteps::projectsCount);
             step("explorer: header Sort By re-sorts the projects", viewSteps::projectsSort);
@@ -134,7 +138,7 @@ public final class E2EScenario {
 
     private void step(String name, Check check) {
         String only = System.getProperty(PROP + ".only", "");
-        if (!only.isEmpty() && !name.contains(only)) {
+        if (!only.isEmpty() && java.util.Arrays.stream(only.split(";")).noneMatch(name::contains)) {
             return;
         }
         String line;

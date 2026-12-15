@@ -74,6 +74,31 @@ public final class LifecycleSteps extends E2ESupport {
         return waitFor(() -> Arrays.equals(projects.getOpenProjects(), new Project[] {b}));
     }
 
+    /** "Add to This Window": the project opens next to the open one. */
+    public Boolean addToThisWindow() throws Exception {
+        String dirs = System.getProperty(E2EScenario.PROP + ".projects");
+        if (dirs == null) {
+            return null;
+        }
+        File dirA = new File(dirs.split(";")[0]);
+        Project a = OpenProjectAction.findProject(dirA);
+        OpenProjects projects = OpenProjects.getDefault();
+        int before = projects.getOpenProjects().length;
+        OpenProjectAction.prefs().put(OpenProjectAction.PREF_CHOICE, OpenProjectAction.Choice.ADD.name());
+        try {
+            onEdt(() -> {
+                OpenProjectAction.open(a, dirA);
+                return null;
+            });
+        } finally {
+            OpenProjectAction.prefs().remove(OpenProjectAction.PREF_CHOICE);
+        }
+        boolean added = waitFor(() -> projects.getOpenProjects().length == before + 1
+                && Arrays.asList(ProjectScope.MAIN.projects()).contains(a));
+        projects.close(new Project[] {a});
+        return added && waitFor(() -> projects.getOpenProjects().length == before);
+    }
+
     public Boolean uninstallRestores() throws Exception {
         // what the user had before the first install: the saved copy, or nothing (.absent marker)
         byte[][] expected = new byte[ThemeInstaller.FILES.length][];

@@ -282,6 +282,147 @@ public final class SideBarSteps extends E2ESupport {
         });
     }
 
+    private static javax.swing.Action shortcut(String key) {
+        return FileUtil.getConfigObject("Shortcuts/" + key + ".shadow", javax.swing.Action.class);
+    }
+
+    private static Object section(String key, boolean treeToo) {
+        for (java.awt.Component c : SideBar.get().shownStack().getComponents()) {
+            if (c instanceof io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.Section
+                    && key.equals(((io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.Section) c).key)) {
+                return treeToo ? findTree(c) : c;
+            }
+        }
+        return null;
+    }
+
+    /** Ctrl+1, 2, 3, 5: our section opens (Files and Favorites are collapsed before) with room, no NetBeans window. */
+    public Boolean windowShortcuts() throws Exception {
+        String[][] all = {
+            {"Actions/Project/org-netbeans-modules-project-ui-physical-tab-action.instance", "explorer.files"},
+            {"Actions/Window/org-netbeans-modules-favorites-View.instance", "explorer.favorites"},
+            {"Actions/Project/org-netbeans-modules-project-ui-logical-tab-action.instance", "explorer.projects"},
+            {"Actions/Window/org-netbeans-core-ide-ServicesTabAction.instance", "services.nodes"}};
+        StringBuilder bad = new StringBuilder();
+        for (String[] a : all) {
+            onEdt(() -> {
+                SideBar.show("search", false);
+                FileUtil.getConfigObject(a[0], javax.swing.Action.class).actionPerformed(
+                        new java.awt.event.ActionEvent(this, java.awt.event.ActionEvent.ACTION_PERFORMED, ""));
+                return null;
+            });
+            String state = waitForValue(() -> onEdt(() -> {
+                Component c = (Component) section(a[1], false);
+                io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree t =
+                        (io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree) section(a[1], true);
+                int third = SideBar.get().getHeight() / 4;
+                return c == null ? "no section" : t == null || !t.isShowing() ? "closed"
+                        : t.getHeight() < third ? "only " + t.getHeight() + " px" : "ok";
+            }), "ok"::equals);
+            boolean original = onEdt(() -> Arrays.stream(NbWindows.REPLACED).anyMatch(id -> Windows.opened(id) != null));
+            if (!state.equals("ok") || original) {
+                bad.append(a[1]).append(": ").append(state).append(original ? ", NetBeans window open" : "").append("; ");
+            }
+        }
+        for (String key : new String[] {"D-1", "D-2", "DS-1", "DS-2"}) { // still bound to these actions
+            if (shortcut(key) == null) {
+                bad.append(key).append(" has no action; ");
+            }
+        }
+        if (bad.length() > 0) {
+            throw new AssertionError(bad.toString());
+        }
+        return true;
+    }
+
+    /** Select in Projects / Files on a Java file: the file's node is selected in our tree. */
+    public Boolean selectIn() throws Exception {
+        java.io.File b = projectB();
+        org.openide.filesystems.FileObject file = FileUtil.toFileObject(new java.io.File(b, "src/main/java/demo/PaletteProbe.java"));
+        StringBuilder bad = new StringBuilder();
+        String[][] all = {{"org-netbeans-modules-project-ui-SelectInProjects", "explorer.projects"},
+            {"org-netbeans-modules-project-ui-SelectInFiles", "explorer.files"}};
+        for (int round = 0; round < 2; round++) { // again after the selection was changed
+            for (String[] a : all) {
+                onEdt(() -> {
+                    SideBar.show("search", false);
+                    javax.swing.Action action = FileUtil.getConfigObject("Actions/Window/SelectDocumentNode/" + a[0] + ".instance",
+                            javax.swing.Action.class);
+                    javax.swing.Action onFile = ((org.openide.util.ContextAwareAction) action).createContextAwareInstance(
+                            org.openide.util.lookup.Lookups.singleton(org.openide.loaders.DataObject.find(file)));
+                    if (!onFile.isEnabled() || String.valueOf(onFile.getValue(javax.swing.Action.NAME)).isBlank()) {
+                        throw new AssertionError(a[0] + " enabled " + onFile.isEnabled() + " name " + onFile.getValue(javax.swing.Action.NAME));
+                    }
+                    onFile.actionPerformed(new java.awt.event.ActionEvent(this, java.awt.event.ActionEvent.ACTION_PERFORMED, ""));
+                    return null;
+                });
+                String selected = waitForValue(() -> onEdt(() -> {
+                    io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree t =
+                            (io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree) section(a[1], true);
+                    org.openide.nodes.Node[] n = t == null ? new org.openide.nodes.Node[0] : t.getExplorerManager().getSelectedNodes();
+                    org.openide.loaders.DataObject d = n.length == 0 ? null : n[0].getLookup().lookup(org.openide.loaders.DataObject.class);
+                    return d == null ? "nothing" : d.getPrimaryFile().getNameExt();
+                }), "PaletteProbe.java"::equals);
+                if (!selected.equals("PaletteProbe.java")) {
+                    bad.append(a[1]).append(" selected ").append(selected).append("; ");
+                }
+                onEdt(() -> {
+                    io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree t =
+                            (io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree) section(a[1], true);
+                    if (t != null) {
+                        t.getExplorerManager().setSelectedNodes(new org.openide.nodes.Node[0]);
+                    }
+                    return null;
+                });
+            }
+        }
+        if (bad.length() > 0) {
+            throw new AssertionError(bad.toString());
+        }
+        return true;
+    }
+
+    /** A real right click below the last project: NetBeans' menu of the Projects window, with Open Project. */
+    public Boolean freeAreaMenu() throws Exception {
+        StringBuilder bad = new StringBuilder();
+        for (String key : new String[] {"explorer.projects", "explorer.files"}) {
+            onEdt(() -> {
+                io.github.chris2011.netbeans.plugins.vscodelook.explorer.Reveal.section(key);
+                return null;
+            });
+            waitFor(() -> section(key, true) != null);
+            Thread.sleep(1000);
+            String items = onEdt(() -> {
+                javax.swing.JTree tree = find((java.awt.Container) section(key, true), javax.swing.JTree.class);
+                int y = tree.getHeight() - 3;
+                if (tree.getRowForLocation(5, y) >= 0) {
+                    return "no free area";
+                }
+                for (int id : new int[] {java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED}) {
+                    tree.dispatchEvent(new java.awt.event.MouseEvent(tree, id, System.currentTimeMillis(), 0, 5, y, 1,
+                            true, java.awt.event.MouseEvent.BUTTON3));
+                }
+                StringBuilder sb = new StringBuilder();
+                for (javax.swing.MenuElement e : javax.swing.MenuSelectionManager.defaultManager().getSelectedPath()) {
+                    if (e instanceof javax.swing.JPopupMenu) {
+                        for (Component c : ((javax.swing.JPopupMenu) e).getComponents()) {
+                            sb.append(c instanceof javax.swing.JMenuItem ? ((javax.swing.JMenuItem) c).getText() + ", " : "");
+                        }
+                    }
+                }
+                javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
+                return sb.toString();
+            });
+            if (!items.contains("Open Project") || !items.contains("New Project")) {
+                bad.append(key).append(": ").append(items).append("; ");
+            }
+        }
+        if (bad.length() > 0) {
+            throw new AssertionError(bad.toString());
+        }
+        return true;
+    }
+
     /**
      * Project nodes look like those of NetBeans' own Projects and Files windows: same label behind the name (branch,
      * incoming/outgoing), same icon with its badges. Run when the project is in a repository and has changes.

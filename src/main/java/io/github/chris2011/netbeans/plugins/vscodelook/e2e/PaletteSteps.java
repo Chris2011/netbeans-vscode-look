@@ -152,7 +152,7 @@ public final class PaletteSteps extends E2ESupport {
         }
         java.util.List<PaletteItem> views = new ViewProvider().search("", 50, () -> false);
         boolean viewIcons = views.stream().filter(v -> v.label.startsWith("View:")).allMatch(v -> v.icon != null);
-        boolean toggles = views.stream().anyMatch(v -> v.toggle != null && v.toggle.states.size() == 3)
+        boolean toggles = views.stream().anyMatch(v -> v.toggle != null && v.toggle.states.size() == 4) // Ask, This, Add, New
                 && views.stream().anyMatch(v -> v.toggle != null && v.toggle.states.size() == 2);
         return viewIcons && toggles;
     }

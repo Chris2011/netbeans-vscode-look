@@ -332,7 +332,7 @@ tasks.register('e2e') {
         def exe = new File(nbInstall, System.getProperty('os.name').toLowerCase().contains('win') ? 'bin/netbeans64.exe' : 'bin/netbeans')
 
         def failures = []
-        def only = project.findProperty('e2eOnly') ?: '' // -Pe2eOnly=terminal: first start, matching steps only
+        def only = project.findProperty('e2eOnly') ?: '' // -Pe2eOnly="terminal;palette": first start, matching steps only
         (only ? [1] : [1, 2, 3]).each { run -> // 1: install, 2: dark theme active, 3: light theme + uninstall
             def result = new File(root, "result${run}.txt")
             def cmd = [exe.path, '--userdir', userdir.path, '--cachedir', new File(root, 'cache').path,
