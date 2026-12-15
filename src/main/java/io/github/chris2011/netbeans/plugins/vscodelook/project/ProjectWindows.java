@@ -373,6 +373,24 @@ public final class ProjectWindows {
         return f == null ? null : f.window;
     }
 
+    /** The window a file belongs to: the project window with it, else the main window. Call on the EDT. */
+    public static ProjectScope scopeOf(File file) {
+        for (ProjectFrame f : ProjectFrame.all()) {
+            if (f.scope.contains(file)) {
+                return f.scope;
+            }
+        }
+        return ProjectScope.MAIN;
+    }
+
+    public static void toFront(ProjectScope scope) {
+        Window w = WindowManager.getDefault().getMainWindow();
+        for (ProjectFrame f : ProjectFrame.all()) {
+            w = f.scope == scope ? f.window : w;
+        }
+        w.toFront();
+    }
+
     /** The window of a project, or null. */
     static Window windowOfProject(File dir) {
         for (ProjectFrame f : ProjectFrame.all()) {
