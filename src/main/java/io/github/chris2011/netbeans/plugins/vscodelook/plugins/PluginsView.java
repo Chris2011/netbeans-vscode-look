@@ -1,6 +1,7 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.plugins;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionLayout;
 
 import java.awt.BorderLayout;
@@ -53,17 +54,35 @@ public final class PluginsView extends JPanel {
     public final JPanel updatesPanel = new JPanel(new BorderLayout());
     public final JPanel installedPanel = new JPanel(new BorderLayout());
     public final JPanel availablePanel = new JPanel(new BorderLayout());
-    private static PluginsView instance;
+    private static final java.util.Map<ProjectScope, PluginsView> INSTANCES = new java.util.HashMap<>();
+    private final ProjectScope scope;
 
-    /** The Plugins view of the side bar: its header (search) is the view, its lists are sections. */
+    /** The Plugins view of the main window's side bar: its header (search) is the view, its lists are sections. */
     public static PluginsView instance() {
-        if (instance == null) {
-            instance = new PluginsView();
+        return of(ProjectScope.MAIN);
+    }
+
+    /** The Plugins view of one window (the same plugins everywhere, but its own components). Call on the EDT. */
+    public static PluginsView of(ProjectScope scope) {
+        PluginsView v = INSTANCES.get(scope);
+        if (v == null) {
+            v = new PluginsView(scope);
+            INSTANCES.put(scope, v);
         }
-        return instance;
+        return v;
+    }
+
+    /** A project window closed. */
+    public static void dispose(ProjectScope scope) {
+        INSTANCES.remove(scope);
     }
 
     public PluginsView() {
+        this(ProjectScope.MAIN);
+    }
+
+    private PluginsView(ProjectScope scope) {
+        this.scope = scope;
         initComponents();
         debounce.setRepeats(false);
         search.putClientProperty("JTextField.placeholderText", "Search Plugins");
@@ -144,9 +163,9 @@ public final class PluginsView extends JPanel {
         fill(updatesPanel, g.updates, "No updates");
         fill(installedPanel, g.installed, "No installed plugins match");
         fill(availablePanel, g.available, "No available plugins match");
-        SectionLayout.retitle("plugins.updates", "Updates  " + g.updates.size());
-        SectionLayout.retitle("plugins.installed", "Installed  " + g.installed.size());
-        SectionLayout.retitle("plugins.available", "Available  " + g.available.size());
+        SectionLayout.retitle(scope, "plugins.updates", "Updates  " + g.updates.size());
+        SectionLayout.retitle(scope, "plugins.installed", "Installed  " + g.installed.size());
+        SectionLayout.retitle(scope, "plugins.available", "Available  " + g.available.size());
         status.setText(g.installed.size() + " installed, " + g.available.size() + " available"
                 + (g.updates.isEmpty() ? "" : ", " + g.updates.size() + " update" + (g.updates.size() == 1 ? "" : "s")));
     }
