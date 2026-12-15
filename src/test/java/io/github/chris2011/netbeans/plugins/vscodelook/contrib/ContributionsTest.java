@@ -74,7 +74,7 @@ public class ContributionsTest {
         assertEquals(2, sections.size());
         Contributions.Section outline = sections.stream().filter(s -> s.title.equals("Outline")).findFirst().orElseThrow();
         assertTrue(outline.expanded);
-        assertTrue(outline.content.get() instanceof JLabel);
+        assertTrue(outline.content.apply(io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope.MAIN) instanceof JLabel);
         JComponent[] tree = new JComponent[1];
         javax.swing.SwingUtilities.invokeAndWait(() -> tree[0] = Contributions.toComponent(new AbstractNode(Children.LEAF), "x"));
         assertTrue("a Node becomes a tree (built on the EDT, as in the IDE)", tree[0] instanceof NodeTree);
@@ -82,7 +82,7 @@ public class ContributionsTest {
         assertTrue("windows are refused, got " + refused.getClass(), refused instanceof JLabel);
         Contributions.Section broken = sections.stream().filter(s -> s.key.endsWith("broken")).findFirst().orElseThrow();
         assertFalse(broken.expanded);
-        assertTrue("no factory: a hint instead of a crash", broken.content.get() instanceof JLabel);
+        assertTrue("no factory: a hint instead of a crash", broken.content.apply(io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope.MAIN) instanceof JLabel);
     }
 
     @Test

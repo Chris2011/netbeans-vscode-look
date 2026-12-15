@@ -2,6 +2,7 @@ package io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.contrib.Contributions;
 import io.github.chris2011.netbeans.plugins.vscodelook.explorer.ExplorerViews;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar;
@@ -28,8 +29,27 @@ public final class SectionLayout {
 
     private static Map<String, Contributions.Section> byKey;
     private static Map<String, String> homes;
-    /** One content component per section, reused wherever the section is shown (keeps tree state when moved). */
-    private static final Map<String, JComponent> CONTENTS = new HashMap<>();
+
+    /** The sections of one window. */
+    private static final class Shown {
+        /** One content component per section, reused wherever the section is shown (keeps tree state when moved). */
+        final Map<String, JComponent> contents = new HashMap<>();
+        /** Titles set at runtime (counts, branch), by key. */
+        final Map<String, String> titles = new HashMap<>();
+        /** The section showing each key right now (a key is in one view at a time). */
+        final Map<String, Section> live = new HashMap<>();
+    }
+
+    private static final Map<ProjectScope, Shown> SHOWN = new HashMap<>();
+
+    private static synchronized Shown shown(ProjectScope scope) {
+        return SHOWN.computeIfAbsent(scope, s -> new Shown());
+    }
+
+    /** A project window closed: its sections go. */
+    public static synchronized void forget(ProjectScope scope) {
+        SHOWN.remove(scope);
+    }
 
     private SectionLayout() {
     }
@@ -44,27 +64,27 @@ public final class SectionLayout {
         Map<String, List<Contributions.Section>> map = new LinkedHashMap<>();
         List<Contributions.Section> explorer = new ArrayList<>();
         explorer.add(new Contributions.Section("explorer.projects", "Projects", true,
-                () -> new NodeTree(ExplorerViews.projectsRoot(true))));
+                scope -> new NodeTree(ExplorerViews.projectsRoot(true, scope))));
         explorer.add(new Contributions.Section("explorer.files", "Files", false,
-                () -> new NodeTree(ExplorerViews.projectsRoot(false))));
+                scope -> new NodeTree(ExplorerViews.projectsRoot(false, scope))));
         explorer.add(new Contributions.Section("explorer.favorites", "Favorites", false,
                 () -> new NodeTree(ExplorerViews.favoritesRoot())));
         explorer.addAll(Contributions.explorerSections(FileUtil.getConfigRoot()));
         map.put("explorer", explorer);
-        map.put("services", List.of(new Contributions.Section("services.nodes", "Services", true, ExplorerViews::services)));
+        map.put("services", List.of(new Contributions.Section("services.nodes", "Services", true, () -> ExplorerViews.services())));
         // Source Control and Plugins: their controllers fill fixed panels, so the sections can live in any view
         map.put("scm", List.of(
                 new Contributions.Section("scm.repositories", "Repositories", true,
-                        () -> io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmView.instance().repositoriesPanel),
+                        scope -> io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmView.of(scope).repositoriesPanel),
                 new Contributions.Section("scm.changes", "Changes", true,
-                        () -> io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmView.instance().changesPanel)));
+                        scope -> io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmView.of(scope).changesPanel)));
         map.put("plugins", List.of(
                 new Contributions.Section("plugins.updates", "Updates", true,
-                        () -> io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginsView.instance().updatesPanel),
+                        scope -> io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginsView.of(scope).updatesPanel),
                 new Contributions.Section("plugins.installed", "Installed", true,
-                        () -> io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginsView.instance().installedPanel),
+                        scope -> io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginsView.of(scope).installedPanel),
                 new Contributions.Section("plugins.available", "Available", true,
-                        () -> io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginsView.instance().availablePanel)));
+                        scope -> io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginsView.of(scope).availablePanel)));
         return map;
     }
 
@@ -82,7 +102,7 @@ public final class SectionLayout {
     /** Forget definitions and contents (tests, plugin changes). */
     public static synchronized void reset() {
         byKey = null;
-        CONTENTS.clear();
+        SHOWN.clear();
     }
 
     static boolean isMovable(String key) {
@@ -158,6 +178,12 @@ public final class SectionLayout {
 
     /** A view as a stack: its own content first (fixed, e.g. the Source Control view), then its movable sections. */
     public static Sections compose(String view, String title, JComponent own) {
+        return compose(view, title, own, ProjectScope.MAIN);
+    }
+
+    /** The same for one window's side bar: the user's layout is the same in all windows, the contents are its own. */
+    public static Sections compose(String view, String title, JComponent own, ProjectScope scope) {
+        Shown in = shown(scope);
         Sections stack = new Sections(true, view);
         if (own != null) {
             stack.add("view." + view, title, own, true);
@@ -166,12 +192,16 @@ public final class SectionLayout {
             Contributions.Section s = byKey.get(key);
             // collapsed sections get their content when first expanded (startup)
             boolean open = Settings.expanded(key, s.expanded);
-            JComponent content = CONTENTS.computeIfAbsent(key, k -> open ? s.content.get() : new LazyContent(s.content));
-            String shown = TITLES.getOrDefault(key, s.title);
+            JComponent content = in.contents.get(key);
+            if (content == null) { // not computeIfAbsent: making it may set titles
+                content = open ? s.content.apply(scope) : new LazyContent(() -> s.content.apply(scope));
+                in.contents.put(key, content);
+            }
+            String shown = in.titles.getOrDefault(key, s.title);
             Section section = FIXED_HEIGHT.contains(key) ? stack.addFixed(key, shown, content, s.expanded)
                     : stack.add(key, shown, content, s.expanded);
-            LIVE.put(key, section);
-            HeaderActions actions = HeaderActions.forKey(key);
+            in.live.put(key, section);
+            HeaderActions actions = HeaderActions.forKey(key, scope);
             if (actions != null) {
                 section.header.setActions(actions);
             }
@@ -181,15 +211,12 @@ public final class SectionLayout {
 
     /** Sections that keep their preferred height (short lists above long ones). */
     static final java.util.Set<String> FIXED_HEIGHT = java.util.Set.of("scm.repositories");
-    /** Titles set at runtime (counts, branch), by key. */
-    private static final Map<String, String> TITLES = new java.util.concurrent.ConcurrentHashMap<>();
-    /** The section showing each key right now (a key is in one view at a time). */
-    private static final Map<String, Section> LIVE = new java.util.WeakHashMap<>();
 
-    /** Changes a section's title wherever it is (e.g. "Installed  12", "Changes  repo \u2387 main"). Call on the EDT. */
-    public static void retitle(String key, String title) {
-        TITLES.put(key, title);
-        Section s = LIVE.get(key);
+    /** Changes a section's title in a window (e.g. "Installed  12", "Changes  repo \u2387 main"). Call on the EDT. */
+    public static void retitle(ProjectScope scope, String key, String title) {
+        Shown in = shown(scope);
+        in.titles.put(key, title);
+        Section s = in.live.get(key);
         if (s != null) {
             s.setTitle(title);
         }

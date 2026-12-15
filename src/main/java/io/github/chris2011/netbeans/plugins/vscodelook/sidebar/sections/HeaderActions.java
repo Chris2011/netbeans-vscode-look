@@ -1,12 +1,14 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.common.ActivityIcons;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import java.awt.Component;
 import java.awt.event.ActionEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import javax.swing.AbstractAction;
 import javax.swing.Action;
@@ -43,17 +45,22 @@ public final class HeaderActions {
     /** A separator in a menu (never two in a row or at an end). */
     public static final Object SEPARATOR = new Object();
 
-    private static final Map<String, Supplier<HeaderActions>> REGISTRY = new ConcurrentHashMap<>();
+    private static final Map<String, Function<ProjectScope, HeaderActions>> REGISTRY = new ConcurrentHashMap<>();
 
     public static void register(String key, Supplier<HeaderActions> actions) {
+        register(key, scope -> actions.get());
+    }
+
+    /** Actions on what the section shows in its window. */
+    public static void register(String key, Function<ProjectScope, HeaderActions> actions) {
         REGISTRY.put(key, actions);
     }
 
     /** The actions of a section; trees of other modules in the explorer get "Collapse All". */
-    static HeaderActions forKey(String key) {
-        Supplier<HeaderActions> s = REGISTRY.get(key);
+    static HeaderActions forKey(String key, ProjectScope scope) {
+        Function<ProjectScope, HeaderActions> s = REGISTRY.get(key);
         if (s != null) {
-            return s.get();
+            return s.apply(scope);
         }
         return key.startsWith("explorer.") || key.startsWith("services.")
                 ? new HeaderActions(List.of(collapseAll()), null) : null;

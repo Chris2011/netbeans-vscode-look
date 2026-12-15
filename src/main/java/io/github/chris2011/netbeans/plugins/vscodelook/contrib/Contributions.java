@@ -1,10 +1,12 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.contrib;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityItem;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -31,9 +33,14 @@ public final class Contributions {
         public final String key;
         public final String title;
         public final boolean expanded;
-        public final Supplier<JComponent> content;
+        /** Makes the content for one window (each window's side bar has its own). */
+        public final Function<ProjectScope, JComponent> content;
 
         public Section(String key, String title, boolean expanded, Supplier<JComponent> content) {
+            this(key, title, expanded, scope -> content.get());
+        }
+
+        public Section(String key, String title, boolean expanded, Function<ProjectScope, JComponent> content) {
             this.key = key;
             this.title = title;
             this.expanded = expanded;

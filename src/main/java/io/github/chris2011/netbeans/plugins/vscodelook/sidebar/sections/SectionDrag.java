@@ -1,8 +1,10 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar;
+import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityHost;
 import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityTab;
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar;
 
 import java.awt.Component;
@@ -129,7 +131,7 @@ public final class SectionDrag {
                 String view = ((ActivityTab) x).item.viewId;
                 return view != null && SideBar.VIEWS.containsKey(view) ? new Target(null, Integer.MAX_VALUE, view) : null;
             }
-            if (x instanceof ActivityBar && ((ActivityBar) x).host == null) { // between or below the icons
+            if (x instanceof ActivityBar) { // between or below the icons
                 return new Target(null, Integer.MAX_VALUE, null, (ActivityBar) x);
             }
             if (x instanceof Sections && ((Sections) x).view != null) {
@@ -141,17 +143,32 @@ public final class SectionDrag {
     }
 
     /** Moves the section to the target. */
-    static void drop(String key, Target t) {
+    static void drop(String key, Target t, JRootPane root) {
         if (t.stack != null && t.stack.localOrder != null) {
             t.stack.moveLocal(key, t.index);
         } else if (t.newView) {
-            SideBar.show(CustomViews.create(key, groupIcon(key)), false);
+            showIn(root, CustomViews.create(key, groupIcon(key)));
         } else if (t.barView != null) {
             SectionLayout.move(key, t.barView, Integer.MAX_VALUE);
-            SideBar.show(t.barView, false);
+            showIn(root, t.barView);
         } else {
             SectionLayout.move(key, t.stack.view, t.index);
         }
+    }
+
+    /** Shows a view in the window of {@code root}: the main side bar, or that of a project window. */
+    private static void showIn(JRootPane root, String view) {
+        ActivityHost host = ProjectScope.of(root).host();
+        if (host != null) {
+            host.show(view);
+        } else {
+            SideBar.show(view, false);
+        }
+    }
+
+    private static boolean isShowingIn(JRootPane root, String view) {
+        ActivityHost host = ProjectScope.of(root).host();
+        return host != null ? host.isShowing(view) : SideBar.isShowing(view);
     }
 
     /** The icon of the view the section is in now (its group), for a view made of it. */
@@ -208,7 +225,7 @@ public final class SectionDrag {
             setOpaque(false);
             hover = new Timer(HOVER_OPENS_MS, e -> {
                 if (hoverView != null) {
-                    SideBar.show(hoverView, false);
+                    showIn(root, hoverView);
                 }
             });
             hover.setRepeats(false);
@@ -242,7 +259,7 @@ public final class SectionDrag {
                         return;
                     }
                     e.acceptDrop(DnDConstants.ACTION_MOVE);
-                    SectionDrag.drop(Layer.this.key, t);
+                    SectionDrag.drop(Layer.this.key, t, root);
                     e.dropComplete(true);
                 }
             }, true));
@@ -253,7 +270,7 @@ public final class SectionDrag {
             if (view == null || !view.equals(hoverView)) {
                 hover.stop();
                 hoverView = view;
-                if (view != null && !SideBar.isShowing(view)) {
+                if (view != null && !isShowingIn(root, view)) {
                     hover.restart();
                 }
             }
