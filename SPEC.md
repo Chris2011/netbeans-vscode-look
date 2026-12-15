@@ -473,6 +473,23 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
   NetBeans' Dialog: `getComponent`, Listener, einhängen, dann `update()`. Unser Dialog rief `update()` zuerst auf, da gab
   es das Panel noch nicht. E2E öffnet jede Seite, speichert mit OK und meldet jede `RuntimeException`, auch nur geloggte.
 
+## 2o. Runde: NetBeans' Fenster-Befehle auf unseren Abschnitten
+
+- [x] **Strg+1, 2, 3, 5** (Window › Projects, Files, Favorites, Services) öffnen unseren Abschnitt (`explorer.Reveal`), im
+  Fenster, in dem man gerade ist, auch wenn er in eine andere Ansicht gezogen wurde. Ein zugeklappter Abschnitt klappt
+  auf und bekommt mindestens ein Drittel der Höhe; der Fokus steht im Baum. Der Layer tauscht nur die Implementierung der
+  NetBeans-Aktionen aus: Menüs, Kontextmenüs und geänderte Tastenkürzel gehen mit. Öffnet anderer Code eines der alten
+  Fenster, erscheint ebenfalls der passende Abschnitt (`NbWindows`).
+- [x] **Select in Projects, Files, Favorites** (Strg+Shift+1, 2, 3, Editor- und Tab-Menü): wählt die Datei in unserem Baum.
+  In der logischen Ansicht über `LogicalViewProvider.findPath`, sonst die Ordner hinunter. Gehört die Datei zu einem
+  Projekt-Fenster, dann dort. Ist ihr Projekt nicht offen, fragt ein Dialog, ob es geöffnet werden soll.
+- [x] **Rechtsklick auf die freie Fläche**: in Projects und Files das Menü von NetBeans' Projects-Fenster
+  (`ProjectsTabActions`: New/Open Project, Recent, Groups, ...), in Favorites das von NetBeans' Favorites. „Collapse All“
+  wirkt auf unseren Baum.
+- [x] **Projekt hinzufügen**: „Open Project“ fragt jetzt This Window / Add to This Window / New Window (auch als
+  Einstellung). Hinzufügen gibt es nur im Hauptfenster; ein Projekt-Fenster gehört zu genau einem Projekt.
+- [ ] „Synchronize Editor with Views“ wirkt nur auf NetBeans' eigene Fenster, nicht auf unsere Bäume.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.
@@ -519,7 +536,10 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
 
 ## 5. Tests
 
-Letzter Lauf (2026-12-15, + Runden 2l bis 2n): Unit + In-process 92/92 grün, IDE-E2E 59/59 PASS im Gesamtlauf.
+Letzter Lauf (2026-12-15, + Runde 2o): Unit + In-process 93/93 grün. IDE-E2E im Gesamtlauf 62/63; der eine Fehler war eine
+veraltete Erwartung im Test (vier statt drei Werte bei „Open Project In“), danach einzeln PASS.
+
+Davor: Letzter Lauf (2026-12-15, + Runden 2l bis 2n): Unit + In-process 92/92 grün, IDE-E2E 59/59 PASS im Gesamtlauf.
 
 Davor: Letzter Lauf (2026-12-14, + Runde 2k): Unit + In-process alle grün (`gradlew build`), IDE-E2E 55/55 PASS im Gesamtlauf; der danach ergänzte Schritt „Abschnitt auf die Activity Bar“ einzeln: PASS.
 Davor (2026-12-14, + Runde 2j und Projekt-Fenster-Rahmen): Unit + In-process 79/79 grün, IDE-E2E 51/52 PASS im Gesamtlauf; der eine Fehlschlag (Burger-Abstand) behoben und einzeln nachgeprüft: PASS.
