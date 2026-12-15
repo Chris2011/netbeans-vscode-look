@@ -308,7 +308,7 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
   gemessen (messages.log: „VS Code Look ready …“). Bremse gefunden und entfernt: das Einrahmen der Editoren erzeugte
   über `Mode.getTopComponents()` alle wiederhergestellten Editoren (4,7 s) – jetzt nur offene Fenster.
   Eingeklappte Abschnitte (Files, Favorites, …) bauen ihren Inhalt erst beim ersten Aufklappen (`LazyContent`).
-- [x] **Menüs luftiger**: `MenuItem/Menu/CheckBoxMenuItem/RadioButtonMenuItem.margin = 7,12,7,12` (auch im ☰-Menü).
+- [x] **Menüs luftiger**: `MenuItem/Menu/CheckBoxMenuItem/RadioButtonMenuItem.margin = 6,12,6,12` (auch im ☰-Menü; bis 2m 7).
 - [x] „Reset Open Project Choice“ ist kein Menüeintrag mehr (Einstellung „Projects › Open Project In“ mit ↺).
 - [—] ~~Hover legt die Ansicht über den Editor~~ (`SideBarOverlay`): entfernt in Runde 2l.
 - [x] **Alle Abschnitte ziehbar**, auch Source Control („Repositories“, „Changes“) und Plugins („Updates“,
@@ -391,7 +391,7 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
 - [x] **Abschnitt auf die Activity Bar ziehen** (freie Fläche zwischen/unter den Icons, Einfügelinie): er wird eine
   eigene Ansicht mit eigenem Icon – dem Icon der Gruppe, aus der er kam – und seinem Titel (`CustomViews`, in den
   Einstellungen gespeichert). Weitere Abschnitte lassen sich hineinziehen; verlässt der letzte die Ansicht, geht sie.
-- [x] **Options-Baum**: Namen ohne Mnemonic-`&`. Bekannte Grenze: Stellen in NetBeans, die Optionen über die
+- [x] **Options-Baum**: Namen ohne Mnemonic-`&`. Grenze bis Runde 2m (dort gelöst): Stellen in NetBeans, die Optionen über die
   öffentliche API `OptionsDisplayer` öffnen (Links, „Configure…“-Buttons), öffnen den alten Dialog – die Klasse ist
   `final` und ohne Erweiterungspunkt.
 
@@ -428,6 +428,41 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
   `DemoScenario` malt die Fenster offscreen (die IDE darf hinter anderen Fenstern liegen) nach `docs/media`:
   PNGs und langsame GIFs (Bildfolge mit Haltezeiten). Ein Video (MP4) bräuchte einen Encoder wie ffmpeg; nicht
   eingebaut.
+
+## 2m. Runde: Explorer wie NetBeans, getrennte Fenster, Options überall
+
+- [x] **Menüs etwas enger**: `MenuItem/Menu/CheckBoxMenuItem/RadioButtonMenuItem.margin = 6,12,6,12`. Theme `VERSION = "11"`.
+- [x] **Abschnitts-Labels mittig**: `SectionHeader.pad()` legt die Großbuchstaben genau in die Mitte zwischen Trennlinie
+  und Unterkante (gleich viel Platz über und unter den Buchstaben, nicht über und unter der Textbox). Unit-Test misst
+  das gemalte Bild.
+- [x] **Hand-Cursor auf der Activity Bar**.
+- [x] **Explorer wie NetBeans' Projects- und Files-Fenster** (`VcsNameNode`, gleiche Wege wie `BadgingNode` im Original):
+  - Branch grau: `nb.versioning.textannotation.color` im Theme (`#8C8C8C` dunkel, `#717171` hell). NetBeans nimmt im
+    dunklen Theme Weiß.
+  - Incoming/Outgoing (`↓2 ↑1`) und Branch kommen vom Git-Decorator. Er bekommt jetzt wie im Original den Projektordner
+    und die Dateien direkt darin; mit dem Ordner allein beschriftet Git nur die Wurzel des Repositorys, Module blieben leer.
+  - Blaues Abzeichen und „Projekt defekt“ am Icon (`ImageDecorator`, `ProjectIconAnnotator`), Hauptprojekt fett.
+  - Files: Projektname am Ordner, ausgeblendete Dateien (`.git`) fehlen, Module mit eigenem Projekt-Icon.
+  - Rohes HTML im Namen: Der Git-Decorator maskiert den Namen, den er bekommt. Er bekommt deshalb wie im Original einen
+    Platzhalter (der Fix aus 2l hatte die falsche Ursache und ist ersetzt).
+  - E2E vergleicht Name und Icon-Pixel mit den echten NetBeans-Fenstern.
+- [x] **Getrennte Fenster** (`ProjectScope`): Ein Projekt-Fenster kennt nur sein Projekt, das Hauptfenster alle Projekte
+  ohne eigenes Fenster. Das gilt für Explorer, Suche, Source Control, Palette (Dateien, offene Editoren, Java, zuletzt
+  benutzt), neue Terminals und die Zahlen an der Activity Bar. Schließt man ein Projekt-Fenster, kommt sein Projekt ins
+  Hauptfenster zurück. „Dieses Fenster“ beim Öffnen ersetzt nur die Projekte dieses Fensters.
+- [x] **Projekt-Fenster wie das Hauptfenster**: gleiche Ansichten und Abschnitte mit eigenem Inhalt (`ViewStack`, auch die
+  Seitenleiste des Hauptfensters benutzt ihn), also gleichzeitig in beiden Fenstern. Dazu Kopf-Aktionen, Größen, Ziehen
+  von Abschnitten, die sichtbaren Werkzeugleisten und Menüleisten-Knöpfe anderer Plugins, z. B. Run (`ProjectToolBar`),
+  Seitenleiste als Karte mit X, Palette-Tasten und Strg+` auch im Panel-Fenster.
+  Ein Fenster ohne offene Datei überlebt den Neustart.
+  Grenzen: Eine Komponente kann nur in einem Fenster sein. Speicheranzeige, Konfigurations-Auswahl und die
+  NetBeans-Statuszeile (Fortschritt) bleiben im Hauptfenster. Debugging, Navigator und Test Results öffnen im
+  Panel-Fenster statt links.
+- [x] **Options-Dialog überall** (`OptionsRedirect`): Links und Buttons öffnen ihn über `OptionsDisplayer`, der keinen
+  Erweiterungspunkt hat, den Dialog aber über den Dienst `DialogDisplayer` zeigt. Ein eigener `DialogDisplayer` steht im
+  Lookup davor, reicht alles weiter und tauscht nur den Options-Dialog aus. Die Zielseite bleibt erhalten: abgelesen am
+  alten (nicht gezeigten) Panel. Erkannt wird es am Klassennamen; ändert NetBeans den, erscheint wieder der alte Dialog.
+  „Classic Options…“ öffnet weiter den alten.
 
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
@@ -475,7 +510,9 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
 
 ## 5. Tests
 
-Letzter Lauf (2026-12-14, + Runde 2k): Unit + In-process alle grün (`gradlew build`), IDE-E2E 55/55 PASS im Gesamtlauf; der danach ergänzte Schritt „Abschnitt auf die Activity Bar“ einzeln: PASS.
+Letzter Lauf (2026-12-15, + Runden 2l und 2m): Unit + In-process 92/92 grün, IDE-E2E 57/57 PASS im Gesamtlauf.
+
+Davor: Letzter Lauf (2026-12-14, + Runde 2k): Unit + In-process alle grün (`gradlew build`), IDE-E2E 55/55 PASS im Gesamtlauf; der danach ergänzte Schritt „Abschnitt auf die Activity Bar“ einzeln: PASS.
 Davor (2026-12-14, + Runde 2j und Projekt-Fenster-Rahmen): Unit + In-process 79/79 grün, IDE-E2E 51/52 PASS im Gesamtlauf; der eine Fehlschlag (Burger-Abstand) behoben und einzeln nachgeprüft: PASS.
 Davor (+ größere Icons, Scrollbars wieder Standard): 74/74, IDE-E2E 49/49.
 Davor (+ Projekt-Fenster, Änderungsbaum, Terminal-Optik, Explorer-Branch/Anzahl): 74/74, IDE-E2E 48/48.
