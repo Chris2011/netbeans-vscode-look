@@ -1,6 +1,7 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.search;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -32,7 +33,6 @@ import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ProjectUtils;
 import org.netbeans.api.project.SourceGroup;
 import org.netbeans.api.project.Sources;
-import org.netbeans.api.project.ui.OpenProjects;
 import org.netbeans.api.queries.FileEncodingQuery;
 import org.netbeans.api.queries.SharabilityQuery;
 import org.netbeans.api.queries.VisibilityQuery;
@@ -259,14 +259,15 @@ public final class SearchView extends JPanel {
         status.setText("Searching…");
         String inc = includes.getText();
         String exc = excludes.getText();
-        running = RP.post(() -> run(pattern, inc, exc, gen));
+        Project[] projects = ProjectScope.of(this).projects(); // only this window's
+        running = RP.post(() -> run(projects, pattern, inc, exc, gen));
     }
 
     /** Runs off the EDT; results are added to the tree in batches per file. */
-    private void run(Pattern pattern, String inc, String exc, int gen) {
+    private void run(Project[] projects, Pattern pattern, String inc, String exc, int gen) {
         int[] total = {0};
         int files = 0;
-        for (Project p : OpenProjects.getDefault().getOpenProjects()) {
+        for (Project p : projects) {
             for (SourceGroup g : ProjectUtils.getSources(p).getSourceGroups(Sources.TYPE_GENERIC)) {
                 List<FileObject> todo = new ArrayList<>();
                 todo.add(g.getRootFolder());
