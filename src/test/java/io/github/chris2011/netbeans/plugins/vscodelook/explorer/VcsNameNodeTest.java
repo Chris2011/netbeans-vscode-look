@@ -6,12 +6,16 @@ import org.junit.Test;
 
 public class VcsNameNodeTest {
 
-    /** A plain display name with an HTML label is cut before the tags; plain names stay as they are. */
+    private static final String LABEL = "<font color=\"#8c8c8c\"> [main \u2191\u0032]</font>";
+
+    /** The label goes behind the real name once, whatever HTML the name has; no label keeps the name. */
     @Test
-    public void plainNameDropsAnHtmlLabel() {
-        assertEquals("vscode-look", VcsNameNode.plainName("vscode-look<font color=\"#ffffff\"> [main]</font>"));
-        assertEquals("vscode-look", VcsNameNode.plainName("vscode-look"));
-        assertEquals("a < b", VcsNameNode.plainName("a < b"));
-        assertEquals("<b>", VcsNameNode.plainName("<b>"));
+    public void labelGoesBehindTheNameOnce() {
+        String annotated = "\u0001name\u0001" + LABEL;
+        assertEquals("vscode-look" + LABEL, VcsNameNode.label("vscode-look", annotated));
+        assertEquals("<i>a &lt; b</i>" + LABEL, VcsNameNode.label("<i>a &lt; b</i>", annotated));
+        assertEquals("vscode-look" + LABEL, VcsNameNode.label("vscode-look" + LABEL, annotated));
+        assertEquals("vscode-look", VcsNameNode.label("vscode-look", null));
+        assertEquals("vscode-look", VcsNameNode.label("vscode-look", "\u0001name\u0001"));
     }
 }

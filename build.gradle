@@ -127,6 +127,7 @@ dependencies {
     compileOnly "org.netbeans.api:org-openide-util-ui:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-openide-util-lookup:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-openide-filesystems:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-openide-filesystems-nb:${moduleNetbeansVersion}" // FileUIUtils: icon badges
     compileOnly "org.netbeans.api:org-openide-windows:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-openide-loaders:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-openide-awt:${moduleNetbeansVersion}"

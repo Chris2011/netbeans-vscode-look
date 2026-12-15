@@ -1,19 +1,28 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.explorer;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree;
 
+import java.awt.Image;
 import java.beans.PropertyChangeListener;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import javax.swing.JComponent;
 import org.netbeans.api.project.Project;
+import org.netbeans.api.project.ProjectManager;
 import org.netbeans.api.project.ProjectUtils;
 import org.netbeans.api.project.ui.OpenProjects;
+import org.netbeans.api.queries.VisibilityQuery;
 import org.netbeans.spi.project.ui.LogicalViewProvider;
 import org.openide.filesystems.FileObject;
+import org.openide.filesystems.FileStateInvalidException;
+import org.openide.filesystems.FileUIUtils;
 import org.openide.filesystems.FileUtil;
+import org.openide.filesystems.ImageDecorator;
+import org.openide.loaders.DataFilter;
 import org.openide.loaders.DataFolder;
 import org.openide.loaders.DataObject;
 import org.openide.loaders.DataObjectNotFoundException;
@@ -22,6 +31,7 @@ import org.openide.nodes.ChildFactory;
 import org.openide.nodes.Children;
 import org.openide.nodes.FilterNode;
 import org.openide.nodes.Node;
+import org.openide.util.ImageUtilities;
 import org.openide.util.WeakListeners;
 import org.openide.util.lookup.Lookups;
 
@@ -40,9 +50,14 @@ public final class ExplorerViews {
         return new NodeTree(new AbstractNode(children));
     }
 
-    /** Open projects, as logical view (Projects) or as their folders (Files). */
+    /** The main window's projects, as logical view (Projects) or as their folders (Files). */
     public static Node projectsRoot(boolean logical) {
-        return new AbstractNode(Children.create(new OpenProjectsFactory(logical), true));
+        return projectsRoot(logical, ProjectScope.MAIN);
+    }
+
+    /** The projects of one window. */
+    public static Node projectsRoot(boolean logical, ProjectScope scope) {
+        return new AbstractNode(Children.create(new OpenProjectsFactory(logical, scope), true));
     }
 
     public static Node favoritesRoot() {
@@ -56,6 +71,8 @@ public final class ExplorerViews {
 
     private static final class OpenProjectsFactory extends ChildFactory<Project> {
         private final boolean logical;
+        private final ProjectScope scope;
+        private final javax.swing.event.ChangeListener windows = e -> refresh(false);
         private final PropertyChangeListener listener = e -> {
             if (OpenProjects.PROPERTY_OPEN_PROJECTS.equals(e.getPropertyName())) {
                 refresh(false);
@@ -69,8 +86,10 @@ public final class ExplorerViews {
             }
         };
 
-        OpenProjectsFactory(boolean logical) {
+        OpenProjectsFactory(boolean logical, ProjectScope scope) {
             this.logical = logical;
+            this.scope = scope;
+            ProjectScope.addChangeListener(WeakListeners.change(windows, ProjectScope.class));
             OpenProjects.getDefault().addPropertyChangeListener(
                     WeakListeners.propertyChange(listener, OpenProjects.getDefault()));
             java.util.prefs.Preferences prefs = io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs();
@@ -80,7 +99,7 @@ public final class ExplorerViews {
 
         @Override
         protected boolean createKeys(List<Project> keys) {
-            Project[] open = OpenProjects.getDefault().getOpenProjects();
+            Project[] open = scope.projects();
             switch (ExplorerHeaderActions.sort()) {
                 case "open": // as NetBeans lists them: the order they were opened
                     break;
@@ -100,7 +119,7 @@ public final class ExplorerViews {
             if (logical) { // the Projects section shows how many projects are open
                 int n = open.length;
                 javax.swing.SwingUtilities.invokeLater(() -> io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections
-                        .SectionLayout.retitle("explorer.projects", "Projects  " + n));
+                        .SectionLayout.retitle(scope, "explorer.projects", "Projects  " + n));
             }
             return true;
         }
@@ -110,22 +129,69 @@ public final class ExplorerViews {
             if (logical) {
                 LogicalViewProvider view = project.getLookup().lookup(LogicalViewProvider.class);
                 if (view != null) {
-                    // with the versioning label (Git branch) like NetBeans' Projects window
-                    return new VcsNameNode(view.createLogicalView(), project.getProjectDirectory());
+                    return new VcsNameNode(view.createLogicalView(), project);
                 }
             }
             try {
-                Node folder = DataObject.find(project.getProjectDirectory()).getNodeDelegate();
-                String name = ProjectUtils.getInformation(project).getDisplayName();
-                return new FilterNode(folder) {
-                    @Override
-                    public String getDisplayName() {
-                        return name;
-                    }
-                };
+                DataFolder folder = (DataFolder) DataObject.find(project.getProjectDirectory());
+                Node node = folder.getNodeDelegate();
+                return VcsNameNode.files(node, new ProjectIcons(new FilterNode(node, folder.createNodeChildren(VISIBLE))),
+                        project);
             } catch (DataObjectNotFoundException ex) {
                 return null;
             }
+        }
+    }
+
+    /** NetBeans' Files window leaves out what "Files Ignored by the IDE" hides (.git, ...). */
+    private static final DataFilter VISIBLE = new VisibleFiles();
+
+    private static final class VisibleFiles implements DataFilter, DataFilter.FileBased {
+        @Override
+        public boolean acceptDataObject(DataObject d) {
+            return acceptFileObject(d.getPrimaryFile());
+        }
+
+        @Override
+        public boolean acceptFileObject(FileObject fo) {
+            return VisibilityQuery.getDefault().isVisible(fo);
+        }
+    }
+
+    /** Folders that are projects themselves (modules) get their project icon, as in NetBeans' Files window. */
+    private static final class ProjectIcons extends FilterNode.Children {
+        ProjectIcons(Node original) {
+            super(original);
+        }
+
+        @Override
+        protected Node copyNode(Node node) {
+            return new FilterNode(node, node.isLeaf() ? Children.LEAF : new ProjectIcons(node)) {
+                @Override
+                public Image getIcon(int type) {
+                    return icon(super.getIcon(type), type);
+                }
+
+                @Override
+                public Image getOpenedIcon(int type) {
+                    return icon(super.getOpenedIcon(type), type);
+                }
+
+                private Image icon(Image folder, int type) {
+                    FileObject fo = getLookup().lookup(FileObject.class);
+                    ProjectManager.Result p = fo == null || !fo.isFolder() ? null : ProjectManager.getDefault().isProject2(fo);
+                    if (p == null || p.getIcon() == null) {
+                        return folder;
+                    }
+                    Image icon = ImageUtilities.icon2Image(p.getIcon());
+                    try {
+                        ImageDecorator d = FileUIUtils.getImageDecorator(fo.getFileSystem());
+                        return d == null ? icon : d.annotateIcon(icon, type, Set.of(fo));
+                    } catch (FileStateInvalidException ex) {
+                        return icon;
+                    }
+                }
+            };
         }
     }
 }
