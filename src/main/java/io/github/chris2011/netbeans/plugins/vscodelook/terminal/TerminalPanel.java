@@ -3,6 +3,7 @@ package io.github.chris2011.netbeans.plugins.vscodelook.terminal;
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Windows;
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
 import io.github.chris2011.netbeans.plugins.vscodelook.common.ActivityIcons;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
 
 import java.awt.BorderLayout;
@@ -29,7 +30,6 @@ import javax.swing.JSplitPane;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import org.netbeans.api.project.Project;
-import org.netbeans.api.project.ui.OpenProjects;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.filesystems.FileUtil;
@@ -208,11 +208,9 @@ public final class TerminalPanel extends TopComponent {
         }
     }
 
-    /** The main project's folder, else the first open project, else the user's home. */
+    /** The project of the window the user is in (main project first), else the user's home. */
     public static File defaultDir() {
-        Project main = OpenProjects.getDefault().getMainProject();
-        Project[] open = OpenProjects.getDefault().getOpenProjects();
-        Project p = main != null ? main : open.length > 0 ? open[0] : null;
+        Project p = ProjectScope.active().mainProject();
         File dir = p == null ? null : FileUtil.toFile(p.getProjectDirectory());
         return dir != null ? dir : new File(System.getProperty("user.home"));
     }
