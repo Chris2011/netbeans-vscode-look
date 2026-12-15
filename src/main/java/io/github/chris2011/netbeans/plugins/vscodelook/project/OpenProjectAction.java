@@ -34,13 +34,14 @@ import org.openide.windows.WindowManager;
     "CTL_OpenProject=&Open Project...",
     "TTL_OpenProject=Open Project",
     "BTN_ThisWindow=This Window",
+    "BTN_AddToThisWindow=Add to This Window",
     "BTN_NewWindow=New Window",
     "# {0} - folder",
     "MSG_NotAProject=Not a NetBeans project: {0}"
 })
 public final class OpenProjectAction implements ActionListener {
 
-    public enum Choice { THIS_WINDOW, NEW_WINDOW }
+    public enum Choice { THIS_WINDOW, ADD, NEW_WINDOW }
 
     /** The user's answer; {@code null} choice means cancel. */
     public static final class Decision {
@@ -54,7 +55,8 @@ public final class OpenProjectAction implements ActionListener {
     }
 
     public interface Asker {
-        Decision ask();
+        /** {@code canAdd}: this window can hold several projects. */
+        Decision ask(boolean canAdd);
     }
 
     public interface Launcher {
@@ -106,9 +108,10 @@ public final class OpenProjectAction implements ActionListener {
             replaceOpenProjects(project);
             return;
         }
+        boolean canAdd = ProjectScope.active() == ProjectScope.MAIN; // a project window is bound to its project
         Choice choice = rememberedChoice();
-        if (choice == null) {
-            Decision decision = asker.ask();
+        if (choice == null || choice == Choice.ADD && !canAdd) {
+            Decision decision = asker.ask(canAdd);
             if (decision == null || decision.choice == null) {
                 return;
             }
@@ -119,9 +122,17 @@ public final class OpenProjectAction implements ActionListener {
         }
         if (choice == Choice.THIS_WINDOW) {
             replaceOpenProjects(project);
+        } else if (choice == Choice.ADD) {
+            add(project);
         } else {
             launcher.openInNewWindow(project);
         }
+    }
+
+    /** Opens {@code project} in the main window next to the projects there. Call on the EDT. */
+    public static void add(Project project) {
+        ProjectWindows.release(FileUtil.toFile(project.getProjectDirectory()));
+        OpenProjects.getDefault().open(new Project[] {project}, false, true);
     }
 
     /**
@@ -163,21 +174,23 @@ public final class OpenProjectAction implements ActionListener {
         return io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs();
     }
 
-    private static Decision askUser() {
+    private static Decision askUser(boolean canAdd) {
         OpenProjectChoicePanel panel = new OpenProjectChoicePanel();
         JCheckBox remember = panel.remember;
         String thisWindow = Bundle.BTN_ThisWindow();
+        String add = Bundle.BTN_AddToThisWindow();
         String newWindow = Bundle.BTN_NewWindow();
         NotifyDescriptor d = new NotifyDescriptor(panel, Bundle.TTL_OpenProject(), NotifyDescriptor.DEFAULT_OPTION,
                 NotifyDescriptor.QUESTION_MESSAGE,
-                new Object[] {thisWindow, newWindow, NotifyDescriptor.CANCEL_OPTION}, thisWindow);
+                canAdd ? new Object[] {thisWindow, add, newWindow, NotifyDescriptor.CANCEL_OPTION}
+                        : new Object[] {thisWindow, newWindow, NotifyDescriptor.CANCEL_OPTION}, thisWindow);
         Object result = DialogDisplayer.getDefault().notify(d);
-        return decision(result, thisWindow, newWindow, remember.isSelected());
+        return decision(result, thisWindow, add, newWindow, remember.isSelected());
     }
 
     /** The pressed button as a choice (null: cancelled or closed). */
-    static Decision decision(Object pressed, String thisWindow, String newWindow, boolean remember) {
-        Choice choice = thisWindow.equals(pressed) ? Choice.THIS_WINDOW
+    static Decision decision(Object pressed, String thisWindow, String add, String newWindow, boolean remember) {
+        Choice choice = thisWindow.equals(pressed) ? Choice.THIS_WINDOW : add.equals(pressed) ? Choice.ADD
                 : newWindow.equals(pressed) ? Choice.NEW_WINDOW : null;
         return new Decision(choice, remember);
     }

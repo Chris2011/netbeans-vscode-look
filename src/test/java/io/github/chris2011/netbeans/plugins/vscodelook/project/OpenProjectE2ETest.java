@@ -34,12 +34,13 @@ public class OpenProjectE2ETest {
 
     @Test
     public void buttonsBecomeChoices() {
-        OpenProjectAction.Decision thisWindow = OpenProjectAction.decision("This Window", "This Window", "New Window", true);
+        OpenProjectAction.Decision thisWindow = OpenProjectAction.decision("This Window", "This Window", "Add", "New Window", true);
         assertEquals(OpenProjectAction.Choice.THIS_WINDOW, thisWindow.choice);
         assertTrue(thisWindow.remember);
         assertEquals(OpenProjectAction.Choice.NEW_WINDOW,
-                OpenProjectAction.decision("New Window", "This Window", "New Window", false).choice);
-        assertNull("cancel or close", OpenProjectAction.decision(null, "This Window", "New Window", false).choice);
+                OpenProjectAction.decision("New Window", "This Window", "Add", "New Window", false).choice);
+        assertEquals(OpenProjectAction.Choice.ADD, OpenProjectAction.decision("Add", "This Window", "Add", "New Window", false).choice);
+        assertNull("cancel or close", OpenProjectAction.decision(null, "This Window", "Add", "New Window", false).choice);
     }
 
     @Test

@@ -41,6 +41,7 @@ public final class SettingsRegistry {
         Map<String, String> openIn = new LinkedHashMap<>();
         openIn.put("", "Ask");
         openIn.put("THIS_WINDOW", "This Window");
+        openIn.put("ADD", "Add to This Window");
         openIn.put("NEW_WINDOW", "New Window");
         add(new SettingDef("projects", "openProjectChoice", "openProjectChoice", SettingDef.Type.CHOICE, "",
                 "Open Project In", "Where Open Project opens a project while another one is open.", () -> openIn));
