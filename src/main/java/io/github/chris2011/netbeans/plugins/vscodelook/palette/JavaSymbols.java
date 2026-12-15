@@ -1,5 +1,6 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.palette;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -13,6 +14,8 @@ import org.netbeans.api.java.source.ClasspathInfo;
 import org.netbeans.api.java.source.ElementHandle;
 import org.netbeans.api.java.source.ui.ElementOpen;
 import org.netbeans.spi.java.classpath.support.ClassPathSupport;
+import org.openide.filesystems.FileObject;
+import org.openide.filesystems.FileUtil;
 
 /** '#' Java types and members of the open projects, from the Java index (SPEC.md 2b). */
 public final class JavaSymbols {
@@ -20,11 +23,19 @@ public final class JavaSymbols {
     private JavaSymbols() {
     }
 
-    /** Index over the sources of all open projects. */
+    /** Index over the sources of the projects of the palette's window. */
     static ClasspathInfo sources() {
-        ClassPath src = ClassPathSupport.createProxyClassPath(
-                GlobalPathRegistry.getDefault().getPaths(ClassPath.SOURCE).toArray(new ClassPath[0]));
-        return ClasspathInfo.create(ClassPath.EMPTY, ClassPath.EMPTY, src);
+        ProjectScope scope = Palette.scope();
+        List<FileObject> roots = new ArrayList<>();
+        for (ClassPath cp : GlobalPathRegistry.getDefault().getPaths(ClassPath.SOURCE)) {
+            for (FileObject root : cp.getRoots()) {
+                if (scope.contains(FileUtil.toFile(root))) {
+                    roots.add(root);
+                }
+            }
+        }
+        return ClasspathInfo.create(ClassPath.EMPTY, ClassPath.EMPTY,
+                ClassPathSupport.createClassPath(roots.toArray(new FileObject[0])));
     }
 
     /** "AB" or "ActBar" match camel humps (ActivityBar); lower case matches a case-insensitive prefix. */

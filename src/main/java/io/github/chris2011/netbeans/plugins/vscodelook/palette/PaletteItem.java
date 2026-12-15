@@ -87,6 +87,9 @@ public final class PaletteItem {
     /** Matched character indexes in {@link #label}, may be null. */
     final int[] highlight;
     final List<Action> actions;
+    /** The window a recently used item was used in (it is offered there only). */
+    io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope scope =
+            io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope.MAIN;
 
     public PaletteItem(String group, String label, String detail, String hint, int score, int[] highlight, List<Action> actions) {
         this.group = group;
@@ -99,6 +102,11 @@ public final class PaletteItem {
     }
 
     /** Identity for the recently-used list. */
+    /** Used in this window. */
+    public boolean isOf(io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope scope) {
+        return this.scope == scope;
+    }
+
     String key() {
         return group + "\n" + label + "\n" + detail;
     }

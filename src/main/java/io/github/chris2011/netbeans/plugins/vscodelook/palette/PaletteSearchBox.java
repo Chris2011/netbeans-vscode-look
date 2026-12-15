@@ -1,6 +1,7 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.palette;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 
 import java.awt.Cursor;
 import java.awt.Dimension;
@@ -33,7 +34,7 @@ public final class PaletteSearchBox extends JComponent {
         addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                Palette.open(Palette.Mode.EVERYWHERE);
+                Palette.open(Palette.Mode.EVERYWHERE, javax.swing.SwingUtilities.getWindowAncestor(PaletteSearchBox.this));
             }
         });
     }
@@ -91,11 +92,9 @@ public final class PaletteSearchBox extends JComponent {
         return io.github.chris2011.netbeans.plugins.vscodelook.titlebar.WindowTitle.productName() + "  \u2013  Search";
     }
 
-    /** The open project (main project first) for the tooltip, or null. */
-    static String project() {
-        Project main = OpenProjects.getDefault().getMainProject();
-        Project[] open = OpenProjects.getDefault().getOpenProjects();
-        Project p = main != null ? main : open.length > 0 ? open[0] : null;
+    /** This window's project (main project first) for the tooltip, or null. */
+    private String project() {
+        Project p = ProjectScope.of(this).mainProject();
         return p == null ? null : ProjectUtils.getInformation(p).getDisplayName();
     }
 

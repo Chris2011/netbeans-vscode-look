@@ -1,5 +1,6 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.palette;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
 import io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalPanel;
 
@@ -13,7 +14,7 @@ import javax.swing.SwingUtilities;
 import org.openide.windows.WindowManager;
 
 /**
- * Palette keys in the main window (SPEC.md 2b): Ctrl+P files, Ctrl+Shift+P commands, Ctrl+I everywhere (VS Code keys,
+ * Palette keys in the main window and the project windows (SPEC.md 2b): Ctrl+P files, Ctrl+Shift+P commands, Ctrl+I everywhere (VS Code keys,
  * switchable) and Shift twice everywhere (IntelliJ, switchable). A KeyEventDispatcher sees them before the editor,
  * whose own Ctrl+P (parameter hints) would otherwise win. Dialogs and other windows are left alone.
  */
@@ -49,7 +50,7 @@ public final class PaletteKeys implements KeyEventDispatcher {
     public boolean dispatchKeyEvent(KeyEvent e) {
         Component c = e.getComponent();
         Window w = c == null ? null : (c instanceof Window ? (Window) c : SwingUtilities.getWindowAncestor(c));
-        if (w == null || w != WindowManager.getDefault().getMainWindow()) {
+        if (w == null || w != WindowManager.getDefault().getMainWindow() && !ProjectWindows.isProjectWindow(w)) {
             return false;
         }
         if (isTerminalToggle(e)) { // Ctrl+` (VS Code), also Ctrl+Ö / Ctrl+^ on German keyboards

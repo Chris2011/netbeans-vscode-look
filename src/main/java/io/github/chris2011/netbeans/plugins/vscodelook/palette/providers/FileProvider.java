@@ -2,7 +2,9 @@ package io.github.chris2011.netbeans.plugins.vscodelook.palette.providers;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.palette.FileIndex;
 import io.github.chris2011.netbeans.plugins.vscodelook.palette.Fuzzy;
+import io.github.chris2011.netbeans.plugins.vscodelook.palette.Palette;
 import io.github.chris2011.netbeans.plugins.vscodelook.palette.PaletteItem;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,7 +15,7 @@ import org.openide.loaders.DataObject;
 import org.openide.windows.TopComponent;
 import org.openide.windows.WindowManager;
 import static io.github.chris2011.netbeans.plugins.vscodelook.palette.PaletteProviders.*;
-/** Files of the open projects (no prefix); with an empty query the open editors. */
+/** Files of the window's projects (no prefix); with an empty query the open editors. */
 public final class FileProvider implements PaletteItem.Provider {
     @Override
     public String group() {
@@ -35,9 +37,10 @@ public final class FileProvider implements PaletteItem.Provider {
         if (query.isEmpty()) {
             return openEditors();
         }
-        FileIndex.Snapshot s = FileIndex.INSTANCE.get();
+        FileIndex index = FileIndex.of(Palette.scope());
+        FileIndex.Snapshot s = index.get();
         if (s.paths.length == 0) {
-            s = FileIndex.INSTANCE.fresh(); // first use: wait for the index (we are off the EDT)
+            s = index.fresh(); // first use: wait for the index (we are off the EDT)
         }
         String q = query.toLowerCase(Locale.ROOT).replace('\\', '/');
         boolean pathQuery = q.indexOf('/') >= 0;
@@ -72,10 +75,11 @@ public final class FileProvider implements PaletteItem.Provider {
 
     private List<PaletteItem> openEditors() {
         List<PaletteItem> items = new ArrayList<>();
+        ProjectScope scope = Palette.scope();
         for (TopComponent tc : TopComponent.getRegistry().getOpened()) {
             DataObject dob = tc.getLookup().lookup(DataObject.class);
             File f = dob == null ? null : FileUtil.toFile(dob.getPrimaryFile());
-            if (f != null && WindowManager.getDefault().isEditorTopComponent(tc)) {
+            if (f != null && scope.contains(f) && WindowManager.getDefault().isEditorTopComponent(tc)) {
                 items.add(new PaletteItem("Open Editors", f.getName(), f.getParent(), "", 0, null,
                         fileActions(f, f.getPath())).icon(fileIcon(f)));
             }

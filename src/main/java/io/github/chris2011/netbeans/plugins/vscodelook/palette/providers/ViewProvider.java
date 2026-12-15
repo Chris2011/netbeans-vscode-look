@@ -1,9 +1,12 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.palette.providers;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityHost;
 import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityItem;
 import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar;
 import io.github.chris2011.netbeans.plugins.vscodelook.common.ActivityIcons;
+import io.github.chris2011.netbeans.plugins.vscodelook.palette.Palette;
 import io.github.chris2011.netbeans.plugins.vscodelook.palette.PaletteItem;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.JsonPreferences;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.SettingDef;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.SettingsRegistry;
@@ -35,9 +38,13 @@ public final class ViewProvider implements PaletteItem.Provider {
     @Override
     public List<PaletteItem> search(String query, int limit, BooleanSupplier cancelled) {
         List<PaletteItem> all = new ArrayList<>();
+        ProjectScope scope = Palette.scope();
         for (ActivityItem item : ActivityBar.items()) {
             all.add(new PaletteItem(group(), "View: " + item.name, "Activity Bar", "", 0, null,
-                    List.of(new PaletteItem.Action("Show", () -> ActivityBar.activate(item, this))))
+                    List.of(new PaletteItem.Action("Show", () -> {
+                        ActivityHost host = scope.host(); // the window the palette was opened in
+                        ActivityBar.activate(item, host != null ? host : this);
+                    })))
                     .icon(ActivityIcons.text(item.icon, 18)));
         }
         for (SettingDef d : SettingsRegistry.ALL) { // every setting with fixed choices toggles in place
@@ -50,7 +57,7 @@ public final class ViewProvider implements PaletteItem.Provider {
                 List.of(new PaletteItem.Action("Open", () -> io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsWindow
                         .open("Appearance/VSCodeLook")))).icon(gear));
         all.add(new PaletteItem(group(), "Preferences: Open Classic NetBeans Options", "NetBeans' own dialog", "", 0, null,
-                List.of(new PaletteItem.Action("Open", () -> org.netbeans.api.options.OptionsDisplayer.getDefault().open())))
+                List.of(new PaletteItem.Action("Open", () -> io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsWindow.openClassic())))
                 .icon(gear));
         all.add(new PaletteItem(group(), "Theme: Reinstall VS Code Look Theme", "applies after a restart", "", 0, null,
                 List.of(new PaletteItem.Action("Reinstall", io.github.chris2011.netbeans.plugins.vscodelook.theme.ThemeInstaller::reinstall)))

@@ -1,5 +1,6 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.palette;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.FileVisitResult;
@@ -28,7 +29,7 @@ import org.openide.filesystems.FileUtil;
 import org.openide.util.RequestProcessor;
 
 /**
- * All files of the open projects, as flat arrays so the palette can scan them per keystroke (SPEC.md 2b).
+ * All files of a window's projects, as flat arrays so the palette can scan them per keystroke (SPEC.md 2b).
  * Built with java.nio in the background; any file or project change marks it stale and the next search rebuilds it.
  */
 public final class FileIndex {
@@ -37,7 +38,9 @@ public final class FileIndex {
     static final Set<String> SKIP = Set.of(".git", ".hg", ".svn", "node_modules", "target", "build", "dist", "out",
             ".gradle", ".idea", ".vscode", "nbproject/private", "__pycache__", ".nb-gradle");
 
-    public static final FileIndex INSTANCE = new FileIndex();
+    /** The main window's projects. */
+    public static final FileIndex INSTANCE = new FileIndex(ProjectScope.MAIN);
+    private static final Map<ProjectScope, FileIndex> WINDOWS = new java.util.concurrent.ConcurrentHashMap<>();
     private static final RequestProcessor RP = new RequestProcessor(FileIndex.class.getName(), 1);
 
     /** Snapshot: display path ("project/dir/File.java"), lower case path, file name (both cases), the file. */
@@ -101,8 +104,29 @@ public final class FileIndex {
         }
     };
 
-    private FileIndex() {
-        OpenProjects.getDefault().addPropertyChangeListener(e -> stale = true);
+    private final ProjectScope scope;
+    private final java.beans.PropertyChangeListener onProjects = e -> stale = true;
+    private final javax.swing.event.ChangeListener onWindows = e -> stale = true;
+
+    private FileIndex(ProjectScope scope) {
+        this.scope = scope;
+        OpenProjects.getDefault().addPropertyChangeListener(onProjects);
+        ProjectScope.addChangeListener(onWindows);
+    }
+
+    /** The files of one window's projects. */
+    public static FileIndex of(ProjectScope scope) {
+        return scope == ProjectScope.MAIN ? INSTANCE : WINDOWS.computeIfAbsent(scope, FileIndex::new);
+    }
+
+    /** A project window closed: its index stops listening. */
+    public static void dispose(ProjectScope scope) {
+        FileIndex i = WINDOWS.remove(scope);
+        if (i != null) {
+            OpenProjects.getDefault().removePropertyChangeListener(i.onProjects);
+            ProjectScope.removeChangeListener(i.onWindows);
+            RP.post(() -> i.watched.forEach(root -> FileUtil.removeRecursiveListener(i.onChange, root)));
+        }
     }
 
     /** The current snapshot; starts a rebuild in the background when stale (callers keep using the old one). */
@@ -126,7 +150,7 @@ public final class FileIndex {
 
     private void build() {
         Map<File, String> roots = new LinkedHashMap<>(); // root folder -> project display name
-        for (Project p : OpenProjects.getDefault().getOpenProjects()) {
+        for (Project p : scope.projects()) {
             String name = ProjectUtils.getInformation(p).getDisplayName();
             for (SourceGroup g : ProjectUtils.getSources(p).getSourceGroups(Sources.TYPE_GENERIC)) {
                 File root = FileUtil.toFile(g.getRootFolder());

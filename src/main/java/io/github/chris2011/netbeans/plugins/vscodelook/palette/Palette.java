@@ -1,6 +1,8 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.palette;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows;
 import io.github.chris2011.netbeans.plugins.vscodelook.search.SearchView;
 
 import java.awt.Component;
@@ -54,7 +56,7 @@ public final class Palette {
         return providers;
     }
 
-    public static Palette current;
+    public static volatile Palette current;
 
     final JDialog dialog;
     public final JTextField field;
@@ -62,12 +64,14 @@ public final class Palette {
     private final JLabel footer;
     private final Mode mode;
     private final Component previousFocus;
+    private final ProjectScope scope;
     private volatile int generation;
     /** Not null while the actions of one result are listed. */
     private PaletteItem actionsOf;
 
     private Palette(Mode mode, Window owner) {
         this.mode = mode;
+        this.scope = ProjectScope.of(owner);
         this.previousFocus = KeyboardFocusManager.getCurrentKeyboardFocusManager().getPermanentFocusOwner();
         dialog = new JDialog(owner);
         dialog.setUndecorated(true);
@@ -175,10 +179,14 @@ public final class Palette {
 
     /** Opens the palette (or switches the open one) for {@code mode}. Call on the EDT. */
     public static void open(Mode mode) {
+        open(mode, owner());
+    }
+
+    /** Opens it over a window (main or project window), searching that window's projects. */
+    static void open(Mode mode, Window owner) {
         if (current != null) {
             current.close();
         }
-        Window owner = owner();
         current = new Palette(mode, owner);
         current.show(owner);
         current.field.setText(mode == Mode.COMMANDS ? "> " : "");
@@ -186,17 +194,16 @@ public final class Palette {
         current.search();
     }
 
-    /** Client property on the root pane of a project window: the palette opens over it when it is active. */
-    public static final String OWN_WINDOW = "vscodelook.paletteOwner";
-
-    /** The active project window, else the main window. */
+    /** The project window the user is in (also from its panel window), else the main window. */
     static Window owner() {
-        Window active = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
-        if (active instanceof javax.swing.RootPaneContainer && active.isShowing()
-                && ((javax.swing.RootPaneContainer) active).getRootPane().getClientProperty(OWN_WINDOW) != null) {
-            return active;
-        }
-        return WindowManager.getDefault().getMainWindow();
+        Window project = ProjectWindows.windowOf(KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow());
+        return project != null ? project : WindowManager.getDefault().getMainWindow();
+    }
+
+    /** The projects the open palette searches: those of its window. */
+    public static ProjectScope scope() {
+        Palette p = current;
+        return p == null ? ProjectScope.MAIN : p.scope;
     }
 
     /** The open palette, or null (tests, E2E). */
@@ -259,7 +266,7 @@ public final class Palette {
         if (query.isEmpty() && !RECENT.isEmpty() && prefix != '?') {
             head.add("Recently Used");
             for (PaletteItem r : RECENT) {
-                if (!prefixed || chosen.stream().anyMatch(p -> p.group().equals(r.group))) {
+                if (r.scope == scope && (!prefixed || chosen.stream().anyMatch(p -> p.group().equals(r.group)))) {
                     head.add(r);
                 }
             }
@@ -374,6 +381,7 @@ public final class Palette {
         PaletteItem.Action action = item.actions.get(0);
         PaletteItem owner = actionsOf != null ? actionsOf : item;
         close();
+        owner.scope = scope;
         remember(owner);
         // give the focus back first, so context actions see the window the user came from
         SwingUtilities.invokeLater(() -> {
@@ -398,8 +406,10 @@ public final class Palette {
         if (item.toggle != null || "Help".equals(item.group) || "Go to Line".equals(item.group) || "Text".equals(item.group)) {
             return;
         }
-        RECENT.removeIf(r -> r.key().equals(item.key()));
-        RECENT.addFirst(new PaletteItem(item.group, item.label, item.detail, item.hint, 0, null, item.actions).icon(item.icon));
+        RECENT.removeIf(r -> r.scope == item.scope && r.key().equals(item.key()));
+        PaletteItem recent = new PaletteItem(item.group, item.label, item.detail, item.hint, 0, null, item.actions).icon(item.icon);
+        recent.scope = item.scope;
+        RECENT.addFirst(recent);
         while (RECENT.size() > 12) {
             RECENT.removeLast();
         }
