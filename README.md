@@ -13,15 +13,19 @@ like Visual Studio Code. It is not a VS Code extension: it installs into NetBean
 | --- | --- |
 | ![Changes as a folder tree](docs/media/source-control.png) | ![Search results with line numbers](docs/media/search.png) |
 
-| Options | Light theme |
+| Options | Options, light |
 | --- | --- |
-| ![All NetBeans options as a tree](docs/media/options.png) | ![NetBeans with VS Code Look, light](docs/media/overview-light.png) |
+| ![All NetBeans options as a tree](docs/media/options.png) | ![All NetBeans options as a tree, light](docs/media/options-light.png) |
+
+| Light theme | Source Control, light |
+| --- | --- |
+| ![NetBeans with VS Code Look, light](docs/media/overview-light.png) | ![Changes as a folder tree, light](docs/media/source-control-light.png) |
 
 The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 
 ## What it adds
 
-- **Theme**: VS Code Dark Modern and Light Modern colors for FlatLaf, Dark+ / Light+ editor syntax colors.
+- **Theme**: VS Code Dark Modern and Light 2026 colors for FlatLaf, Dark+ / Light+ editor syntax colors.
 - **Activity bar and side bar**: Explorer, Search, Source Control, Debugging, Services, Plugins. Sections can be
   collapsed, resized, reordered, and dragged onto the activity bar to form their own view.
 - **Explorer**: projects with Git branch, sorting by name, project type, path or open order.
