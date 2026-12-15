@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE fontscolors PUBLIC "-//NetBeans//DTD Editor Fonts and Colors settings 1.2//EN" "https://netbeans.apache.org/dtds/EditorFontsColors-1_2.dtd">
 <fontscolors>
-    <fontcolor bgColor="ffadd6ff" name="selection"/>
+    <fontcolor bgColor="ffbfd9f2" name="selection"/>
     <fontcolor bgColor="fff5f5f5" name="highlight-caret-row"/>
     <fontcolor foreColor="ff000000" name="caret-color-insert-mode"/>
     <fontcolor foreColor="ff000000" name="caret-color-overwrite-mode"/>
@@ -12,10 +12,10 @@
     <fontcolor foreColor="ffd3d3d3" name="code-folding-border"/>
     <fontcolor foreColor="ffd3d3d3" name="indent-guide-lines"/>
     <fontcolor foreColor="ffe5e5e5" name="text-limit-line-color"/>
-    <fontcolor bgColor="fff8c9aa" name="highlight-search"/>
+    <fontcolor bgColor="ffc8ddf3" name="highlight-search"/>
     <fontcolor bgColor="ffa8ac94" name="inc-search"/>
     <fontcolor bgColor="ffe5ebf1" name="block-search"/>
-    <fontcolor foreColor="ff005fb8" underline="ff005fb8" name="hyperlinks"/>
+    <fontcolor foreColor="ff0069cc" underline="ff0069cc" name="hyperlinks"/>
     <fontcolor bgColor="fff3f3f3" name="guarded"/>
     <fontcolor bgColor="ffffffff" name="readonly-files"/>
     <fontcolor bgColor="ffffcccc" name="trailing-whitespace"/>
@@ -23,5 +23,5 @@
     <fontcolor bgColor="ffd7ebd7" name="nbeditor-bracesMatching-match-multichar"/>
     <fontcolor bgColor="ffffcccc" underline="ffe51400" name="nbeditor-bracesMatching-mismatch"/>
     <fontcolor bgColor="ffffcccc" underline="ffe51400" name="nbeditor-bracesMatching-mismatch-multichar"/>
-    <fontcolor foreColor="ff005fb8" name="nbeditor-bracesMatching-sidebar"/>
+    <fontcolor foreColor="ff0069cc" name="nbeditor-bracesMatching-sidebar"/>
 </fontscolors>

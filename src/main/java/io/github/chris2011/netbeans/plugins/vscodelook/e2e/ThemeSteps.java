@@ -54,8 +54,8 @@ public final class ThemeSteps extends E2ESupport {
 
     public Boolean lightThemeActive() {
         return !Colors.isDark()
-                && new Color(0xF8F8F8).equals(UIManager.getColor("ActivityBar.background"))
-                && new Color(0x005FB8).equals(UIManager.getColor("ActivityBar.activeBorder"));
+                && new Color(0xFAFAFD).equals(UIManager.getColor("ActivityBar.background"))
+                && new Color(0x0069CC).equals(UIManager.getColor("Button.default.background"));
     }
 
     /** FlatLaf.properties is read at startup, so this only holds on the start after the install. */
