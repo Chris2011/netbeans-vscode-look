@@ -6,6 +6,7 @@ import io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginsView;
 import io.github.chris2011.netbeans.plugins.vscodelook.scm.GitChanges;
 import io.github.chris2011.netbeans.plugins.vscodelook.search.SearchView;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 
 /** E2E: Search, Source Control and Plugins views. */
@@ -85,6 +86,7 @@ public final class ViewSteps extends E2ESupport {
     public Boolean pluginsRedirected() throws Exception {
         javax.swing.Action tools = org.openide.filesystems.FileUtil.getConfigObject(
                 "Actions/System/org-netbeans-modules-autoupdate-ui-actions-PluginManagerAction.instance", javax.swing.Action.class);
+        List<String> before = dialogs(); // the IDE may show one of its own at any time
         for (int i = 0; i < 2; i++) {
             onEdt(() -> {
                 io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar.show("explorer", false);
@@ -93,10 +95,10 @@ public final class ViewSteps extends E2ESupport {
             });
             boolean shown = waitFor(() -> io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar.isShowing("plugins"));
             Thread.sleep(500);
-            long dialogs = onEdt(() -> java.util.Arrays.stream(java.awt.Window.getWindows())
-                    .filter(w -> w instanceof java.awt.Dialog && w.isShowing()).count());
-            if (!shown || dialogs > 0) {
-                throw new AssertionError("call " + (i + 1) + ": view shown " + shown + ", dialogs " + dialogs);
+            List<String> opened = dialogs();
+            before.forEach(opened::remove);
+            if (!shown || !opened.isEmpty()) {
+                throw new AssertionError("call " + (i + 1) + ": view shown " + shown + ", dialogs " + opened + ", before " + before);
             }
         }
         onEdt(() -> {
@@ -104,6 +106,19 @@ public final class ViewSteps extends E2ESupport {
             return null;
         });
         return true;
+    }
+
+    /** The open dialogs: class and title. */
+    private static List<String> dialogs() throws Exception {
+        return onEdt(() -> {
+            List<String> l = new ArrayList<>();
+            for (java.awt.Window w : java.awt.Window.getWindows()) {
+                if (w instanceof java.awt.Dialog && w.isShowing()) {
+                    l.add(w.getClass().getName() + " '" + ((java.awt.Dialog) w).getTitle() + "'");
+                }
+            }
+            return l;
+        });
     }
 
     public Boolean localNbm() {
