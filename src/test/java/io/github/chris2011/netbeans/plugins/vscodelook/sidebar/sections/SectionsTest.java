@@ -76,6 +76,23 @@ public class SectionsTest {
         assertEquals("never smaller than the minimum", Sections.MIN, Sections.contentHeight(s[0]));
     }
 
+    @Test
+    public void aSectionOpenedFromTheKeyboardGetsRoom() {
+        Section[] s = new Section[2];
+        Sections stack = new Sections(false);
+        s[0] = stack.add("a", "A", content(60), true);
+        s[1] = stack.add("b", "B", content(60), false);
+        s[0].size = 440; // dragged large before
+        s[1].size = 20;
+        stack.setSize(200, 500);
+        stack.reveal(s[1]);
+        assertTrue(s[1].expanded);
+        stack.giveRoom(s[1]);
+        stack.doLayout();
+        assertTrue("at least a third: " + Sections.contentHeight(s[1]), Sections.contentHeight(s[1]) >= 500 / 3);
+        assertTrue(Sections.contentHeight(s[0]) >= 500 / 3);
+    }
+
     /** Painted: as many free rows above the capitals (below the divider line) as below them. */
     @Test
     public void capitalsSitExactlyInTheMiddle() {

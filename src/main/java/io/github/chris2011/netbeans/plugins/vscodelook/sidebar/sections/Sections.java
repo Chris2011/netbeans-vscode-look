@@ -404,6 +404,25 @@ public final class Sections extends JPanel {
         }
     }
 
+    /** Opens a section from the keyboard: not as a thin strip, at least a third of the height is its own. */
+    void reveal(Section section) {
+        if (!section.expanded) {
+            setExpanded(section, true);
+        }
+        javax.swing.SwingUtilities.invokeLater(() -> giveRoom(section)); // when the stack has its size
+    }
+
+    void giveRoom(Section section) {
+        validate();
+        if (getHeight() > 0 && contentHeight(section) < getHeight() / 3) {
+            for (Section s : sections()) {
+                s.size = -1; // equal shares again; sizes dragged before stay saved for the next start
+            }
+            revalidate();
+            repaint();
+        }
+    }
+
     void setExpanded(Section section, boolean expanded) {
         section.expanded = expanded;
         if (remember) {

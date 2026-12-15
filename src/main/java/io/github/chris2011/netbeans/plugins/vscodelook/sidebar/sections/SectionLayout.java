@@ -139,7 +139,7 @@ public final class SectionLayout {
     }
 
     /** The view a section is shown in. */
-    static String viewOf(String key) {
+    public static String viewOf(String key) {
         load();
         String placed = placedIn(key);
         return placed != null ? placed : homes.get(key);
@@ -207,6 +207,18 @@ public final class SectionLayout {
             }
         }
         return stack;
+    }
+
+    /** Opens a section (its view is shown in that window) with enough room; its content, null when it is not there. */
+    public static JComponent open(ProjectScope scope, String key) {
+        Section s = shown(scope).live.get(key);
+        if (s == null) {
+            return null;
+        }
+        if (s.getParent() instanceof Sections) {
+            ((Sections) s.getParent()).reveal(s);
+        }
+        return s.content instanceof LazyContent ? ((LazyContent) s.content).realize() : s.content;
     }
 
     /** Sections that keep their preferred height (short lists above long ones). */
