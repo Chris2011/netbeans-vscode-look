@@ -3,13 +3,17 @@ package io.github.chris2011.netbeans.plugins.vscodelook.project;
 import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar;
 import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityHost;
 import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityItem;
+import io.github.chris2011.netbeans.plugins.vscodelook.common.ActivityIcons;
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Windows;
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
 import io.github.chris2011.netbeans.plugins.vscodelook.menu.BurgerMenu;
+import io.github.chris2011.netbeans.plugins.vscodelook.palette.FileIndex;
 import io.github.chris2011.netbeans.plugins.vscodelook.palette.Palette;
 import io.github.chris2011.netbeans.plugins.vscodelook.palette.PaletteSearchBox;
-import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree;
-import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar;
+import io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginsView;
+import io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmView;
+import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.ViewStack;
+import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionLayout;
 import java.awt.BorderLayout;
 import java.awt.Container;
 import java.awt.Cursor;
@@ -27,17 +31,15 @@ import javax.swing.JMenuBar;
 import javax.swing.JPanel;
 import javax.swing.RootPaneContainer;
 import javax.swing.SwingUtilities;
-import org.netbeans.api.project.Project;
-import org.openide.filesystems.FileUtil;
 import org.openide.windows.Mode;
 import org.openide.windows.TopComponent;
 import org.openide.windows.WindowManager;
 
 /**
- * The frame of a project window (SPEC.md 3) as a VS Code window: menu bar with the burger menu (NetBeans' menus) and
- * the search box (command palette over this window), activity bar and side bar on the left, the editors in the
- * middle, a status bar at the bottom. The side bar's Explorer shows this project; the other views are the main
- * window's (they move here while shown). NetBeans windows of the bottom panel and of the activity bar (Output,
+ * The frame of a project window (SPEC.md 3), set up like the main window: menu bar with the burger menu (NetBeans'
+ * menus) and the search box (command palette over this window), the main window's visible tool bars, activity bar and
+ * side bar on the left, the editors in the middle, a status bar at the bottom. The side bar has the same views and
+ * sections as the main window's, with contents of its own for this project only ({@link ProjectScope}). NetBeans windows of the bottom panel and of the activity bar (Output,
  * Notifications, Debugging, ...) go to the panel window docked below this one: a second separated mode, as NetBeans
  * draws one tab area per floating window. The frame is NetBeans' own window of the separated mode; this adds to its
  * content pane, like the activity bar of the main window.
@@ -58,20 +60,22 @@ final class ProjectFrame implements ActivityHost {
     final File dir;
     final Window window;
     final ActivityBar bar;
+    final ProjectScope scope;
+    private final ViewStack views;
     private final JPanel west = new JPanel(new BorderLayout());
     private final JPanel side = new JPanel(new BorderLayout());
     private final JLabel title = new JLabel();
     /** Right edge of the side bar: drag to change its width. */
     private final JComponent sash = new JComponent() {
     };
-    private String shownView;
-    private JComponent explorer;
     private int sideWidth = 280;
 
     private ProjectFrame(Mode mode, File dir, Window window) {
         this.mode = mode;
         this.dir = dir;
         this.window = window;
+        this.scope = new ProjectScope(dir);
+        this.views = new ViewStack(scope);
         this.bar = new ActivityBar(this);
         this.status = new StatusBar(this);
     }
@@ -146,20 +150,20 @@ final class ProjectFrame implements ActivityHost {
         return panelWindow;
     }
 
-    /** The project window {@code window} is (or whose panel window it is), or null. */
+    /** The project window {@code window} is, or whose panel window, dialog or popup it is, or null. */
     static ProjectFrame of(Window window) {
-        if (window == null) {
-            return null;
-        }
-        ProjectFrame f = FRAMES.get(window);
-        if (f == null) {
+        for (Window w = window; w != null; w = w.getOwner()) { // dialogs and popups belong to their owner
+            ProjectFrame f = FRAMES.get(w);
+            if (f != null) {
+                return f;
+            }
             for (ProjectFrame each : FRAMES.values()) {
-                if (each.panelWindow == window) {
+                if (each.panelWindow == w) {
                     return each;
                 }
             }
         }
-        return f;
+        return null;
     }
 
     static Iterable<ProjectFrame> all() {
@@ -187,8 +191,9 @@ final class ProjectFrame implements ActivityHost {
             return;
         }
         ProjectFrame frame = new ProjectFrame(mode, dir, w);
-        if (frame.install()) {
-            FRAMES.put(w, frame);
+        FRAMES.put(w, frame); // first: the views ask for their window while they are made
+        if (!frame.install()) {
+            FRAMES.remove(w);
         }
     }
 
@@ -205,12 +210,36 @@ final class ProjectFrame implements ActivityHost {
         BurgerMenu burger = new BurgerMenu();
         burger.setVisible(true); // a project window has no NetBeans menus of its own
         menus.add(burger);
+        ProjectToolBar.menuBarExtras().forEach(menus::add);
         menus.add(new PaletteSearchBox());
         rpc.getRootPane().setJMenuBar(menus);
-        rpc.getRootPane().putClientProperty(Palette.OWN_WINDOW, Boolean.TRUE);
+        rpc.getRootPane().putClientProperty("JRootPane.titleBarShowTitle", false); // as in the main window
+        JComponent tools = ProjectToolBar.create();
+        if (tools != null && ((BorderLayout) content.getLayout()).getLayoutComponent(BorderLayout.NORTH) == null) {
+            content.add(tools, BorderLayout.NORTH);
+        }
 
-        title.setBorder(BorderFactory.createEmptyBorder(8, 12, 6, 8));
-        side.add(title, BorderLayout.NORTH);
+        // like the tab row of the main side bar: title with the accent line, X closes
+        title.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0),
+                BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0,
+                        Colors.color("ActivityBar.activeBorder", "#0078D4", "#005FB8")),
+                        BorderFactory.createEmptyBorder(7, 8, 6, 8))));
+        javax.swing.JButton close = new javax.swing.JButton(ActivityIcons.text("close", 16));
+        close.setToolTipText("Close");
+        close.setFocusable(false);
+        close.putClientProperty("JButton.buttonType", "toolBarButton");
+        close.addActionListener(e -> {
+            views.shown().forEach(views::hide);
+            shownChanged();
+        });
+        JPanel header = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 0));
+        header.setOpaque(false);
+        header.add(title);
+        header.add(close);
+        side.setOpaque(false);
+        side.setBorder(new io.github.chris2011.netbeans.plugins.vscodelook.theme.RoundedPanes.CardBorder());
+        side.add(header, BorderLayout.NORTH);
+        side.add(views, BorderLayout.CENTER);
         side.setVisible(false);
         sash.setPreferredSize(new Dimension(4, 0));
         sash.setCursor(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR));
@@ -270,74 +299,41 @@ final class ProjectFrame implements ActivityHost {
                 placePanel();
             }
         });
-        showView("explorer"); // like VS Code: a new window starts with the explorer
+        show("explorer"); // like VS Code: a new window starts with the explorer
         return true;
     }
 
-    /** Frame parts away (window closed or module uninstalled); borrowed views go back to the main side bar. */
+    /** Frame parts away (window closed or module uninstalled): nothing of this window listens any more. */
     void dispose() {
         FRAMES.remove(window);
         bar.dispose();
         status.dispose();
-        if (shownView != null && !"explorer".equals(shownView)) {
-            SideBar.reclaim();
-        }
-        shownView = null;
+        views.removeAll();
+        SectionLayout.forget(scope);
+        ScmView.dispose(scope);
+        PluginsView.dispose(scope);
+        FileIndex.dispose(scope);
+        Palette.RECENT.removeIf(i -> i.isOf(scope));
     }
 
     // ---- side bar of this window -------------------------------------------------------------------
 
     String shownView() {
-        return side.isVisible() ? shownView : null;
+        return views.isEmpty() || !side.isVisible() ? null : views.shown().get(0);
     }
 
-    void showView(String view) {
-        JComponent c = "explorer".equals(view) ? explorer() : SideBar.viewFor(view);
-        if (c == null) {
-            return;
-        }
-        String before = shownView;
-        side.removeAll();
-        side.add(title, BorderLayout.NORTH);
-        side.add(c, BorderLayout.CENTER);
-        side.add(sash, BorderLayout.EAST);
-        title.setText(("explorer".equals(view) ? "Explorer" : SideBar.TITLES.getOrDefault(view, view)).toUpperCase());
-        shownView = view;
-        side.setVisible(true);
-        if (before != null && !before.equals(view) && !"explorer".equals(before)) {
-            SideBar.reclaim(); // the view shown before goes back to the main window
-        }
+    /** The views changed: title, side bar gone when nothing is left in it. */
+    private void shownChanged() {
+        title.setText(views.title());
+        side.setVisible(!views.isEmpty());
         west.revalidate();
         west.repaint();
         ActivityBar.refresh();
     }
 
-    void hideView() {
-        String before = shownView;
-        side.setVisible(false);
-        shownView = null;
-        if (before != null && !"explorer".equals(before)) {
-            SideBar.reclaim();
-        }
-        west.revalidate();
-        ActivityBar.refresh();
-    }
-
-    /** This project's tree (like the explorer of a VS Code window with one folder). */
-    private JComponent explorer() {
-        if (explorer == null) {
-            Project project;
-            try {
-                project = OpenProjectAction.findProject(dir);
-            } catch (java.io.IOException ex) {
-                project = null;
-            }
-            if (project == null) {
-                return null;
-            }
-            explorer = new NodeTree(ProjectTreeWindow.root(project));
-        }
-        return explorer;
+    void sectionsMoved() {
+        views.sectionsMoved();
+        shownChanged();
     }
 
     // ---- ActivityHost --------------------------------------------------------------------------------
@@ -345,7 +341,7 @@ final class ProjectFrame implements ActivityHost {
     @Override
     public boolean isActive(ActivityItem item) {
         if (item.viewId != null) {
-            return item.viewId.equals(shownView());
+            return views.shows(item.viewId);
         }
         TopComponent tc = item.windowId == null ? null : Windows.opened(item.windowId);
         Mode panel = WindowManager.getDefault().findMode(mode.getName() + ProjectWindows.PANEL);
@@ -355,10 +351,11 @@ final class ProjectFrame implements ActivityHost {
     @Override
     public void activate(ActivityItem item, Object source) {
         if (item.viewId != null) {
-            if (item.viewId.equals(shownView())) {
-                hideView();
+            if (views.shows(item.viewId)) {
+                views.hide(item.viewId);
+                shownChanged();
             } else {
-                showView(item.viewId);
+                show(item.viewId);
             }
             return;
         }
@@ -378,5 +375,43 @@ final class ProjectFrame implements ActivityHost {
             }
         }
         ActivityBar.runAction(item, source);
+    }
+
+    @Override
+    public int badge(ActivityItem item) {
+        if ("scm".equals(item.viewId)) {
+            return ScmView.changeCount(scope);
+        }
+        if ("explorer".equals(item.viewId)) {
+            return ActivityBar.unsaved(scope);
+        }
+        return item.badge == null ? 0 : item.badge.getAsInt();
+    }
+
+    @Override
+    public boolean isShowing(String view) {
+        return views.shows(view);
+    }
+
+    @Override
+    public void show(String view) {
+        if (!views.shows(view) && views.show(view)) {
+            shownChanged();
+        }
+    }
+
+    @Override
+    public void searchFor(String text) {
+        show("search");
+        views.searchFor(text);
+    }
+
+    /** With no file open the empty editor takes the nodes, so menus and shortcuts work on them; a file keeps its own. */
+    @Override
+    public void select(org.openide.nodes.Node[] nodes) {
+        TopComponent tc = mode.getSelectedTopComponent();
+        if (tc instanceof EmptyEditor) {
+            tc.setActivatedNodes(nodes);
+        }
     }
 }

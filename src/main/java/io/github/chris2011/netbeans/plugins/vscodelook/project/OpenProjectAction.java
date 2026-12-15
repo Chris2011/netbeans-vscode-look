@@ -71,7 +71,7 @@ public final class OpenProjectAction implements ActionListener {
     @Override
     public void actionPerformed(ActionEvent e) {
         JFileChooser chooser = ProjectChooser.projectChooser();
-        if (chooser.showOpenDialog(WindowManager.getDefault().getMainWindow()) != JFileChooser.APPROVE_OPTION) {
+        if (chooser.showOpenDialog(parent()) != JFileChooser.APPROVE_OPTION) {
             return;
         }
         File dir = FileUtil.normalizeFile(chooser.getSelectedFile());
@@ -88,6 +88,13 @@ public final class OpenProjectAction implements ActionListener {
         }
     }
 
+    /** The window the user is in. */
+    private static java.awt.Window parent() {
+        java.awt.Window project = ProjectWindows.windowOf(
+                java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow());
+        return project != null ? project : WindowManager.getDefault().getMainWindow();
+    }
+
     public static Project findProject(File dir) throws IOException {
         FileObject folder = FileUtil.toFileObject(dir);
         return folder == null ? null : ProjectManager.getDefault().findProject(folder);
@@ -95,8 +102,7 @@ public final class OpenProjectAction implements ActionListener {
 
     /** Opens {@code project}, asking "this window or new window" when other projects are open. */
     public static void open(Project project, File dir) throws IOException {
-        OpenProjects projects = OpenProjects.getDefault();
-        if (projects.getOpenProjects().length == 0) {
+        if (ProjectScope.active().projects().length == 0) {
             replaceOpenProjects(project);
             return;
         }
@@ -118,10 +124,28 @@ public final class OpenProjectAction implements ActionListener {
         }
     }
 
-    /** Closes all open projects, then opens {@code project} as the main project. */
+    /**
+     * Closes the projects of this window (those of other windows stay), then opens {@code project} in it; in the main
+     * window as the main project.
+     */
     static void replaceOpenProjects(Project project) {
         OpenProjects projects = OpenProjects.getDefault();
-        projects.close(projects.getOpenProjects());
+        ProjectScope scope = ProjectScope.active();
+        if (scope != ProjectScope.MAIN) { // a project window is bound to its project: a new one takes its place
+            if (java.util.Arrays.asList(scope.projects()).contains(project)) {
+                return;
+            }
+            java.awt.Rectangle place = parent().getBounds();
+            ProjectWindows.open(project);
+            java.awt.Window opened = ProjectWindows.windowOfProject(FileUtil.toFile(project.getProjectDirectory()));
+            if (opened != null) {
+                opened.setBounds(place);
+            }
+            projects.close(scope.projects());
+            return;
+        }
+        ProjectWindows.release(FileUtil.toFile(project.getProjectDirectory()));
+        projects.close(scope.projects());
         projects.open(new Project[] {project}, false, true);
         projects.setMainProject(project);
     }

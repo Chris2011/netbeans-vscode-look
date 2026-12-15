@@ -6,7 +6,6 @@ import java.awt.Rectangle;
 import java.awt.Window;
 import java.beans.PropertyChangeListener;
 import java.io.File;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import org.netbeans.api.project.FileOwnerQuery;
 import org.netbeans.api.project.Project;
@@ -32,8 +31,8 @@ public final class ProjectWindows {
 
     static final String PREFIX = "vscodeProject";
     private static final String PREF = "projectWindows.";
-    /** Mode name to project folder. */
-    private static final Map<String, File> WINDOWS = new LinkedHashMap<>();
+    /** Mode name to project folder; read off the EDT, too ({@link ProjectScope}). */
+    private static final Map<String, File> WINDOWS = new java.util.concurrent.ConcurrentHashMap<>();
     private static boolean listening;
 
     private ProjectWindows() {
@@ -43,8 +42,8 @@ public final class ProjectWindows {
     public static void open(Project project) {
         listen();
         File dir = FileUtil.toFile(project.getProjectDirectory());
+        Mode mode = modeFor(dir); // first: the project never shows up in the main window
         OpenProjects.getDefault().open(new Project[] {project}, false, true);
-        Mode mode = modeFor(dir);
         TopComponent empty = emptyEditor(mode, dir);
         empty.open();
         empty.requestActive();
@@ -159,8 +158,10 @@ public final class ProjectWindows {
         if (mode == null) {
             mode = WindowManager.getDefault().createModeFromXml(xml(name, bounds()));
         }
-        WINDOWS.put(name, dir);
         Settings.prefs().put(PREF + name, dir.getAbsolutePath());
+        if (WINDOWS.put(name, dir) == null) {
+            ProjectScope.changed();
+        }
         return mode;
     }
 
@@ -232,7 +233,7 @@ public final class ProjectWindows {
     /** A document of a project with a window goes into that window (if it is in an editor window elsewhere). */
     static void route(TopComponent tc, Mode only) {
         DataObject d = tc.getLookup().lookup(DataObject.class);
-        if (d == null || tc instanceof ProjectTreeWindow || tc instanceof EmptyEditor) {
+        if (d == null || tc instanceof EmptyEditor) {
             return;
         }
         Mode target = windowOf(d.getPrimaryFile());
@@ -241,6 +242,16 @@ public final class ProjectWindows {
                 && (now == null || WindowManager.getDefault().isEditorMode(now))) {
             target.dockInto(tc);
             tc.open();
+        } else if (target == null && only == null && isProjectMode(now)) {
+            // NetBeans opens documents in the editor area used last: a file of a main window project goes back there
+            Project owner = FileOwnerQuery.getOwner(d.getPrimaryFile());
+            Mode main = WindowManager.getDefault().findMode("editor");
+            if (main != null && owner != null
+                    && java.util.Arrays.asList(ProjectScope.MAIN.projects()).contains(owner)) {
+                main.dockInto(tc);
+                tc.open();
+                tc.requestActive();
+            }
         }
     }
 
@@ -314,6 +325,7 @@ public final class ProjectWindows {
                 }
                 Settings.prefs().remove(PREF + e.getKey());
                 it.remove();
+                ProjectScope.changed();
             }
         }
     }
@@ -329,7 +341,7 @@ public final class ProjectWindows {
         }
     }
 
-    /** The project window's close button: the window and its panel go, the project stays open. */
+    /** The project window's close button: the window and its panel go, the project goes to the main window. */
     static void windowClosed(Mode mode) {
         closePanel(mode.getName());
         for (TopComponent tc : WindowManager.getDefault().getOpenedTopComponents(mode)) {
@@ -338,6 +350,48 @@ public final class ProjectWindows {
         WindowManager.getDefault().removeMode(mode);
         Settings.prefs().remove(PREF + mode.getName());
         WINDOWS.remove(mode.getName());
+        ProjectScope.changed();
+    }
+
+    /** The project is to open in the main window: its own window, if any, goes. Call on the EDT. */
+    static void release(File dir) {
+        for (Map.Entry<String, File> e : WINDOWS.entrySet()) {
+            Mode mode = e.getValue().equals(dir) ? WindowManager.getDefault().findMode(e.getKey()) : null;
+            if (mode != null) {
+                ProjectFrame frame = ProjectFrame.ofMode(mode);
+                if (frame != null) {
+                    frame.closing = true;
+                }
+                windowClosed(mode);
+            }
+        }
+    }
+
+    /** The project window {@code w} is or belongs to (panel window, dialog), or null. */
+    public static Window windowOf(Window w) {
+        ProjectFrame f = ProjectFrame.of(w);
+        return f == null ? null : f.window;
+    }
+
+    /** The window of a project, or null. */
+    static Window windowOfProject(File dir) {
+        for (ProjectFrame f : ProjectFrame.all()) {
+            if (f.dir.equals(dir)) {
+                return f.window;
+            }
+        }
+        return null;
+    }
+
+    /** A project window or its panel window, not their dialogs (palette keys). */
+    public static boolean isProjectWindow(Window w) {
+        ProjectFrame f = ProjectFrame.of(w);
+        return f != null && (f.window == w || f.panelWindow() == w);
+    }
+
+    /** Sections were dragged in some window: all project windows show the new layout. */
+    public static void sectionsMoved() {
+        ProjectFrame.all().forEach(ProjectFrame::sectionsMoved);
     }
 
     /** Routing on: called at startup (windows from the last session) and when the first window opens. */
@@ -367,6 +421,33 @@ public final class ProjectWindows {
                 }
             }
         });
+        ProjectScope.changed();
+        RP.post(() -> { // the projects of the last session load in the background
+            try {
+                OpenProjects.getDefault().openProjects().get();
+            } catch (InterruptedException | java.util.concurrent.ExecutionException ex) {
+                return;
+            }
+            javax.swing.SwingUtilities.invokeLater(ProjectWindows::restoreEmptyWindows);
+        });
+    }
+
+    private static final org.openide.util.RequestProcessor RP = new org.openide.util.RequestProcessor(ProjectWindows.class);
+
+    /**
+     * A project window without files has nothing NetBeans would restore: show it again with the empty editor, else its
+     * project would be in no window. Projects that are gone lose their window.
+     */
+    private static void restoreEmptyWindows() {
+        closeWindowsOfClosedProjects();
+        for (File dir : new java.util.ArrayList<>(WINDOWS.values())) {
+            Mode mode = modeFor(dir);
+            if (WindowManager.getDefault().getOpenedTopComponents(mode).length == 0) {
+                TopComponent empty = emptyEditor(mode, dir);
+                empty.open();
+                ProjectFrame.decorate(empty, mode, dir);
+            }
+        }
     }
 
     public static void unlisten() {
