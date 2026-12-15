@@ -24,6 +24,7 @@ public class OptionsWindowTest {
 
     static final class Fake extends OptionsPanelController {
         final String name;
+        private JLabel panel;
 
         Fake(String name) {
             this.name = name;
@@ -31,6 +32,7 @@ public class OptionsWindowTest {
 
         @Override
         public void update() {
+            assertTrue("in the dialog before update", panel.getParent() != null); // NPE without getComponent, as real pages
             calls.add("update " + name);
         }
 
@@ -56,7 +58,8 @@ public class OptionsWindowTest {
 
         @Override
         public JComponent getComponent(Lookup masterLookup) {
-            return new JLabel(name);
+            panel = new JLabel(name);
+            return panel;
         }
 
         @Override

@@ -8,6 +8,8 @@ import java.awt.Image;
 import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
@@ -37,6 +39,8 @@ import org.openide.util.lookup.ProxyLookup;
  * shown page, Cancel cancels them. "Classic Options" opens NetBeans' dialog.
  */
 public final class OptionsWindow {
+
+    private static final Logger LOG = Logger.getLogger(OptionsWindow.class.getName());
 
     final OptionsDialogPanel view = new OptionsDialogPanel();
     final List<AllOptions.Page> categories;
@@ -158,19 +162,25 @@ public final class OptionsWindow {
         }
     }
 
-    /** Creates the page's controller on first use, then shows its panel on the right. */
+    /**
+     * Creates the page's controller on first use, then shows its panel on the right. In the order of NetBeans' own
+     * dialog, which the pages rely on: component, listener, component in the dialog, and only then {@code update()}
+     * (most pages fill the panel there; before {@code getComponent} they have none).
+     */
     void show(AllOptions.Page page) {
-        if (page.controller == null) {
+        boolean first = page.controller == null;
+        if (first) {
             try {
                 page.controller = page.factory.get();
-                master.add(page.controller.getLookup());
-                page.controller.update();
+                Lookup l = page.controller.getLookup();
+                if (l != null) {
+                    master.add(l);
+                }
                 page.component = page.controller.getComponent(master);
                 page.controller.addPropertyChangeListener(changes);
-                shown.add(page);
             } catch (RuntimeException | LinkageError ex) {
-                page.controller = null;
-                page.component = new javax.swing.JLabel("  This page could not be opened: " + ex);
+                failed(page, ex);
+                first = false;
             }
         }
         shownPath = page.path;
@@ -180,9 +190,25 @@ public final class OptionsWindow {
         scroll.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 0));
         scroll.getVerticalScrollBar().setUnitIncrement(16);
         view.pageHolder.add(scroll);
+        if (first) {
+            try {
+                page.controller.update();
+                shown.add(page);
+            } catch (RuntimeException | LinkageError ex) {
+                failed(page, ex);
+                scroll.setViewportView(page.component);
+            }
+        }
         view.pageHolder.revalidate();
         view.pageHolder.repaint();
         updateButtons();
+    }
+
+    /** A broken page shows why; the next click tries again. */
+    private static void failed(AllOptions.Page page, Throwable ex) {
+        LOG.log(Level.WARNING, "Options page " + page.path, ex);
+        page.controller = null;
+        page.component = new javax.swing.JLabel("  This page could not be opened: " + ex);
     }
 
     /** OK and Apply need every shown page to be valid; Apply also something changed. */
@@ -192,7 +218,7 @@ public final class OptionsWindow {
         apply.setEnabled(valid && shown.stream().anyMatch(p -> p.controller.isChanged()));
     }
 
-    void applyAll() {
+    public void applyAll() {
         for (AllOptions.Page p : shown) {
             p.controller.applyChanges();
         }
@@ -250,7 +276,7 @@ public final class OptionsWindow {
     }
 
     /** The dialog, not shown yet: OK and Apply save, any other way out cancels; closing disposes it. */
-    Dialog createDialog(boolean modal) {
+    public Dialog createDialog(boolean modal) {
         JButton cancel = new JButton("Cancel");
         JButton classic = new JButton("Classic Options\u2026");
         classic.setToolTipText("NetBeans' own options dialog");
