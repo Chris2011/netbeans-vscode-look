@@ -10,7 +10,7 @@ public final class ActivityItem {
     public final String viewId;
     public final String windowId;
     final String actionPath;
-    final IntSupplier badge;
+    public final IntSupplier badge;
     /** The window lives in the side bar column (like VS Code's Run and Debug, Outline). */
     public final boolean sideBar;
 

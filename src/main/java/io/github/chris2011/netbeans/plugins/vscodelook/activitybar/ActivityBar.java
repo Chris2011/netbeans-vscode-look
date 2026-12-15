@@ -4,6 +4,7 @@ import io.github.chris2011.netbeans.plugins.vscodelook.common.Windows;
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
 import io.github.chris2011.netbeans.plugins.vscodelook.contrib.Contributions;
 import io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginsView;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmView;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar;
@@ -46,7 +47,7 @@ public final class ActivityBar extends JPanel {
 
     public static final List<ActivityItem> TOP = List.of(
             new ActivityItem("Explorer", "projects", "explorer", null, null,
-                    () -> DataObject.getRegistry().getModified().length),
+                    () -> unsaved(ProjectScope.MAIN)),
             new ActivityItem("Search", "search", "search", null, null, null),
             new ActivityItem("Source Control", "git", "scm", null, null, ScmView::changeCount),
             new ActivityItem("Services", "services", "services", null, null, null),
@@ -248,7 +249,26 @@ public final class ActivityBar extends JPanel {
         return host != null ? host.isActive(item) : isActive(item);
     }
 
+    /** The number on an icon, for the window its bar belongs to. */
+    static int badge(ActivityItem item, Component tab) {
+        ActivityHost host = hostOf(tab);
+        return host != null ? host.badge(item) : item.badge == null ? 0 : item.badge.getAsInt();
+    }
+
+    /** Unsaved files of a window's projects. */
+    public static int unsaved(ProjectScope scope) {
+        int n = 0;
+        for (DataObject d : DataObject.getRegistry().getModified()) {
+            java.io.File f = FileUtil.toFile(d.getPrimaryFile());
+            n += f == null ? scope == ProjectScope.MAIN ? 1 : 0 : scope.contains(f) ? 1 : 0;
+        }
+        return n;
+    }
+
     private static ActivityHost hostOf(Object source) {
+        if (source instanceof ActivityHost) { // e.g. the palette of a project window
+            return (ActivityHost) source;
+        }
         ActivityBar bar = source instanceof Component
                 ? (ActivityBar) SwingUtilities.getAncestorOfClass(ActivityBar.class, (Component) source) : null;
         return bar == null ? null : bar.host;

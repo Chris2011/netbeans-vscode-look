@@ -27,6 +27,7 @@ public final class ActivityTab extends JComponent {
         this.item = item;
         this.icon = ActivityIcons.get(item.icon, 24);
         setToolTipText(item.name);
+        setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         Dimension size = new Dimension(BAR_SIZE, BAR_SIZE);
         setPreferredSize(size);
         setMaximumSize(size);
@@ -89,7 +90,7 @@ public final class ActivityTab extends JComponent {
         int ix = (getWidth() - icon.getIconWidth()) / 2;
         int iy = (getHeight() - icon.getIconHeight()) / 2;
         icon.paintIcon(this, g2, ix, iy);
-        int count = item.badge == null ? 0 : item.badge.getAsInt();
+        int count = ActivityBar.badge(item, this);
         if (count > 0) {
             paintBadge(g2, count > 99 ? "99+" : String.valueOf(count), ix + 24, iy + 24);
         }
