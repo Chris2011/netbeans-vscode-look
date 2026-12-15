@@ -156,6 +156,49 @@ public final class ThemeSteps extends E2ESupport {
     }
 
     /** Picture and tree outline of the options dialog (options.png, options-tree.txt next to the result). */
+    /** Links and buttons of NetBeans open the options with OptionsDisplayer: our dialog, at the wanted page. */
+    public Boolean optionsRedirected() throws Exception {
+        java.util.List<io.github.chris2011.netbeans.plugins.vscodelook.options.AllOptions.Page> categories =
+                io.github.chris2011.netbeans.plugins.vscodelook.options.AllOptions.load(org.openide.filesystems.FileUtil.getConfigRoot());
+        java.util.List<String> wanted = new java.util.ArrayList<>();
+        for (io.github.chris2011.netbeans.plugins.vscodelook.options.AllOptions.Page c : categories) {
+            if (c.path.equals("Editor")) {
+                wanted.add(c.pages.get(3).path); // a tab of a category
+                wanted.add(c.pages.get(c.pages.size() - 1).path);
+            } else if (c.pages.isEmpty() && !c.path.equals("General") && wanted.size() < 3) {
+                wanted.add(c.path); // a category without tabs
+            }
+        }
+        StringBuilder bad = new StringBuilder();
+        for (String path : wanted) {
+            onEdt(() -> {
+                org.netbeans.api.options.OptionsDisplayer.getDefault().open(path);
+                return null;
+            });
+            String shown = waitForValue(() -> onEdt(() -> {
+                io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsWindow w =
+                        io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsRedirect.last;
+                java.awt.Dialog d = io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsRedirect.lastDialog;
+                return w == null || !d.isShowing() ? "not shown" : w.shownPath();
+            }), path::equals);
+            if (!path.equals(shown)) {
+                bad.append(path).append(" opened ").append(shown).append("; ");
+            }
+            onEdt(() -> {
+                java.awt.Dialog d = io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsRedirect.lastDialog;
+                if (d != null) {
+                    d.dispose();
+                }
+                return null;
+            });
+            waitFor(() -> io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsRedirect.last == null);
+        }
+        if (bad.length() > 0 || wanted.size() < 3) {
+            throw new AssertionError(wanted + ": " + bad);
+        }
+        return true;
+    }
+
     public Boolean optionsPicture() throws Exception {
         java.io.File dir = new java.io.File(System.getProperty(E2EScenario.PROP)).getParentFile();
         javax.swing.JDialog[] dialog = new javax.swing.JDialog[1];

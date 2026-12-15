@@ -1,6 +1,7 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.options;
 
 import java.awt.Component;
+import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Image;
@@ -21,7 +22,6 @@ import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreeNode;
 import javax.swing.tree.TreePath;
-import org.netbeans.api.options.OptionsDisplayer;
 import org.netbeans.spi.options.OptionsPanelController;
 import org.openide.DialogDescriptor;
 import org.openide.DialogDisplayer;
@@ -41,6 +41,8 @@ public final class OptionsWindow {
     final OptionsDialogPanel view = new OptionsDialogPanel();
     final List<AllOptions.Page> categories;
     private final List<AllOptions.Page> shown = new ArrayList<>();
+    /** Path of the page on the right. */
+    private String shownPath;
     private final Master master = new Master();
     private final JButton ok = new JButton("OK");
     private final JButton apply = new JButton("Apply");
@@ -171,6 +173,7 @@ public final class OptionsWindow {
                 page.component = new javax.swing.JLabel("  This page could not be opened: " + ex);
             }
         }
+        shownPath = page.path;
         view.titleLabel.setText(page.title);
         view.pageHolder.removeAll();
         JScrollPane scroll = new JScrollPane(page.component);
@@ -207,6 +210,11 @@ public final class OptionsWindow {
         return categories;
     }
 
+    /** Path of the page shown now (E2E). */
+    public String shownPath() {
+        return shownPath;
+    }
+
     /** The page with this path has been shown (its controller exists). */
     public boolean isShown(String path) {
         return shown.stream().anyMatch(p -> p.path.equals(path));
@@ -233,25 +241,56 @@ public final class OptionsWindow {
         if (path != null) {
             w.select(path);
         }
+        w.createDialog(true).setVisible(true);
+    }
+
+    /** NetBeans' own options dialog. */
+    public static void openClassic() {
+        OptionsRedirect.openClassic(null);
+    }
+
+    /** The dialog, not shown yet: OK and Apply save, any other way out cancels; closing disposes it. */
+    Dialog createDialog(boolean modal) {
         JButton cancel = new JButton("Cancel");
-        JButton classic = new JButton("Classic Options…");
+        JButton classic = new JButton("Classic Options\u2026");
         classic.setToolTipText("NetBeans' own options dialog");
-        DialogDescriptor d = new DialogDescriptor(w.view, "Options", true,
-                new Object[] {w.ok, w.apply, cancel}, w.ok, DialogDescriptor.DEFAULT_ALIGN, null, e -> {
-                    if (e.getSource() == w.apply) {
-                        w.applyAll();
+        Dialog[] dialog = new Dialog[1];
+        boolean[] saved = new boolean[1];
+        DialogDescriptor d = new DialogDescriptor(view, "Options", modal, new Object[] {ok, apply, cancel}, ok,
+                DialogDescriptor.DEFAULT_ALIGN, null, e -> {
+                    if (e.getSource() == ok || e.getSource() == apply) {
+                        applyAll();
+                        saved[0] = e.getSource() == ok;
+                    }
+                    if (e.getSource() == ok || e.getSource() == cancel || e.getSource() == classic) {
+                        dialog[0].dispose();
+                    }
+                    if (e.getSource() == classic) { // after this dialog is gone: NetBeans allows one at a time
+                        String path = shownPath;
+                        javax.swing.SwingUtilities.invokeLater(() -> OptionsRedirect.openClassic(path));
                     }
                 });
-        d.setClosingOptions(new Object[] {w.ok, cancel, classic});
+        d.setClosingOptions(new Object[] {ok, cancel, classic});
         d.setAdditionalOptions(new Object[] {classic});
-        Object result = DialogDisplayer.getDefault().notify(d);
-        if (result == w.ok) {
-            w.applyAll();
-        } else {
-            w.cancelAll();
-        }
-        if (result == classic) {
-            OptionsDisplayer.getDefault().open(path == null ? "" : path);
-        }
+        dialog[0] = DialogDisplayer.getDefault().createDialog(d);
+        dialog[0].addWindowListener(new java.awt.event.WindowAdapter() {
+            private boolean done;
+
+            @Override
+            public void windowClosing(java.awt.event.WindowEvent e) {
+                dialog[0].dispose();
+            }
+
+            @Override
+            public void windowClosed(java.awt.event.WindowEvent e) {
+                if (!done) {
+                    done = true;
+                    if (!saved[0]) {
+                        cancelAll();
+                    }
+                }
+            }
+        });
+        return dialog[0];
     }
 }
