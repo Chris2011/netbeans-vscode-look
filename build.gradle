@@ -346,7 +346,7 @@ tasks.register('e2e') {
             println "E2E start ${run}: ${cmd.join(' ')}"
             def proc = new ProcessBuilder(cmd*.toString()).redirectErrorStream(true)
                     .redirectOutput(new File(root, "netbeans${run}.log")).start()
-            if (!proc.waitFor(10, java.util.concurrent.TimeUnit.MINUTES)) { // start + scenario + a slow IDE shutdown
+            if (!proc.waitFor(25, java.util.concurrent.TimeUnit.MINUTES)) { // start + scenario + a slow IDE shutdown
                 proc.destroyForcibly()
                 failures << "start ${run}: timeout"
             }

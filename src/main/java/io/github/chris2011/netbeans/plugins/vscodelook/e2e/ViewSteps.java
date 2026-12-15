@@ -81,6 +81,31 @@ public final class ViewSteps extends E2ESupport {
                 && view.shown.installed.stream().allMatch(p -> PluginModel.matches(p, "VS Code Look")));
     }
 
+    /** Tools > Plugins (and every other caller of NetBeans' action): the Plugins view at the left, again and again. */
+    public Boolean pluginsRedirected() throws Exception {
+        javax.swing.Action tools = org.openide.filesystems.FileUtil.getConfigObject(
+                "Actions/System/org-netbeans-modules-autoupdate-ui-actions-PluginManagerAction.instance", javax.swing.Action.class);
+        for (int i = 0; i < 2; i++) {
+            onEdt(() -> {
+                io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar.show("explorer", false);
+                tools.actionPerformed(new java.awt.event.ActionEvent(this, java.awt.event.ActionEvent.ACTION_PERFORMED, "installed"));
+                return null;
+            });
+            boolean shown = waitFor(() -> io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar.isShowing("plugins"));
+            Thread.sleep(500);
+            long dialogs = onEdt(() -> java.util.Arrays.stream(java.awt.Window.getWindows())
+                    .filter(w -> w instanceof java.awt.Dialog && w.isShowing()).count());
+            if (!shown || dialogs > 0) {
+                throw new AssertionError("call " + (i + 1) + ": view shown " + shown + ", dialogs " + dialogs);
+            }
+        }
+        onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar.show("explorer", false);
+            return null;
+        });
+        return true;
+    }
+
     public Boolean localNbm() {
         String nbm = System.getProperty(E2EScenario.PROP + ".nbm");
         if (nbm == null) {

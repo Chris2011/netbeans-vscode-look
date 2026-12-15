@@ -72,6 +72,7 @@ public final class E2EScenario {
             step("settings: settings.json by category, settings page with category tree", themeSteps::settingsJson);
             step("options: new dialog with every category and page, Tools > Options opens it", themeSteps::optionsDialog);
             step("options: picture and tree outline", themeSteps::optionsPicture);
+            step("options: every page opens without an exception", themeSteps::everyOptionsPage);
             step("options: links and buttons of NetBeans open the new dialog at their page", themeSteps::optionsRedirected);
             step("open project entries point to OpenProjectAction", lifecycleSteps::layerOverride);
             step("NetBeans explorer windows replaced by the side bar", sideBarSteps::nbWindowsReplaced);
@@ -107,6 +108,7 @@ public final class E2EScenario {
             step("explorer: Projects and Files show label and icon like NetBeans' windows", sideBarSteps::likeNetBeansWindows);
             step("source control: header ... menu holds NetBeans' Git actions for the repository", viewSteps::gitHeaderMenu);
             step("plugins view: installed list and search", viewSteps::pluginsView);
+            step("plugins: NetBeans' Plugins action opens the view in the side bar", viewSteps::pluginsRedirected);
             step("plugins: a local .nbm is read for installing", viewSteps::localNbm);
             step("Test Results opens as panel in the side bar column", sideBarSteps::testResultsPanel);
             step("palette: search box in the title bar, Quick Search replaced, keys installed", paletteSteps::paletteEntry);

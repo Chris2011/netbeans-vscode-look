@@ -156,6 +156,76 @@ public final class ThemeSteps extends E2ESupport {
     }
 
     /** Picture and tree outline of the options dialog (options.png, options-tree.txt next to the result). */
+    /** Every page of the new options dialog opens without an exception, its own or one only written to the log. */
+    public Boolean everyOptionsPage() throws Exception {
+        java.util.List<String> problems = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        String[] current = {""};
+        java.util.logging.Handler handler = new java.util.logging.Handler() {
+            @Override
+            public void publish(java.util.logging.LogRecord r) {
+                Throwable t = r.getThrown();
+                // bugs only: modules also log settings that are missing (e.g. no PHP code sniffer chosen)
+                if ((t instanceof RuntimeException || t instanceof Error) && r.getLevel().intValue() >= java.util.logging.Level.INFO.intValue()) {
+                    StackTraceElement[] st = t.getStackTrace();
+                    problems.add(current[0] + ": " + t + (st.length == 0 ? "" : " at " + st[0]));
+                }
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        java.util.logging.Logger root = java.util.logging.Logger.getLogger("");
+        java.awt.Dialog[] dialog = new java.awt.Dialog[1];
+        io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsWindow w = onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsWindow o =
+                    new io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsWindow();
+            dialog[0] = o.createDialog(false);
+            dialog[0].setVisible(true);
+            return o;
+        });
+        root.addHandler(handler);
+        int pages = 0;
+        try {
+            for (io.github.chris2011.netbeans.plugins.vscodelook.options.AllOptions.Page c : w.categories()) {
+                java.util.List<String> paths = new java.util.ArrayList<>();
+                c.pages.forEach(p -> paths.add(p.path));
+                if (paths.isEmpty()) {
+                    paths.add(c.path);
+                }
+                for (String path : paths) {
+                    current[0] = path;
+                    onEdt(() -> {
+                        w.select(path);
+                        return null;
+                    });
+                    Thread.sleep(700); // pages load in the background, too
+                    if (!onEdt(() -> path.equals(w.shownPath()) && w.isShown(path))) {
+                        problems.add(path + ": not shown");
+                    }
+                    pages++;
+                }
+            }
+            current[0] = "OK, then close";
+            onEdt(() -> {
+                w.applyAll();
+                dialog[0].dispose();
+                return null;
+            });
+            Thread.sleep(1000);
+        } finally {
+            root.removeHandler(handler);
+        }
+        if (!problems.isEmpty() || pages < 30) {
+            throw new AssertionError(pages + " pages; " + String.join(" | ", problems));
+        }
+        return true;
+    }
+
     /** Links and buttons of NetBeans open the options with OptionsDisplayer: our dialog, at the wanted page. */
     public Boolean optionsRedirected() throws Exception {
         java.util.List<io.github.chris2011.netbeans.plugins.vscodelook.options.AllOptions.Page> categories =
