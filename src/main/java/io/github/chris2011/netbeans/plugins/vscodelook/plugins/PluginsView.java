@@ -288,6 +288,7 @@ public final class PluginsView extends JPanel {
         javax.swing.Action a = FileUtil.getConfigObject(
                 "Actions/System/org-netbeans-modules-autoupdate-ui-actions-PluginManagerAction.instance", javax.swing.Action.class);
         if (a != null) {
+            PluginsRedirect.allowClassic();
             a.actionPerformed(new java.awt.event.ActionEvent(PluginsView.class, java.awt.event.ActionEvent.ACTION_PERFORMED, ""));
         }
     }

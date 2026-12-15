@@ -1,5 +1,6 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.options;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginsRedirect;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dialog;
@@ -26,7 +27,8 @@ import org.openide.util.lookup.ServiceProvider;
  * <p>
  * The classic panel still gets told the wanted page (after the dialog was made, before it is shown); our dialog follows
  * it by what the panel then shows: the visible category and its selected tab. If NetBeans changes that panel, our
- * dialog opens at its first page, or the classic dialog comes back.
+ * dialog opens at its first page, or the classic dialog comes back. The plugin manager goes the same way
+ * ({@link PluginsRedirect}).
  */
 @ServiceProvider(service = DialogDisplayer.class, position = 1)
 public final class OptionsRedirect extends DialogDisplayer {
@@ -76,14 +78,19 @@ public final class OptionsRedirect extends DialogDisplayer {
 
     @Override
     public Dialog createDialog(DialogDescriptor descriptor) {
-        Dialog ours = options(descriptor);
+        Dialog ours = ours(descriptor);
         return ours != null ? ours : next().createDialog(descriptor);
     }
 
     @Override
     public Dialog createDialog(DialogDescriptor descriptor, Frame parent) {
-        Dialog ours = options(descriptor);
+        Dialog ours = ours(descriptor);
         return ours != null ? ours : next().createDialog(descriptor, parent);
+    }
+
+    private static Dialog ours(DialogDescriptor descriptor) {
+        Dialog plugins = PluginsRedirect.dialog(descriptor);
+        return plugins != null ? plugins : options(descriptor);
     }
 
     /** Our dialog when {@code descriptor} is the classic options, else null. */
