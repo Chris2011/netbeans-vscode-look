@@ -419,7 +419,7 @@ public final class Sections extends JPanel {
             Section s = (Section) getComponent(i);
             s.header.setVisible(count > 1);
             s.header.chevron(s.expanded);
-            s.header.divider = i > 0; // a line between sections
+            s.header.setDivider(i > 0); // a line between sections
             s.content.setVisible(s.expanded || count == 1);
             if (s.content.isVisible() && s.content instanceof LazyContent) {
                 ((LazyContent) s.content).realize(); // first shown: build it now

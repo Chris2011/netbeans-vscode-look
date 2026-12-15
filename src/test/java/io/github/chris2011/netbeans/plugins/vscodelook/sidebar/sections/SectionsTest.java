@@ -76,6 +76,35 @@ public class SectionsTest {
         assertEquals("never smaller than the minimum", Sections.MIN, Sections.contentHeight(s[0]));
     }
 
+    /** Painted: as many free rows above the capitals (below the divider line) as below them. */
+    @Test
+    public void capitalsSitExactlyInTheMiddle() {
+        for (boolean divider : new boolean[] {false, true}) {
+            SectionHeader h = new SectionHeader();
+            h.setText("HEH");
+            h.setDivider(divider);
+            h.setBackground(java.awt.Color.WHITE);
+            h.setForeground(java.awt.Color.BLACK);
+            h.setSize(120, h.getPreferredSize().height);
+            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(120, h.getHeight(),
+                    java.awt.image.BufferedImage.TYPE_INT_RGB);
+            h.paint(img.createGraphics());
+            int first = -1;
+            int last = -1;
+            for (int y = divider ? 1 : 0; y < h.getHeight(); y++) {
+                for (int x = 0; x < 120; x++) {
+                    if ((img.getRGB(x, y) & 0xFF) < 100) { // the letters, not their soft edge
+                        first = first < 0 ? y : first;
+                        last = y;
+                    }
+                }
+            }
+            int above = first - (divider ? 1 : 0);
+            int below = h.getHeight() - 1 - last;
+            assertTrue("above " + above + ", below " + below, first >= 0 && Math.abs(above - below) <= 1);
+        }
+    }
+
     @Test
     public void menusSkipMissingActionsAndExtraSeparators() {
         JPopupMenu menu = new JPopupMenu();

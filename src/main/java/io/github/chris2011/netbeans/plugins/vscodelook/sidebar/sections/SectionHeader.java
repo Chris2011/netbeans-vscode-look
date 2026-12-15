@@ -19,7 +19,10 @@ public final class SectionHeader extends JLabel {
         setIcon(new javax.swing.Icon() {
             @Override
             public void paintIcon(java.awt.Component c, java.awt.Graphics g, int x, int y) {
-                icon.paintIcon(c, g, x, y + capsOffset());
+                java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+                g2.translate(0, capsOffset());
+                icon.paintIcon(c, g2, x, y);
+                g2.dispose();
             }
 
             @Override
@@ -38,10 +41,28 @@ public final class SectionHeader extends JLabel {
      * The label centers icon and text box; upper-case letters sit above the text box's middle (the descent is
      * below them). Moves the chevron by that difference so it lines up with the capitals.
      */
-    private int capsOffset() {
+    private double capsOffset() {
         java.awt.FontMetrics fm = getFontMetrics(getFont());
-        double caps = getFont().createGlyphVector(fm.getFontRenderContext(), "H").getVisualBounds().getHeight();
-        return (int) Math.round((fm.getAscent() - fm.getDescent() - caps) / 2.0);
+        return (fm.getAscent() - fm.getDescent() - capsHeight(fm)) / 2.0;
+    }
+
+    private int capsHeight(java.awt.FontMetrics fm) {
+        return (int) Math.round(getFont().createGlyphVector(fm.getFontRenderContext(), "H").getVisualBounds().getHeight());
+    }
+
+    /** Room above and below the capital letters. */
+    private static final int PAD = 8;
+
+    /**
+     * Insets that put the capitals exactly in the middle between the divider line and the bottom edge: the label
+     * centers the text box, whose free room above (accents) and below (descenders) the capitals differs.
+     */
+    private void pad() {
+        java.awt.FontMetrics fm = getFontMetrics(getFont());
+        int above = fm.getAscent() - capsHeight(fm);
+        setBorder(BorderFactory.createEmptyBorder(Math.max(0, (divider ? 1 : 0) + PAD - above), 6,
+                Math.max(0, PAD - fm.getDescent() - fm.getLeading()),
+                6 + (actions.isVisible() ? actions.getPreferredSize().width : 0))); // the title ends before the buttons
     }
 
     /** Action buttons on the right; shown while the mouse is over the open section (VS Code: view title actions). */
@@ -50,7 +71,6 @@ public final class SectionHeader extends JLabel {
     private boolean expanded = true;
 
     public SectionHeader() {
-        setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         setOpaque(true);
         setIconTextGap(4);
@@ -58,11 +78,17 @@ public final class SectionHeader extends JLabel {
         actions.setOpaque(false);
         actions.setVisible(false);
         add(actions);
+        pad();
         installHover();
     }
 
     /** A line on top: the edge to the section above (not on the first). */
-    boolean divider;
+    private boolean divider;
+
+    void setDivider(boolean divider) {
+        this.divider = divider;
+        pad();
+    }
 
     @Override
     protected void paintComponent(java.awt.Graphics g) {
@@ -125,8 +151,7 @@ public final class SectionHeader extends JLabel {
         boolean show = over && hasActions && expanded;
         if (show != actions.isVisible()) {
             actions.setVisible(show);
-            // the title ends before the buttons ("..." when too long)
-            setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6 + (show ? actions.getPreferredSize().width : 0)));
+            pad();
             revalidate();
             repaint();
         }
@@ -203,6 +228,9 @@ public final class SectionHeader extends JLabel {
         Font base = UIManager.getFont("Label.font");
         if (base != null) {
             setFont(base.deriveFont(Font.BOLD, base.getSize2D() - 2f));
+        }
+        if (actions != null) { // not in the super constructor
+            pad();
         }
     }
 }
