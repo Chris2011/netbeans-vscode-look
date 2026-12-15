@@ -1,6 +1,7 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.sidebar;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Windows;
+import io.github.chris2011.netbeans.plugins.vscodelook.explorer.Reveal;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
 
 import java.beans.PropertyChangeListener;
@@ -13,13 +14,15 @@ import org.openide.windows.WindowManager;
 
 /**
  * The NetBeans windows the side bar replaces (SPEC.md 2.1). While the plugin is active they stay closed, so there is
- * no second explorer area at the left: open ones are closed on start, and opening one later (Window &gt; Projects,
- * Ctrl+1, the window system restoring its layout) shows the side bar view instead. Uninstall/deactivation opens
+ * no second explorer area at the left: open ones are closed on start, and when something opens one later, our section
+ * shows instead (the menu entries and Ctrl+1, 2, 3, 5 go there directly, see {@link Reveal}). Uninstall/deactivation opens
  * the ones that were open again.
  */
 public final class NbWindows {
 
     public static final String[] REPLACED = {"projectTabLogical_tc", "projectTab_tc", "favorites", "services"};
+    /** Our section for each of them. */
+    private static final List<String> SECTIONS = List.of(Reveal.PROJECTS, Reveal.FILES, Reveal.FAVORITES, Reveal.SERVICES);
     private static final String CLOSED = "closedNbWindows";
 
     private static final PropertyChangeListener REDIRECT = e -> {
@@ -30,7 +33,7 @@ public final class NbWindows {
                 SwingUtilities.invokeLater(() -> {
                     tc.close();
                     remember(List.of(id));
-                    SideBar.show("services".equals(id) ? "services" : "explorer", true);
+                    Reveal.section(SECTIONS.get(Arrays.asList(REPLACED).indexOf(id)));
                 });
             } else {
                 SwingUtilities.invokeLater(() -> { // no second column at the left: into the side bar column

@@ -21,6 +21,54 @@
         </folder>
         <folder name="ExplorerSections"/>
     </folder>
+    <!--
+      NetBeans' commands for its explorer windows open our sections (explorer.Reveal): same files as in the layers of
+      projectui, favorites and core.ide, only the attributes that name the implementation differ. The weight decides
+      against modules this one does not depend on (favorites).
+    -->
+    <folder name="Actions">
+        <folder name="Project">
+            <file name="org-netbeans-modules-project-ui-logical-tab-action.instance">
+                <attr name="delegate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.explorer.Reveal.projects"/>
+                <attr name="weight" intvalue="100"/>
+            </file>
+            <file name="org-netbeans-modules-project-ui-physical-tab-action.instance">
+                <attr name="delegate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.explorer.Reveal.files"/>
+                <attr name="weight" intvalue="100"/>
+            </file>
+            <file name="org-netbeans-modules-project-ui-collapseAllNodes.instance">
+                <attr name="instanceCreate" methodvalue="org.openide.awt.Actions.alwaysEnabled"/>
+                <attr name="delegate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree.collapseAction"/>
+                <attr name="weight" intvalue="100"/>
+            </file>
+        </folder>
+        <folder name="Window">
+            <file name="org-netbeans-modules-favorites-View.instance">
+                <attr name="instanceCreate" methodvalue="org.openide.awt.Actions.alwaysEnabled"/>
+                <attr name="delegate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.explorer.Reveal.favorites"/>
+                <attr name="weight" intvalue="100"/>
+            </file>
+            <file name="org-netbeans-core-ide-ServicesTabAction.instance">
+                <attr name="instanceCreate" methodvalue="org.openide.awt.Actions.alwaysEnabled"/>
+                <attr name="delegate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.explorer.Reveal.services"/>
+                <attr name="weight" intvalue="100"/>
+            </file>
+            <folder name="SelectDocumentNode">
+                <file name="org-netbeans-modules-project-ui-SelectInProjects.instance">
+                    <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.explorer.Reveal.selectInProjects"/>
+                    <attr name="weight" intvalue="100"/>
+                </file>
+                <file name="org-netbeans-modules-project-ui-SelectInFiles.instance">
+                    <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.explorer.Reveal.selectInFiles"/>
+                    <attr name="weight" intvalue="100"/>
+                </file>
+                <file name="org-netbeans-modules-favorites-Select.instance">
+                    <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.explorer.Reveal.selectInFavorites"/>
+                    <attr name="weight" intvalue="100"/>
+                </file>
+            </folder>
+        </folder>
+    </folder>
     <folder name="Windows2">
         <folder name="Modes">
             <file name="vscodeSideBar.wsmode" url="vscodeSideBar.wsmode"/>
