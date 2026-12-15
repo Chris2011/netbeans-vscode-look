@@ -93,16 +93,47 @@ public final class NodeTree extends JPanel implements ExplorerManager.Provider, 
         return focus != null && javax.swing.SwingUtilities.isDescendingFrom(focus, this);
     }
 
+    /** Selects a node, opens its parents and scrolls to it. Call on the EDT. */
+    public void select(Node node) {
+        try {
+            manager.setSelectedNodes(new Node[] {node});
+            activate();
+            focusTree();
+        } catch (java.beans.PropertyVetoException ex) {
+            // somebody keeps the selection
+        }
+    }
+
+    public void focusTree() {
+        view.requestFocusInWindow();
+    }
+
+    /** "Collapse All" of the tab menu (the layer puts it in the place of NetBeans' own): the tree it was opened on. */
+    public static java.awt.event.ActionListener collapseAction() {
+        return e -> {
+            java.awt.Component c = e.getSource() instanceof java.awt.Component ? (java.awt.Component) e.getSource() : null;
+            javax.swing.JPopupMenu menu = (javax.swing.JPopupMenu) javax.swing.SwingUtilities.getAncestorOfClass(
+                    javax.swing.JPopupMenu.class, c);
+            NodeTree tree = menu == null ? null : (NodeTree) javax.swing.SwingUtilities.getAncestorOfClass(
+                    NodeTree.class, menu.getInvoker());
+            if (tree != null) {
+                for (Node n : tree.manager.getRootContext().getChildren().getNodes()) {
+                    tree.view.collapseNode(n);
+                }
+            }
+        };
+    }
+
     /** Opens a node of the tree (e.g. the project node of a project window). */
     public void expand(org.openide.nodes.Node node) {
         view.expandNode(node);
     }
 
-    /** The context menu of the selection, built as the tree builds it on a right click (E2E). */
+    /** The context menu of the selection (nothing selected: of the free area), as on a right click (E2E). */
     public JPopupMenu contextMenu() {
         Node[] selected = manager.getSelectedNodes();
-        return Utilities.actionsToPopup(selected.length == 0 ? new javax.swing.Action[0]
-                : org.openide.nodes.NodeOp.findActions(selected), view);
+        return selected.length == 0 ? manager.getRootContext().getContextMenu()
+                : Utilities.actionsToPopup(org.openide.nodes.NodeOp.findActions(selected), view);
     }
 
     @Override

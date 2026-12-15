@@ -1,5 +1,6 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.explorer;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.common.Windows;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree;
 
@@ -10,6 +11,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import javax.swing.Action;
 import javax.swing.JComponent;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ProjectManager;
@@ -17,6 +19,7 @@ import org.netbeans.api.project.ProjectUtils;
 import org.netbeans.api.project.ui.OpenProjects;
 import org.netbeans.api.queries.VisibilityQuery;
 import org.netbeans.spi.project.ui.LogicalViewProvider;
+import org.openide.explorer.ExplorerManager;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileStateInvalidException;
 import org.openide.filesystems.FileUIUtils;
@@ -32,8 +35,10 @@ import org.openide.nodes.Children;
 import org.openide.nodes.FilterNode;
 import org.openide.nodes.Node;
 import org.openide.util.ImageUtilities;
+import org.openide.util.Utilities;
 import org.openide.util.WeakListeners;
 import org.openide.util.lookup.Lookups;
+import org.openide.windows.TopComponent;
 
 /** Contents of the side bar views, built only from public NetBeans APIs (see SPEC.md 2.3). */
 public final class ExplorerViews {
@@ -57,10 +62,21 @@ public final class ExplorerViews {
 
     /** The projects of one window. */
     public static Node projectsRoot(boolean logical, ProjectScope scope) {
-        return new AbstractNode(Children.create(new OpenProjectsFactory(logical, scope), true));
+        return new AbstractNode(Children.create(new OpenProjectsFactory(logical, scope), true)) {
+            /** Menu of the free area: that of NetBeans' Projects window (New, Open, Recent, Groups, ...), also for Files. */
+            @Override
+            public Action[] getActions(boolean context) {
+                return Utilities.actionsForPath("ProjectsTabActions").toArray(new Action[0]);
+            }
+        };
     }
 
+    /** NetBeans' favorites with their menus (Add to, Remove from Favorites); without that window the plain folder. */
     public static Node favoritesRoot() {
+        TopComponent original = Windows.finder.apply("favorites");
+        if (original instanceof ExplorerManager.Provider) {
+            return new FilterNode(((ExplorerManager.Provider) original).getExplorerManager().getRootContext());
+        }
         try {
             FileObject folder = FileUtil.createFolder(FileUtil.getConfigRoot(), "Favorites");
             return new FilterNode(DataFolder.findFolder(folder).getNodeDelegate());
