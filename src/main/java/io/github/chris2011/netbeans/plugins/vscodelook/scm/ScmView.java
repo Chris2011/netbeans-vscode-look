@@ -2,6 +2,7 @@ package io.github.chris2011.netbeans.plugins.vscodelook.scm;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
 import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionLayout;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.Sections;
@@ -40,20 +41,42 @@ import org.openide.util.RequestProcessor;
 public final class ScmView extends JPanel {
 
     static final RequestProcessor RP = new RequestProcessor(ScmView.class.getName(), 1);
-    private static volatile int changeCount;
+    private volatile int changeCount;
 
     /** Contents of the sections "Repositories" and "Changes" (movable like every side bar section). */
     public final JPanel repositoriesPanel = new JPanel(new BorderLayout());
     public final JPanel changesPanel = new JPanel(new BorderLayout());
-    private static ScmView instance;
+    private static final java.util.Map<ProjectScope, ScmView> INSTANCES = new java.util.concurrent.ConcurrentHashMap<>();
+    private final ProjectScope scope;
 
-    /** The one Source Control controller of the side bar (its panels may sit in any view). */
+    /** The Source Control controller of the main window's side bar (its panels may sit in any view). */
     public static ScmView instance() {
-        if (instance == null) {
-            instance = new ScmView();
-        }
-        return instance;
+        return of(ProjectScope.MAIN);
     }
+
+    /** The Source Control controller of one window: the repositories of its projects. */
+    public static ScmView of(ProjectScope scope) {
+        ScmView v = INSTANCES.get(scope);
+        if (v == null) {
+            v = new ScmView(scope);
+            INSTANCES.put(scope, v);
+        }
+        return v;
+    }
+
+    /** A project window closed: its controller stops listening. */
+    public static void dispose(ProjectScope scope) {
+        ScmView v = INSTANCES.remove(scope);
+        if (v != null) {
+            v.debounce.stop();
+            OpenProjects.getDefault().removePropertyChangeListener(v.onProjects);
+            ProjectScope.removeChangeListener(v.onWindows);
+            RP.post(() -> v.watched.forEach(root -> FileUtil.removeRecursiveListener(v.onChange, root)));
+        }
+    }
+
+    private final java.beans.PropertyChangeListener onProjects = e -> later();
+    private final javax.swing.event.ChangeListener onWindows = e -> later();
     private final Timer debounce = new Timer(800, e -> refresh());
     private final Set<File> watched = new LinkedHashSet<>();
     private final FileChangeListener onChange = new FileChangeAdapter() {
@@ -83,13 +106,20 @@ public final class ScmView extends JPanel {
         }
     };
 
-    /** Number of changes over all repositories, for the activity bar badge. */
+    /** Number of changes over the main window's repositories, for the activity bar badge. */
     public static int changeCount() {
-        return changeCount;
+        return changeCount(ProjectScope.MAIN);
     }
 
-    public ScmView() {
+    /** The same for one window; 0 until its Source Control was first shown. */
+    public static int changeCount(ProjectScope scope) {
+        ScmView v = INSTANCES.get(scope);
+        return v == null ? 0 : v.changeCount;
+    }
+
+    private ScmView(ProjectScope scope) {
         super(new BorderLayout());
+        this.scope = scope;
         debounce.setRepeats(false);
         for (JPanel p : new JPanel[] {repositoriesPanel, changesPanel}) {
             p.addHierarchyListener(e -> {
@@ -98,7 +128,8 @@ public final class ScmView extends JPanel {
                 }
             });
         }
-        OpenProjects.getDefault().addPropertyChangeListener(e -> later());
+        OpenProjects.getDefault().addPropertyChangeListener(onProjects);
+        ProjectScope.addChangeListener(onWindows);
         refresh();
     }
 
@@ -117,7 +148,7 @@ public final class ScmView extends JPanel {
     void refresh() {
         RP.post(() -> {
             Set<File> roots = new LinkedHashSet<>();
-            for (Project p : OpenProjects.getDefault().getOpenProjects()) {
+            for (Project p : scope.projects()) {
                 File dir = FileUtil.toFile(p.getProjectDirectory());
                 File root = dir == null ? null : GitChanges.repositoryRoot(dir);
                 if (root != null) {
@@ -192,14 +223,14 @@ public final class ScmView extends JPanel {
             JLabel none = new JLabel("<html>The open projects are not in a Git repository.");
             none.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
             changesPanel.add(none);
-            SectionLayout.retitle("scm.repositories", "Repositories");
-            SectionLayout.retitle("scm.changes", "Changes");
+            SectionLayout.retitle(scope, "scm.repositories", "Repositories");
+            SectionLayout.retitle(scope, "scm.changes", "Changes");
         } else {
             GitChanges.State current = selected(states);
             repositoriesPanel.add(RepositoryList.create(this, ScmHeaderActions.sorted(states), current));
             changesPanel.add(repository(current));
-            SectionLayout.retitle("scm.repositories", "Repositories  " + states.size());
-            SectionLayout.retitle("scm.changes", current.root.getName() + "  \u2387 " + current.branch);
+            SectionLayout.retitle(scope, "scm.repositories", "Repositories  " + states.size());
+            SectionLayout.retitle(scope, "scm.changes", current.root.getName() + "  \u2387 " + current.branch);
         }
         for (JPanel p : new JPanel[] {repositoriesPanel, changesPanel}) {
             p.revalidate();

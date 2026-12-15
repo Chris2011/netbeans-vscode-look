@@ -1,6 +1,7 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.scm;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.common.ActivityIcons;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.HeaderActions;
 import java.io.File;
@@ -30,20 +31,20 @@ public final class ScmHeaderActions {
     }
 
     public static void register() {
-        HeaderActions.register("scm.repositories", () -> new HeaderActions(
-                List.of(HeaderActions.action("Refresh", "refresh", () -> ScmView.instance().refresh())),
+        HeaderActions.register("scm.repositories", scope -> new HeaderActions(
+                List.of(HeaderActions.action("Refresh", "refresh", () -> ScmView.of(scope).refresh())),
                 () -> java.util.Arrays.asList( // asList: Clone is null without the Git module, fill() skips it
                         HeaderActions.sortBy(sort(), new String[] {"discovery", "name", "path"},
                                 new String[] {"Discovery Time", "Name", "Path"}, v -> {
                                     Settings.prefs().put(SORT, v);
-                                    ScmView.instance().reshow();
+                                    ScmView.of(scope).reshow();
                                 }),
                         HeaderActions.SEPARATOR,
                         git("clone-CloneAction", "Clone...", null))));
-        HeaderActions.register("scm.changes", () -> new HeaderActions(List.of(
-                HeaderActions.action("Commit", "check", () -> ScmView.instance().commitCurrent()),
-                HeaderActions.action("Refresh", "refresh", () -> ScmView.instance().refresh()),
-                viewAs()), ScmHeaderActions::gitMenu));
+        HeaderActions.register("scm.changes", scope -> new HeaderActions(List.of(
+                HeaderActions.action("Commit", "check", () -> ScmView.of(scope).commitCurrent()),
+                HeaderActions.action("Refresh", "refresh", () -> ScmView.of(scope).refresh()),
+                viewAs(scope)), () -> gitMenu(ScmView.of(scope))));
     }
 
     static String sort() {
@@ -66,12 +67,12 @@ public final class ScmHeaderActions {
     }
 
     /** Toggle between tree and list; the button shows what a click switches to. */
-    private static Action viewAs() {
+    private static Action viewAs(ProjectScope scope) {
         Action[] self = new Action[1];
         self[0] = HeaderActions.action("", null, () -> {
             ChangeTree.setTreeMode(!ChangeTree.treeMode());
             label(self[0]);
-            ScmView.instance().reshow();
+            ScmView.of(scope).reshow();
         });
         label(self[0]);
         return self[0];
@@ -103,7 +104,10 @@ public final class ScmHeaderActions {
 
     /** The "..." menu of Changes (also E2E). */
     public static List<Object> gitMenu() {
-        ScmView view = ScmView.instance();
+        return gitMenu(ScmView.instance());
+    }
+
+    private static List<Object> gitMenu(ScmView view) {
         GitChanges.State state = view.current();
         Lookup c = context(state == null ? null : state.root);
         Object S = HeaderActions.SEPARATOR;
