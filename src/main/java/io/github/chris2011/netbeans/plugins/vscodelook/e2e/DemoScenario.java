@@ -252,21 +252,6 @@ public final class DemoScenario extends E2ESupport {
         }
     }
 
-    private static <T> T find(java.awt.Container c, Class<T> type) {
-        for (java.awt.Component child : c.getComponents()) {
-            if (type.isInstance(child) && child.isShowing()) {
-                return type.cast(child);
-            }
-            if (child instanceof java.awt.Container) {
-                T t = find((java.awt.Container) child, type);
-                if (t != null) {
-                    return t;
-                }
-            }
-        }
-        return null;
-    }
-
     private void frame(int holdMs) throws Exception {
         frames.add(capture());
         holds.add(holdMs);

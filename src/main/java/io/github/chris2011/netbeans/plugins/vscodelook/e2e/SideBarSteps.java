@@ -54,7 +54,7 @@ public final class SideBarSteps extends E2ESupport {
             }
             java.awt.Point onTab = javax.swing.SwingUtilities.convertPoint(scmTab, scmTab.getWidth() / 2, scmTab.getHeight() / 2, root);
             SectionDrag.Target t = SectionDrag.targetAt(root, onTab);
-            Sections explorer = (Sections) bar.getComponent(0);
+            Sections explorer = (Sections) bar.shownStack();
             java.awt.Point inView = javax.swing.SwingUtilities.convertPoint(explorer, explorer.getWidth() / 2, 2, root);
             SectionDrag.Target v = SectionDrag.targetAt(root, inView);
             return t != null && "scm".equals(t.barView) && v != null && "explorer".equals(v.stack.view) && v.index == 0;
@@ -271,7 +271,7 @@ public final class SideBarSteps extends E2ESupport {
         SideBar bar = onEdt(SideBar::get);
         int open = OpenProjects.getDefault().getOpenProjects().length;
         return waitFor(() -> {
-            for (java.awt.Component c : ((java.awt.Container) bar.getComponent(0)).getComponents()) {
+            for (java.awt.Component c : bar.shownStack().getComponents()) {
                 if (c instanceof io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.Section
                         && "explorer.projects".equals(((io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.Section) c).key)) {
                     String header = ((io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.Section) c).headerText();
@@ -280,6 +280,52 @@ public final class SideBarSteps extends E2ESupport {
             }
             return false;
         });
+    }
+
+    /**
+     * Project nodes look like those of NetBeans' own Projects and Files windows: same label behind the name (branch,
+     * incoming/outgoing), same icon with its badges. Run when the project is in a repository and has changes.
+     */
+    public Boolean likeNetBeansWindows() throws Exception {
+        StringBuilder bad = new StringBuilder();
+        for (boolean logical : new boolean[] {true, false}) {
+            TopComponent original = onEdt(() -> Windows.finder.apply(logical ? "projectTabLogical_tc" : "projectTab_tc"));
+            if (!(original instanceof org.openide.explorer.ExplorerManager.Provider)) {
+                return null;
+            }
+            org.openide.nodes.Node theirRoot = ((org.openide.explorer.ExplorerManager.Provider) original).getExplorerManager().getRootContext();
+            org.openide.nodes.Node ourRoot = ExplorerViews.projectsRoot(logical);
+            String report = waitForValue(() -> {
+                org.openide.nodes.Node[] their = theirRoot.getChildren().getNodes(true);
+                org.openide.nodes.Node[] our = ourRoot.getChildren().getNodes(true);
+                if (their.length != 1 || our.length != 1) {
+                    return their.length + " / " + our.length + " nodes";
+                }
+                String a = their[0].getHtmlDisplayName();
+                String b = our[0].getHtmlDisplayName();
+                if (b == null || !b.contains("[") || !String.valueOf(a).equals(b)) {
+                    return "names: " + a + " / " + b;
+                }
+                return samePixels(their[0].getIcon(java.beans.BeanInfo.ICON_COLOR_16x16),
+                        our[0].getIcon(java.beans.BeanInfo.ICON_COLOR_16x16)) ? "same " + b : "icons differ";
+            }, r -> r.startsWith("same "));
+            if (!report.startsWith("same ")) {
+                bad.append(logical ? "Projects: " : "Files: ").append(report).append("; ");
+            }
+        }
+        if (bad.length() > 0) {
+            throw new AssertionError(bad.toString());
+        }
+        return true;
+    }
+
+    private static boolean samePixels(java.awt.Image a, java.awt.Image b) {
+        java.awt.image.BufferedImage[] img = new java.awt.image.BufferedImage[2];
+        for (int i = 0; i < 2; i++) {
+            img[i] = new java.awt.image.BufferedImage(20, 20, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            img[i].createGraphics().drawImage(new javax.swing.ImageIcon(i == 0 ? a : b).getImage(), 0, 0, null);
+        }
+        return Arrays.equals(img[0].getRGB(0, 0, 20, 20, null, 0, 20), img[1].getRGB(0, 0, 20, 20, null, 0, 20));
     }
 
     /**

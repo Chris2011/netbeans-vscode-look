@@ -20,6 +20,33 @@ public abstract class E2ESupport {
         return snapshotRaw(name);
     }
 
+    /** Paints any window (e.g. a project window) into a PNG next to the result file. */
+    protected static void snapshot(java.awt.Window window, String name) throws Exception {
+        java.awt.image.BufferedImage img = onEdt(() -> {
+            java.awt.Container root = ((javax.swing.RootPaneContainer) window).getRootPane();
+            java.awt.image.BufferedImage i = new java.awt.image.BufferedImage(root.getWidth(), root.getHeight(),
+                    java.awt.image.BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D g = i.createGraphics();
+            root.paint(g);
+            g.dispose();
+            return i;
+        });
+        javax.imageio.ImageIO.write(img, "png", new File(new File(System.getProperty(E2EScenario.PROP)).getParentFile(), name));
+    }
+
+    protected static <T> T find(java.awt.Container c, Class<T> type) {
+        for (java.awt.Component child : c.getComponents()) {
+            if (type.isInstance(child) && child.isShowing()) {
+                return type.cast(child);
+            }
+            T t = child instanceof java.awt.Container ? find((java.awt.Container) child, type) : null;
+            if (t != null) {
+                return t;
+            }
+        }
+        return null;
+    }
+
     protected static Boolean snapshotRaw(String name) throws Exception {
         java.awt.image.BufferedImage img = onEdt(() -> {
             javax.swing.JRootPane root = ((javax.swing.JFrame) org.openide.windows.WindowManager.getDefault().getMainWindow()).getRootPane();

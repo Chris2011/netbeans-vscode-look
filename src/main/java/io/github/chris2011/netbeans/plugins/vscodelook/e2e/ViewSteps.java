@@ -56,7 +56,12 @@ public final class ViewSteps extends E2ESupport {
         }
         GitChanges.commit(s, "e2e", false);
         s = GitChanges.read(b);
-        return s.staged.isEmpty() && s.changes.stream().noneMatch(e -> e.path.equals("pom.xml"));
+        boolean clean = s.staged.isEmpty() && s.changes.stream().noneMatch(e -> e.path.equals("pom.xml"));
+        // a change for the next step (badge on the project icon)
+        java.nio.file.Files.writeString(new File(b, "pom.xml").toPath(), "\n<!-- changed -->\n",
+                java.nio.file.StandardOpenOption.APPEND);
+        org.openide.filesystems.FileUtil.refreshFor(b);
+        return clean;
     }
 
     public static final String SELF = "io.github.chris2011.netbeans.plugins.vscodelook";

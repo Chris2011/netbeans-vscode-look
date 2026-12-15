@@ -3,9 +3,15 @@ package io.github.chris2011.netbeans.plugins.vscodelook.e2e;
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Windows;
 import io.github.chris2011.netbeans.plugins.vscodelook.Installer;
 import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar;
+import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityHost;
+import io.github.chris2011.netbeans.plugins.vscodelook.explorer.ExplorerViews;
+import io.github.chris2011.netbeans.plugins.vscodelook.palette.FileIndex;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.OpenProjectAction;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
+import io.github.chris2011.netbeans.plugins.vscodelook.search.SearchView;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NbWindows;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar;
+import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.Section;
 import io.github.chris2011.netbeans.plugins.vscodelook.theme.ThemeInstaller;
 import java.io.File;
 import java.util.Arrays;
@@ -95,6 +101,76 @@ public final class LifecycleSteps extends E2ESupport {
                 && !io.github.chris2011.netbeans.plugins.vscodelook.titlebar.WindowTitle.isHidden());
     }
 
+    /** Project window and main window: own projects, own explorer, search, index and views. Empty: all fine. */
+    private String windowsApart(String mode, Project a, Project b) throws Exception {
+        java.awt.Window window = onEdt(() -> javax.swing.SwingUtilities.getWindowAncestor(
+                org.openide.windows.WindowManager.getDefault().findMode(mode).getSelectedTopComponent()));
+        java.awt.Window main = org.openide.windows.WindowManager.getDefault().getMainWindow();
+        ProjectScope scope = onEdt(() -> ProjectScope.of(window));
+        ActivityHost host = onEdt(scope::host);
+        File dirA = FileUtil.toFile(a.getProjectDirectory());
+        StringBuilder bad = new StringBuilder();
+        if (!Arrays.equals(scope.projects(), new Project[] {a}) || !Arrays.equals(ProjectScope.MAIN.projects(), new Project[] {b})) {
+            bad.append("projects of the windows: ").append(Arrays.toString(scope.projects())).append(" / ")
+                    .append(Arrays.toString(ProjectScope.MAIN.projects())).append("; ");
+        }
+        if (!waitFor(() -> ExplorerViews.projectsRoot(true).getChildren().getNodes(true).length == 1)) {
+            bad.append("the main explorer lists the window's project; ");
+        }
+        // the palette's files
+        for (File f : FileIndex.of(scope).fresh().files) {
+            if (!f.toPath().startsWith(dirA.toPath())) {
+                bad.append("window index has ").append(f).append("; ");
+            }
+        }
+        for (File f : FileIndex.INSTANCE.fresh().files) {
+            if (f.toPath().startsWith(dirA.toPath())) {
+                bad.append("main index has ").append(f).append("; ");
+            }
+        }
+        // Search in both windows at once: the same word, each finds its own pom.xml
+        onEdt(() -> {
+            host.searchFor("artifactId");
+            SideBar.searchFor("artifactId");
+            return null;
+        });
+        for (java.awt.Window w : new java.awt.Window[] {window, main}) {
+            String found = waitForValue(() -> onEdt(() -> {
+                SearchView v = find((java.awt.Container) w, SearchView.class);
+                return v == null ? "no search view" : v.status.getText() + " " + v.root.getChildCount() + " project";
+            }), t -> t.contains("in 1 file") && t.endsWith(" 1 project"));
+            if (!found.contains("in 1 file") || !found.endsWith(" 1 project")) {
+                bad.append(w == main ? "main" : "window").append(" search: ").append(found).append("; ");
+            }
+        }
+        snapshot(window, "project-window-search.png");
+        // every view can be in both windows
+        for (String view : new String[] {"scm", "services", "plugins", "explorer"}) {
+            boolean both = onEdt(() -> {
+                host.show(view);
+                SideBar.show(view, false);
+                return host.isShowing(view) && SideBar.isShowing(view);
+            });
+            Thread.sleep(1500);
+            snapshot(window, "project-window-" + view + ".png");
+            int inWindow = onEdt(() -> count((java.awt.Container) window, Section.class));
+            int inMain = onEdt(() -> count((java.awt.Container) main, Section.class));
+            if (!both || inWindow == 0 || inWindow != inMain) {
+                bad.append(view).append(" sections: window ").append(inWindow).append(", main ").append(inMain).append("; ");
+            }
+        }
+        return bad.toString();
+    }
+
+    private static int count(java.awt.Container c, Class<?> type) {
+        int n = 0;
+        for (java.awt.Component child : c.getComponents()) {
+            n += type.isInstance(child) ? 1 : 0;
+            n += child instanceof java.awt.Container ? count((java.awt.Container) child, type) : 0;
+        }
+        return n;
+    }
+
     /**
      * "New Window" in the same instance: project a gets its own window (separated editor mode) with its tree, b stays
      * open, a document of a lands in a's window, closing a closes the window.
@@ -158,6 +234,10 @@ public final class LifecycleSteps extends E2ESupport {
         if (!frame.equals("bar=true burger=true search=true view=explorer status=true editor=EmptyEditor")
                 || !follow.equals(mode + "Panel -> output") || !onlyFiles) {
             throw new AssertionError("frame: " + frame + "; output follows: " + follow + "; only files: " + onlyFiles);
+        }
+        String apart = window ? windowsApart(mode, a, b) : "";
+        if (!apart.isEmpty()) {
+            throw new AssertionError(apart);
         }
         // closing the project closes its window
         projects.close(new Project[] {a});
