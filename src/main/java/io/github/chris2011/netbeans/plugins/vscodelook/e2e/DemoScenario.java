@@ -68,11 +68,19 @@ public final class DemoScenario extends E2ESupport {
         if (stage.equals("install")) { // first start: the theme files are written, they apply after the restart
             waitFor(() -> FileUtil.getConfigFile("LookAndFeel/FlatLaf.properties") != null);
             Thread.sleep(2000);
+            editorColors("FlatLaf Dark");
             return;
         }
         prepare();
         if (stage.equals("light")) {
             png("overview-light.png");
+            onEdt(() -> {
+                SideBar.show("scm", false);
+                return null;
+            });
+            Thread.sleep(4000);
+            png("source-control-light.png");
+            options("options-light.png");
             return;
         }
         png("overview-dark.png");
@@ -124,7 +132,16 @@ public final class DemoScenario extends E2ESupport {
         type(Palette.Mode.FILES, "SideBar");
         gif("command-palette.gif");
 
-        options();
+        options("options.png");
+        editorColors("FlatLaf Light"); // for the third start
+    }
+
+    /**
+     * The editor's color profile for the next start. NetBeans sets it when the user picks a look and feel in the
+     * options; the demo picks it on the command line, which leaves the editor in NetBeans' white default colors.
+     */
+    private static void editorColors(String profile) throws Exception {
+        FileUtil.getConfigFile("Editors").setAttribute("currentFontColorProfile", profile);
     }
 
     /** Window size, one open project, one Java file in the editor, the Explorer at the left. */
@@ -153,7 +170,7 @@ public final class DemoScenario extends E2ESupport {
             }
             return null;
         });
-        FileObject file = fo.getFileObject("src/main/java/io/github/chris2011/netbeans/plugins/vscodelook/sidebar/SideBar.java");
+        FileObject file = fo.getFileObject("src/main/java/io/github/chris2011/netbeans/plugins/vscodelook/palette/Fuzzy.java");
         org.openide.loaders.DataObject.find(file).getLookup().lookup(org.openide.cookies.OpenCookie.class).open();
         onEdt(() -> {
             SideBar.show("explorer", false);
@@ -205,7 +222,7 @@ public final class DemoScenario extends E2ESupport {
         Thread.sleep(600);
     }
 
-    private void options() throws Exception {
+    private void options(String picture) throws Exception {
         JDialog[] dialog = new JDialog[1];
         onEdt(() -> {
             OptionsWindow ow = new OptionsWindow();
@@ -219,7 +236,7 @@ public final class DemoScenario extends E2ESupport {
             return null;
         });
         Thread.sleep(3000);
-        png("options.png");
+        png(picture);
         onEdt(() -> {
             dialog[0].dispose();
             return null;
