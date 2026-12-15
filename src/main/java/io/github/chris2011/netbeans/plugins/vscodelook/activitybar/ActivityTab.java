@@ -81,12 +81,12 @@ public final class ActivityTab extends JComponent {
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         boolean active = isActive(item, this);
         if (active) {
-            g2.setColor(Colors.color("ActivityBar.activeBorder", "#0078D4", "#005FB8"));
+            g2.setColor(Colors.color("ActivityBar.activeBorder", "#0078D4", "#000000"));
             g2.fillRect(0, 0, 2, getHeight());
         }
         g2.setColor(active || hover
-                ? Colors.color("ActivityBar.foreground", "#D7D7D7", "#1F1F1F")
-                : Colors.color("ActivityBar.inactiveForeground", "#868686", "#616161"));
+                ? Colors.color("ActivityBar.foreground", "#D7D7D7", "#202020")
+                : Colors.color("ActivityBar.inactiveForeground", "#868686", "#606060"));
         int ix = (getWidth() - icon.getIconWidth()) / 2;
         int iy = (getHeight() - icon.getIconHeight()) / 2;
         icon.paintIcon(this, g2, ix, iy);
@@ -105,7 +105,7 @@ public final class ActivityTab extends JComponent {
         int w = Math.max(h, fm.stringWidth(text) + 8);
         int x = right - w + 4;
         int y = bottom - h + 4;
-        g2.setColor(Colors.color("ActivityBar.badgeBackground", "#0078D4", "#005FB8"));
+        g2.setColor(Colors.color("ActivityBar.badgeBackground", "#0078D4", "#0069CC"));
         g2.fillRoundRect(x, y, w, h, h, h);
         g2.setColor(Colors.color("ActivityBar.badgeForeground", "#FFFFFF", "#FFFFFF"));
         g2.drawString(text, x + (w - fm.stringWidth(text)) / 2, y + (h + fm.getAscent() - fm.getDescent()) / 2);

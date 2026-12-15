@@ -267,7 +267,7 @@ public final class ScmView extends JPanel {
     /** VS Code's git decoration color for a status letter, from the theme. */
     static String color(char letter) {
         switch (letter) {
-            case 'M': return Colors.hex("VSCodeLook.git.modified", "#E2C08D", "#895503");
+            case 'M': return Colors.hex("VSCodeLook.git.modified", "#E2C08D", "#667309");
             case 'A': case 'U': return Colors.hex("VSCodeLook.git.added", "#73C991", "#587C0C");
             case 'D': return Colors.hex("VSCodeLook.git.deleted", "#C74E39", "#AD0707");
             default: return Colors.hex("VSCodeLook.git.conflict", "#E4676B", "#AD0707");

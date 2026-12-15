@@ -150,7 +150,7 @@ public final class TerminalPanel extends TopComponent {
             }
         });
         view.listScroll.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0,
-                Colors.color("Component.borderColor", "#2B2B2B", "#E5E5E5")));
+                Colors.color("Component.borderColor", "#2B2B2B", "#E4E5E6")));
         body.setResizeWeight(1);
         body.setBorder(BorderFactory.createEmptyBorder());
         add(view, BorderLayout.CENTER);

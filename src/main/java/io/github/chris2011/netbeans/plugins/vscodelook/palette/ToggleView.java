@@ -36,8 +36,8 @@ public final class ToggleView extends JComponent {
         java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
         g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        java.awt.Color accent = Colors.color("ActivityBar.activeBorder", "#0078D4", "#005FB8");
-        java.awt.Color off = Colors.color("Component.borderColor", "#3C3C3C", "#CECECE");
+        java.awt.Color accent = Colors.color("Button.default.background", "#0078D4", "#0069CC");
+        java.awt.Color off = Colors.color("Component.borderColor", "#3C3C3C", "#D8D8D8");
         int h = 16;
         int y = (getHeight() - h) / 2;
         int current = toggle.current.getAsInt();
@@ -63,7 +63,7 @@ public final class ToggleView extends JComponent {
                     g2.fillRoundRect(x, y, w, h, 6, 6);
                     g2.setColor(java.awt.Color.WHITE);
                 } else {
-                    g2.setColor(Colors.color("VSCodeLook.descriptionForeground", "#8C8C8C", "#717171"));
+                    g2.setColor(Colors.color("VSCodeLook.descriptionForeground", "#8C8C8C", "#606060"));
                 }
                 g2.drawString(s, x + 7, y + (h + fm.getAscent() - fm.getDescent()) / 2);
                 x += w;

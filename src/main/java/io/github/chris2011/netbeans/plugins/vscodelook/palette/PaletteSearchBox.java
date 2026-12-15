@@ -116,9 +116,9 @@ public final class PaletteSearchBox extends JComponent {
         int y = r.y;
         g2.setColor(Colors.color("VSCodeLook.commandCenter.background", "#222222", "#FFFFFF"));
         g2.fillRoundRect(x, y, w, h, 8, 8);
-        g2.setColor(Colors.color("VSCodeLook.commandCenter.border", "#3C3C3C", "#CECECE"));
+        g2.setColor(Colors.color("VSCodeLook.commandCenter.border", "#3C3C3C", "#D8D8D8"));
         g2.drawRoundRect(x, y, w - 1, h - 1, 8, 8);
-        g2.setColor(Colors.color("VSCodeLook.descriptionForeground", "#8C8C8C", "#717171"));
+        g2.setColor(Colors.color("VSCodeLook.descriptionForeground", "#8C8C8C", "#606060"));
         FontMetrics fm = g2.getFontMetrics(getFont());
         String text = title();
         int tw = fm.stringWidth(text) + 18;

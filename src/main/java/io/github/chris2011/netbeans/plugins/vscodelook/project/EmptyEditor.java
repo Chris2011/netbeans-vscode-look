@@ -28,7 +28,7 @@ final class EmptyEditor extends TopComponent {
                 + row("Find in Files", "Ctrl+Shift+F")
                 + row("Toggle Terminal", "Ctrl+`")
                 + "</table>");
-        hints.setForeground(Colors.color("descriptionForeground", "#9D9D9D", "#717171"));
+        hints.setForeground(Colors.color("descriptionForeground", "#9D9D9D", "#606060"));
         javax.swing.JPanel center = new javax.swing.JPanel(new GridBagLayout());
         center.setOpaque(false);
         center.add(hints);

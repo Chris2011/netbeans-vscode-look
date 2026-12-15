@@ -233,7 +233,7 @@ public final class ActivityBar extends JPanel {
 
     @Override
     protected void paintComponent(Graphics g) {
-        g.setColor(Colors.color("ActivityBar.background", "#181818", "#F8F8F8"));
+        g.setColor(Colors.color("ActivityBar.background", "#181818", "#FAFAFD"));
         g.fillRect(0, 0, getWidth(), getHeight());
         // no border line: the side bar and the editor are cards with their own edge (RoundedPanes)
     }

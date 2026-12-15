@@ -127,7 +127,7 @@ public final class SettingsPage {
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
         row.titleLabel.setText("<html><b>" + d.title + "</b>");
         row.descriptionLabel.setText("<html>" + d.description + " <font color='" + Colors.hex("VSCodeLook.descriptionForeground",
-                "#8C8C8C", "#717171") + "'>(" + d.category + "." + d.name + ")</font>");
+                "#8C8C8C", "#606060") + "'>(" + d.category + "." + d.name + ")</font>");
         row.resetButton.putClientProperty("JButton.buttonType", "toolBarButton");
         JComponent editor;
         Runnable refresh;
@@ -229,7 +229,7 @@ public final class SettingsPage {
         }
         boolean modified = !value(d).equals(d.defaultValue);
         row.setBorder(BorderFactory.createMatteBorder(0, 3, 0, 0, modified
-                ? Colors.color("VSCodeLook.settings.modifiedItemIndicator", "#0078D4", "#005FB8")
+                ? Colors.color("VSCodeLook.settings.modifiedItemIndicator", "#0078D4", "#0069CC")
                 : view.settingsList.getBackground()));
         row.resetButton.setVisible(modified);
     }

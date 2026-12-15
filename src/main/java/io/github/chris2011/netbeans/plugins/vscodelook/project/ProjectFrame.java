@@ -222,7 +222,7 @@ final class ProjectFrame implements ActivityHost {
         // like the tab row of the main side bar: title with the accent line, X closes
         title.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0),
                 BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0,
-                        Colors.color("ActivityBar.activeBorder", "#0078D4", "#005FB8")),
+                        Colors.color("ViewTab.underlineColor", "#0078D4", "#000000")),
                         BorderFactory.createEmptyBorder(7, 8, 6, 8))));
         javax.swing.JButton close = new javax.swing.JButton(ActivityIcons.text("close", 16));
         close.setToolTipText("Close");
@@ -253,7 +253,7 @@ final class ProjectFrame implements ActivityHost {
         sash.addMouseMotionListener(drag);
         side.add(sash, BorderLayout.EAST);
         west.setOpaque(true);
-        west.setBackground(Colors.color("SideBar.background", "#181818", "#F8F8F8"));
+        west.setBackground(Colors.color("SideBar.background", "#181818", "#FAFAFD"));
         west.add(bar, BorderLayout.WEST);
         west.add(new JPanel(new BorderLayout()) {
             {

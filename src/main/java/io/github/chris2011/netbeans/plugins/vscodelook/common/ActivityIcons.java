@@ -43,7 +43,7 @@ public final class ActivityIcons {
 
     /** Our icon in the theme's text color. */
     public static Icon text(String name, int size) {
-        return colored(name, size, () -> Colors.color("Label.foreground", "#CCCCCC", "#3B3B3B"));
+        return colored(name, size, () -> Colors.color("Label.foreground", "#CCCCCC", "#202020"));
     }
 
     public static Icon get(String name, int size) {

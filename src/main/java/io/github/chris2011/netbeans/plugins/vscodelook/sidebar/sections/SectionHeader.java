@@ -94,7 +94,7 @@ public final class SectionHeader extends JLabel {
     protected void paintComponent(java.awt.Graphics g) {
         super.paintComponent(g);
         if (divider) {
-            g.setColor(Colors.color("SideBarSectionHeader.border", "#2B2B2B", "#E5E5E5"));
+            g.setColor(Colors.color("SideBarSectionHeader.border", "#2B2B2B", "#E4E5E6"));
             g.fillRect(0, 0, getWidth(), 1);
         }
     }
@@ -224,7 +224,7 @@ public final class SectionHeader extends JLabel {
     @Override
     public void updateUI() {
         super.updateUI();
-        setBackground(Colors.color("SideBarSectionHeader.background", "#181818", "#F8F8F8"));
+        setBackground(Colors.color("SideBarSectionHeader.background", "#181818", "#FAFAFD"));
         Font base = UIManager.getFont("Label.font");
         if (base != null) {
             setFont(base.deriveFont(Font.BOLD, base.getSize2D() - 2f));

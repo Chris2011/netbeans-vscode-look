@@ -19,7 +19,7 @@ public final class LineHit {
         int end = Math.min(t.length(), match.column + match.length);
         return "<html><font color='" + SearchView.muted() + "'>" + match.line + "</font>&nbsp;&nbsp;"
                 + esc(t.substring(from, match.column).stripLeading())
-                + "<span style='background:" + Colors.hex("VSCodeLook.findMatchBackground", "#623315", "#F8C9AA")
+                + "<span style='background:" + Colors.hex("VSCodeLook.findMatchBackground", "#623315", "#C8DDF3")
                 + "'>" + esc(t.substring(match.column, end)) + "</span>"
                 + esc(t.substring(end, Math.min(t.length(), end + 80)));
     }

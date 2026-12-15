@@ -40,7 +40,7 @@ public class ActivityBarTest {
 
                 BufferedImage img = new BufferedImage(bar.getWidth(), bar.getHeight(), BufferedImage.TYPE_INT_RGB);
                 bar.paint(img.getGraphics());
-                int background = Colors.color("ActivityBar.background", "#181818", "#F8F8F8").getRGB();
+                int background = Colors.color("ActivityBar.background", "#181818", "#FAFAFD").getRGB();
                 for (JComponent tab : tabs) {
                     assertEquals(tab.getToolTipText() + " in bar of height " + bar.getHeight(), 48, tab.getHeight());
                     assertEquals(tab.getToolTipText(), 48, tab.getWidth());

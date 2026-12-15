@@ -29,9 +29,9 @@ public final class PluginCell extends javax.swing.JPanel implements ListCellRend
         nameLabel.setForeground(fg);
         nameLabel.setText("<html><b>" + SearchView.esc(e.name) + "</b> <font color='" + SearchView.muted() + "'>"
                 + SearchView.esc(version) + "</font>");
-        descriptionLabel.setForeground(Colors.color("VSCodeLook.descriptionForeground", "#8C8C8C", "#717171"));
+        descriptionLabel.setForeground(Colors.color("VSCodeLook.descriptionForeground", "#8C8C8C", "#606060"));
         descriptionLabel.setText(desc.isEmpty() ? " " : desc);
-        actionLabel.setForeground(Colors.color("ActivityBar.activeBorder", "#0078D4", "#005FB8"));
+        actionLabel.setForeground(Colors.color("Component.linkColor", "#4DAAFC", "#0069CC"));
         actionLabel.setText(e.primaryAction());
         return this;
     }

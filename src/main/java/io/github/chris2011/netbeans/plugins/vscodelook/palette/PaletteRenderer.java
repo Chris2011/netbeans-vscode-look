@@ -47,12 +47,12 @@ public final class PaletteRenderer extends JPanel implements ListCellRenderer<Ob
         Font font = list.getFont();
         left.setFont(font);
         left.setForeground(selected ? list.getSelectionForeground() : list.getForeground());
-        String accent = Colors.hex("VSCodeLook.paletteHighlight", "#2AAAFF", "#0066BF");
+        String accent = Colors.hex("VSCodeLook.paletteHighlight", "#2AAAFF", "#0069CC");
         String label = highlight(item.label, item.highlight, accent);
         left.setText(label + (item.detail.isEmpty() ? "" : " &nbsp;<font color='" + muted + "'>"
                 + SearchView.esc(item.detail) + "</font>"));
         right.setFont(font.deriveFont(font.getSize2D() - 1f));
-        right.setForeground(Colors.color("VSCodeLook.descriptionForeground", "#8C8C8C", "#717171"));
+        right.setForeground(Colors.color("VSCodeLook.descriptionForeground", "#8C8C8C", "#606060"));
         right.setText(item.hint);
         left.setIcon(item.icon != null ? item.icon : BLANK);
         if (item.toggle != null) {

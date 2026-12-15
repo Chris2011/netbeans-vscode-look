@@ -40,9 +40,9 @@ final class StatusBar extends JPanel {
         super(new BorderLayout(12, 0));
         this.frame = frame;
         setBorder(BorderFactory.createEmptyBorder(2, 10, 2, 10));
-        setBackground(Colors.color("StatusBar.background", "#181818", "#F8F8F8"));
+        setBackground(Colors.color("StatusBar.background", "#181818", "#FAFAFD"));
         for (JLabel l : new JLabel[] {branch, text, caret}) {
-            l.setForeground(Colors.color("StatusBar.foreground", "#CCCCCC", "#3B3B3B"));
+            l.setForeground(Colors.color("StatusBar.foreground", "#CCCCCC", "#202020"));
         }
         add(branch, BorderLayout.WEST);
         add(text, BorderLayout.CENTER);

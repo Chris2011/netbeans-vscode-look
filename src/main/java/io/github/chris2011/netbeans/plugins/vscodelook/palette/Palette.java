@@ -85,14 +85,14 @@ public final class Palette {
         // "> " stays as typed: FlatLaf would select all text on the first focus
         field.putClientProperty("JTextField.selectAllOnFocusPolicy", "never");
         field.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, Colors.color("Component.borderColor", "#3C3C3C", "#CECECE")),
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Colors.color("Component.borderColor", "#3C3C3C", "#D8D8D8")),
                 BorderFactory.createEmptyBorder(8, 10, 8, 10)));
         field.setFont(field.getFont().deriveFont(field.getFont().getSize2D() + 1f));
         list.setCellRenderer(new PaletteRenderer());
         footer.setBorder(BorderFactory.createEmptyBorder(3, 10, 4, 10));
-        footer.setForeground(Colors.color("VSCodeLook.descriptionForeground", "#8C8C8C", "#717171"));
+        footer.setForeground(Colors.color("VSCodeLook.descriptionForeground", "#8C8C8C", "#606060"));
         footer.setFont(footer.getFont().deriveFont(footer.getFont().getSize2D() - 1f));
-        view.setBorder(BorderFactory.createLineBorder(Colors.color("PopupMenu.borderColor", "#454545", "#CECECE")));
+        view.setBorder(BorderFactory.createLineBorder(Colors.color("PopupMenu.borderColor", "#454545", "#D8D8D8")));
         view.scroll.setBorder(BorderFactory.createEmptyBorder());
         dialog.setContentPane(view);
 

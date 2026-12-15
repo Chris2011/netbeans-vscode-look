@@ -431,7 +431,7 @@ public final class SearchView extends JPanel {
 
     /** Secondary text color (paths), from the theme. */
     public static String muted() {
-        return Colors.hex("VSCodeLook.descriptionForeground", "#8C8C8C", "#717171");
+        return Colors.hex("VSCodeLook.descriptionForeground", "#8C8C8C", "#606060");
     }
 
     public static String esc(String s) {

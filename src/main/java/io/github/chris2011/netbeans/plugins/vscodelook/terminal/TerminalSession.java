@@ -186,7 +186,7 @@ public final class TerminalSession {
             if (c == null) {
                 c = javax.swing.UIManager.getColor("Panel.background");
             }
-            return c != null ? c : Colors.color("Panel.background", "#181818", "#F8F8F8");
+            return c != null ? c : Colors.color("Panel.background", "#181818", "#FAFAFD");
         }
 
         static Color foreground() {
@@ -194,13 +194,13 @@ public final class TerminalSession {
             if (c == null) {
                 c = javax.swing.UIManager.getColor("Label.foreground");
             }
-            return c != null ? c : Colors.color("Label.foreground", "#CCCCCC", "#3B3B3B");
+            return c != null ? c : Colors.color("Label.foreground", "#CCCCCC", "#202020");
         }
 
         @Override
         public TextStyle getSelectionColor() {
             return new TextStyle(getDefaultForeground(), new TerminalColor(() ->
-                    jediColor(Colors.color("TextComponent.selectionBackground", "#264F78", "#ADD6FF"))));
+                    jediColor(Colors.color("TextComponent.selectionBackground", "#264F78", "#BFD9F2"))));
         }
 
         @Override

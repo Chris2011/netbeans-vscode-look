@@ -299,7 +299,7 @@ public final class SectionDrag {
         @Override
         protected void paintComponent(Graphics g) {
             if (line != null) {
-                g.setColor(Colors.color("VSCodeLook.dropLine", "#0078D4", "#005FB8"));
+                g.setColor(Colors.color("VSCodeLook.dropLine", "#0078D4", "#0069CC"));
                 g.fillRect(line.x, line.y, line.width, line.height);
             }
         }

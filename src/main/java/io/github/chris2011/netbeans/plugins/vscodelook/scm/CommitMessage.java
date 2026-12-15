@@ -76,7 +76,7 @@ public final class CommitMessage extends JTextArea {
             g2.drawString(placeholder.toString(), in.left, in.top + g2.getFontMetrics().getAscent());
             g2.dispose();
         }
-        g.setColor(Colors.color("VSCodeLook.commandCenter.border", "#3C3C3C", "#CECECE"));
+        g.setColor(Colors.color("VSCodeLook.commandCenter.border", "#3C3C3C", "#D8D8D8"));
         int x = rulerX();
         g.drawLine(x, 0, x, getHeight());
     }

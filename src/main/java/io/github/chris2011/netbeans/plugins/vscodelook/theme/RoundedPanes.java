@@ -167,13 +167,13 @@ public final class RoundedPanes {
                 Area ring = new Area(new Rectangle2D.Float(x, y, w, h));
                 ring.subtract(new Area(new Rectangle2D.Float(x + inset, y + inset, w - 2 * inset, h - 2 * inset)));
                 g2.setClip(ring);
-                g2.setColor(Colors.color("VSCodeLook.pane.frame", "#181818", "#F8F8F8"));
+                g2.setColor(Colors.color("VSCodeLook.pane.frame", "#181818", "#FAFAFD"));
                 g2.fillRect(x, y, w, h);
                 RoundRectangle2D card = new RoundRectangle2D.Float(x + gap + .5f, y + gap + .5f,
                         w - 2 * gap - 1, h - 2 * gap - 1, arc(), arc());
-                g2.setColor(Colors.color("VSCodeLook.pane.background", "#181818", "#F8F8F8"));
+                g2.setColor(Colors.color("VSCodeLook.pane.background", "#181818", "#FAFAFD"));
                 g2.fill(card);
-                g2.setColor(Colors.color("VSCodeLook.pane.border", "#2B2B2B", "#E5E5E5"));
+                g2.setColor(Colors.color("VSCodeLook.pane.border", "#2B2B2B", "#E4E5E6"));
                 g2.draw(card);
             } finally {
                 g2.dispose();
