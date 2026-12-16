@@ -36,6 +36,21 @@
                 <attr name="delegate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.explorer.Reveal.files"/>
                 <attr name="weight" intvalue="100"/>
             </file>
+            <!-- NetBeans' own actions, for everything that names them: command palette, customized tool bars and keys -->
+            <file name="org-netbeans-modules-project-ui-OpenProject.instance">
+                <attr name="instanceClass" stringvalue="javax.swing.Action"/>
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.project.OpenProjectAction.action"/>
+                <attr name="weight" intvalue="100"/>
+            </file>
+            <file name="org-netbeans-modules-project-ui-RecentProjects.instance">
+                <attr name="instanceCreate" newvalue="io.github.chris2011.netbeans.plugins.vscodelook.project.OpenRecentProjectAction"/>
+                <attr name="weight" intvalue="100"/>
+            </file>
+            <!-- Open Project in the menu of a folder -->
+            <file name="org-netbeans-modules-project-ui-actions-OpenProjectFolderAction.instance">
+                <attr name="instanceCreate" newvalue="io.github.chris2011.netbeans.plugins.vscodelook.project.OpenProjectFolderAction"/>
+                <attr name="weight" intvalue="100"/>
+            </file>
             <file name="org-netbeans-modules-project-ui-collapseAllNodes.instance">
                 <attr name="instanceCreate" methodvalue="org.openide.awt.Actions.alwaysEnabled"/>
                 <attr name="delegate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree.collapseAction"/>

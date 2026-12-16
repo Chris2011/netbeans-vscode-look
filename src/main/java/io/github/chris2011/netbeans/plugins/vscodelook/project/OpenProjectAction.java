@@ -70,6 +70,12 @@ public final class OpenProjectAction implements ActionListener {
     static Asker asker = OpenProjectAction::askUser;
     static Launcher launcher = ProjectWindows::open; // same instance, own window
 
+    /** This action as registered (name, icon), in the place of NetBeans' own (layer.xml). */
+    public static javax.swing.Action action() {
+        return FileUtil.getConfigObject(
+                "Actions/Project/io-github-chris2011-netbeans-plugins-vscodelook-OpenProjectAction.instance", javax.swing.Action.class);
+    }
+
     @Override
     public void actionPerformed(ActionEvent e) {
         JFileChooser chooser = ProjectChooser.projectChooser();
