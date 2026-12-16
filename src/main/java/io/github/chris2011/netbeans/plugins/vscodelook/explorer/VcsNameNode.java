@@ -70,8 +70,24 @@ final class VcsNameNode extends FilterNode {
         }
     };
     private final RequestProcessor.Task read = RP.create(this::readFiles);
+    /** The label the trees were told of; null: to be made. Icons are not kept: each tree does that itself. */
+    private volatile String html;
+    /** Versioning events come in bursts: one look at the label after them. */
+    private final RequestProcessor.Task labels = RP.create(this::checkLabel);
+    private final RequestProcessor.Task badges = RP.create(this::iconChanged);
+    private final org.openide.nodes.NodeListener original = new org.openide.nodes.NodeAdapter() {
+        @Override
+        public void propertyChange(java.beans.PropertyChangeEvent e) {
+            if (PROP_ICON.equals(e.getPropertyName()) || PROP_OPENED_ICON.equals(e.getPropertyName())) {
+                badges.schedule(0);
+            } else if (PROP_DISPLAY_NAME.equals(e.getPropertyName())) {
+                labels.schedule(0);
+            }
+        }
+    };
     private final FileStatusListener status = this::statusChanged;
     private final ChangeListener sources = e -> read.schedule(200);
+    private final ChangeListener annotator = e -> badges.schedule(50);
     private final FileChangeListener children = new FileChangeAdapter() {
         @Override
         public void fileDataCreated(FileEvent fe) {
@@ -90,7 +106,7 @@ final class VcsNameNode extends FilterNode {
     };
     private final PropertyChangeListener main = e -> {
         if (OpenProjects.PROPERTY_MAIN_PROJECT.equals(e.getPropertyName())) {
-            fireDisplayNameChange(null, null);
+            labels.schedule(0);
         }
     };
 
@@ -108,6 +124,7 @@ final class VcsNameNode extends FilterNode {
         super(original, children);
         this.project = project;
         this.physical = physical;
+        original.addNodeListener(org.openide.nodes.NodeOp.weakNodeListener(this.original, original));
         FileObject dir = project.getProjectDirectory();
         try {
             FileSystem fs = dir.getFileSystem();
@@ -118,6 +135,9 @@ final class VcsNameNode extends FilterNode {
         dir.addFileChangeListener(FileUtil.weakFileChangeListener(this.children, dir));
         Sources s = ProjectUtils.getSources(project);
         s.addChangeListener(WeakListeners.change(sources, s));
+        for (ProjectIconAnnotator a : Lookup.getDefault().lookupAll(ProjectIconAnnotator.class)) {
+            a.addChangeListener(WeakListeners.change(annotator, a));
+        }
         OpenProjects.getDefault().addPropertyChangeListener(WeakListeners.propertyChange(main, OpenProjects.getDefault()));
         read.schedule(0);
     }
@@ -139,7 +159,21 @@ final class VcsNameNode extends FilterNode {
         }
         files = all;
         readBranch();
-        fireDisplayNameChange(null, null);
+        checkLabel();
+        iconChanged();
+    }
+
+    /** Makes the label again; the tree hears of it only when it is another one. */
+    private void checkLabel() {
+        String before = html;
+        String now = makeHtml();
+        html = now;
+        if (!now.equals(before)) {
+            fireDisplayNameChange(null, null);
+        }
+    }
+
+    private void iconChanged() {
         fireIconChange();
         fireOpenedIconChange();
     }
@@ -162,7 +196,7 @@ final class VcsNameNode extends FilterNode {
         String b = now == null || ignored ? "" : GitChanges.branchOf(dir);
         if (!b.equals(branch)) {
             branch = b;
-            fireDisplayNameChange(null, null);
+            checkLabel();
         }
     }
 
@@ -172,11 +206,10 @@ final class VcsNameNode extends FilterNode {
         }
         if (e.isNameChange()) {
             readBranch.schedule(100);
-            fireDisplayNameChange(null, null);
+            labels.schedule(50);
         }
         if (e.isIconChange()) {
-            fireIconChange();
-            fireOpenedIconChange();
+            badges.schedule(50);
         }
     }
 
@@ -187,6 +220,14 @@ final class VcsNameNode extends FilterNode {
 
     @Override
     public String getHtmlDisplayName() {
+        String h = html;
+        if (h == null) {
+            html = h = makeHtml();
+        }
+        return h;
+    }
+
+    private String makeHtml() {
         String own = physical ? null : getOriginal().getHtmlDisplayName();
         String name = own != null ? own : escape(getDisplayName());
         Set<FileObject> f = files;
