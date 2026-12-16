@@ -28,12 +28,14 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 - **Theme**: VS Code Dark Modern and Light 2026 colors for FlatLaf, Dark+ / Light+ editor syntax colors.
 - **Activity bar and side bar**: Explorer, Search, Source Control, Debugging, Services, Plugins. Sections can be
   collapsed, resized, reordered, and dragged onto the activity bar to form their own view.
-- **Explorer**: projects with Git branch, sorting by name, project type, path or open order.
+- **Explorer**: projects with Git branch, sorting by name, last touched, project type, path or
+  open order.
 - **Source Control**: changes as a list or a folder tree, stage / unstage / discard, all NetBeans Git actions in the
   section menu.
 - **Search**: results as a folder tree with file icons and line numbers.
 - **Command palette**, **burger menu** instead of the menu bar, integrated **terminal**.
-- **Project windows**: open a project in its own window with activity bar, editor area, panel and status bar.
+- **Project windows**: open a project in its own window with activity bar, side bar, editors, a panel below and one at
+  the right, each window with its own Output, Terminal and Notifications.
 - **Options** as a tree of all NetBeans option pages.
 
 Uninstalling or deactivating the plugin restores the original NetBeans look.

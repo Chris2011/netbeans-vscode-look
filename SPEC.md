@@ -529,6 +529,28 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
   nicht aktivierten Funktion geöffnet wird; der E2E-Test schließt diesen Assistenten.
 - [ ] „Find...“ in Favorites außerhalb der offenen Projekte: deaktiviert, unsere Suche kennt nur Projekte.
 
+## 2r. Runde: Projekt-Fenster mit eigenen Bereichen
+
+- [x] **Ein Fenster, vier Bereiche** (`ProjectLayout`): links Activity Bar und Seitenleiste, Mitte Editoren, darunter ein
+  Panel, ganz rechts ein zweites. NetBeans' schwebende Fenster haben nur einen Bereich; unten und rechts sind eigene
+  Swing-Bereiche im selben Fenster. Drei Knöpfe neben dem Suchfeld blenden Seitenleiste, unten und rechts ein und aus.
+  Tabs wandern per Ziehen oder Kontextmenü; Lage, Größe und Sichtbarkeit werden gespeichert (`projectLayout.*`).
+- [x] **Eigenes Output, Terminal und Notifications je Fenster.** Output: `OutputRouter` steht als `IOContainer.Provider`
+  vor NetBeans' Output und gibt jeden Ausgabe-Tab dem Fenster, in dem er benutzt wird; schließt das Projekt-Fenster,
+  laufen seine Ausgaben im Hauptfenster weiter. Notifications: `NotificationLog` steht vor NetBeans'
+  `NotificationDisplayer` und merkt sich alle seit dem Start. Terminal: `TerminalPanel` ist jetzt reines Swing, im
+  Hauptfenster steckt es in `TerminalWindow`.
+- [x] **Leerer Editor ohne Tab**: ohne offene Datei zeigt die Mitte die Tastenkürzel; kein Tab mit dem Projektnamen.
+- [x] **Das Fenster bleibt, wenn die letzte Datei schließt.** `createModeFromXml` ignoriert „permanent“ (NetBeans 31:
+  `createMode(ModeConfig)` übergibt immer `false`), der leere Bereich wurde samt Fenster entfernt. Ein zugeordneter, nie
+  geöffneter Platzhalter hält ihn.
+- [~] Debugging, Test Results, Search Results, Navigator usw. gibt es in NetBeans nur einmal und nur in Bereichen seines
+  Fenstersystems. Aus einem Projekt-Fenster öffnen sie weiter im angedockten zweiten Fenster darunter.
+- [x] **Sort By: Last Touched** (Projects/Files): zuletzt bearbeitetes Projekt zuerst. Es zählt die neueste Datei im Projekt
+  (ohne `build`, `target`, `node_modules`, … und ohne Repositories darin), dazu ungespeicherte Änderungen. Bei
+  Gleichstand das innere Projekt zuerst.
+- [x] **Bäume noch 2 px flacher**: `Tree.rightChildIndent = 6` (13 statt 15 px je Ebene); der Pfeil bleibt, wo er ist.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.
@@ -575,7 +597,10 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
 
 ## 5. Tests
 
-Letzter Lauf (2026-12-16, + Runde 2q): Unit + In-process 99/99 grün, IDE-E2E 72/72 (drei Starts). Der unbekannte Dialog
+Letzter Lauf (2026-12-16, + Runde 2r): Unit + In-process 104/104 grün, IDE-E2E 71/72. Offen: ein Link in die Optionen
+(„Editor › Folding“) landet beim ersten Öffnen auf „General“, wenn die IDE beschäftigt ist.
+
+Davor: Letzter Lauf (2026-12-16, + Runde 2q): Unit + In-process 99/99 grün, IDE-E2E 72/72 (drei Starts). Der unbekannte Dialog
 aus Runde 2p war sehr wahrscheinlich NetBeans' Assistent für JavaFX.
 
 Davor: Letzter Lauf (2026-12-15, + Runde 2p): Unit + In-process 94/94 grün. IDE-E2E im Gesamtlauf 62/63; im Schritt „Plugins
