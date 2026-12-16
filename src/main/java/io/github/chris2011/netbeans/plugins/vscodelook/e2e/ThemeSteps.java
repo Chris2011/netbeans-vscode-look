@@ -164,6 +164,9 @@ public final class ThemeSteps extends E2ESupport {
             @Override
             public void publish(java.util.logging.LogRecord r) {
                 Throwable t = r.getThrown();
+                if (t instanceof IllegalStateException && "cannot open system clipboard".equals(t.getMessage())) {
+                    return; // NetBeans polls it; Windows gives it to nobody while the screen is locked
+                }
                 // bugs only: modules also log settings that are missing (e.g. no PHP code sniffer chosen)
                 if ((t instanceof RuntimeException || t instanceof Error) && r.getLevel().intValue() >= java.util.logging.Level.INFO.intValue()) {
                     StackTraceElement[] st = t.getStackTrace();

@@ -139,6 +139,7 @@ public final class E2EScenario {
             step("search view finds text in the open project", viewSteps::searchFinds);
             step("search: Replace All changes the file in the open project", viewSteps::replaceAll);
             step("source control: init, change, stage, commit", viewSteps::gitFlow);
+            step("source control: the commit message being written survives changed files", viewSteps::commitMessageStays);
             step("explorer: Projects and Files show label and icon like NetBeans' windows", sideBarSteps::likeNetBeansWindows);
             step("source control: header ... menu holds NetBeans' Git actions for the repository", viewSteps::gitHeaderMenu);
             step("plugins view: installed list and search", viewSteps::pluginsView);
@@ -158,6 +159,9 @@ public final class E2EScenario {
             step("terminal: split, rename, hide and show keep the shells", terminalSteps::terminalSplit);
             step("terminal: text cursor, cells on the panel color, icons in the tool bar", terminalSteps::terminalLook);
             step("terminal: open the repository in the integrated terminal, context actions registered", terminalSteps::terminalOpenIn);
+            if (System.getProperty(PROP + ".only", "").contains("perf")) {
+                step("perf: times of everyday actions", new PerfSteps()::run);
+            }
         }
         write("DONE");
         LifecycleManager.getDefault().exit();

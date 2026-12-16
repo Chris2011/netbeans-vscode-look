@@ -343,6 +343,9 @@ tasks.register('e2e') {
                        "-J-Dvscodelook.e2e=${result}", "-J-Dvscodelook.e2e.projects=${projects}",
                        "-J-Dvscodelook.e2e.secondStart=${run == 2}", "-J-Dvscodelook.e2e.lightStart=${run == 3}",
                        "-J-Dvscodelook.e2e.nbm=${packageNbm.archiveFile.get().asFile}", "-J-Dvscodelook.e2e.only=${only}"]
+            if (only.contains('perf')) { // profile next to the times (PerfSteps): jfr view hot-methods perf.jfr
+                cmd << "-J-XX:StartFlightRecording=settings=profile,dumponexit=true,filename=${new File(root, 'perf.jfr')}"
+            }
             if (run == 3) {
                 cmd += ['--laf', 'com.formdev.flatlaf.FlatLightLaf']
             }

@@ -4,6 +4,7 @@ import io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginModel;
 import io.github.chris2011.netbeans.plugins.vscodelook.plugins.Plugins;
 import io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginsView;
 import io.github.chris2011.netbeans.plugins.vscodelook.scm.GitChanges;
+import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar;
 import io.github.chris2011.netbeans.plugins.vscodelook.search.SearchView;
 import java.io.File;
 import java.util.ArrayList;
@@ -28,7 +29,7 @@ public final class ViewSteps extends E2ESupport {
             javax.swing.tree.DefaultMutableTreeNode leaf = top.getFirstLeaf();
             return top.getUserObject().getClass().getSimpleName() + " " + leaf.getUserObject();
         });
-        if (!shape.startsWith("Folder ") || !shape.matches("(?s).*</font>&nbsp;&nbsp;.*") || !shape.matches("(?s).*>\\d+</font>.*")) {
+        if (!shape.startsWith("Folder ") || !shape.matches("(?s)Folder \\d+  .*")) {
             throw new AssertionError("results: " + shape);
         }
         return true;
@@ -227,6 +228,79 @@ public final class ViewSteps extends E2ESupport {
             throw new AssertionError("replaced=" + view.lastReplaced + " file:\n" + now);
         }
         return true;
+    }
+
+    /** The view shows a new file and keeps the message begun before it. */
+    public Boolean commitMessageStays() throws Exception {
+        String dirs = System.getProperty(E2EScenario.PROP + ".projects");
+        if (dirs == null) {
+            return null;
+        }
+        File added = new File(dirs.split(";")[1], "added-while-writing.txt");
+        onEdt(() -> {
+            SideBar.show("scm", false);
+            return null;
+        });
+        if (!waitFor(() -> commitMessage(SideBar.get()) != null)) {
+            throw new AssertionError("no commit message field");
+        }
+        onEdt(() -> {
+            commitMessage(SideBar.get()).setText("begun message");
+            return null;
+        });
+        java.nio.file.Files.writeString(added.toPath(), "new");
+        try {
+            org.openide.filesystems.FileUtil.refreshFor(added.getParentFile());
+            boolean listed = waitFor(() -> lists(SideBar.get(), added.getName()));
+            String text = onEdt(() -> commitMessage(SideBar.get()).getText());
+            if (!listed || !text.equals("begun message")) {
+                throw new AssertionError("listed=" + listed + " text=" + text);
+            }
+            return true;
+        } finally {
+            onEdt(() -> {
+                commitMessage(SideBar.get()).setText("");
+                return null;
+            });
+            java.nio.file.Files.deleteIfExists(added.toPath());
+            org.openide.filesystems.FileUtil.refreshFor(added.getParentFile());
+        }
+    }
+
+    private static javax.swing.JTextArea commitMessage(java.awt.Container in) {
+        for (java.awt.Component c : in.getComponents()) {
+            if (c instanceof javax.swing.JTextArea && c.isShowing() && String.valueOf(((javax.swing.JTextArea) c)
+                    .getClientProperty("JTextField.placeholderText")).startsWith("Message (")) {
+                return (javax.swing.JTextArea) c;
+            }
+            javax.swing.JTextArea found = c instanceof java.awt.Container ? commitMessage((java.awt.Container) c) : null;
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    /** A showing tree of changes has this file. */
+    private static boolean lists(java.awt.Container in, String path) {
+        for (java.awt.Component c : in.getComponents()) {
+            if (c instanceof javax.swing.JTree && c.isShowing()) {
+                Object root = ((javax.swing.JTree) c).getModel().getRoot();
+                if (root instanceof javax.swing.tree.DefaultMutableTreeNode) {
+                    for (Object n : java.util.Collections.list(
+                            ((javax.swing.tree.DefaultMutableTreeNode) root).depthFirstEnumeration())) {
+                        Object o = ((javax.swing.tree.DefaultMutableTreeNode) n).getUserObject();
+                        if (o instanceof GitChanges.Entry && ((GitChanges.Entry) o).path.equals(path)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            if (c instanceof java.awt.Container && lists((java.awt.Container) c, path)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Header "..." of Changes: NetBeans' own Git actions, found and bound to the repository (SPEC.md 2j). */
