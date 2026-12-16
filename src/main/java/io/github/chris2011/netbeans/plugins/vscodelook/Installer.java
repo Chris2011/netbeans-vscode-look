@@ -92,6 +92,7 @@ public final class Installer extends ModuleInstall {
         step("window title", WindowTitle::install, times);
         step("rounded editor panes", RoundedPanes::installEditors, times);
         step("project windows", io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows::listen, times);
+        step("last touched projects", io.github.chris2011.netbeans.plugins.vscodelook.explorer.LastTouched::install, times);
         step("tool bar icons", io.github.chris2011.netbeans.plugins.vscodelook.titlebar.ToolbarIcons::install, times);
         step("submenu way back", io.github.chris2011.netbeans.plugins.vscodelook.menu.SubMenuReturn::install, times);
         LOG.info(() -> "VS Code Look ready (" + when + ") " + (System.nanoTime() - startNanos) / 1_000_000
@@ -128,6 +129,7 @@ public final class Installer extends ModuleInstall {
             }
             RoundedPanes.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows.unlisten();
+            io.github.chris2011.netbeans.plugins.vscodelook.explorer.LastTouched.uninstall();
             WindowTitle.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.titlebar.ToolbarIcons.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.menu.SubMenuReturn.uninstall();

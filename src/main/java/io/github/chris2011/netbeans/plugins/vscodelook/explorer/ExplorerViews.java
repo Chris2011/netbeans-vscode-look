@@ -116,6 +116,7 @@ public final class ExplorerViews {
             this.logical = logical;
             this.scope = scope;
             ProjectScope.addChangeListener(WeakListeners.change(windows, ProjectScope.class));
+            LastTouched.addChangeListener(WeakListeners.change(windows, LastTouched.class));
             OpenProjects.getDefault().addPropertyChangeListener(
                     WeakListeners.propertyChange(listener, OpenProjects.getDefault()));
             java.util.prefs.Preferences prefs = io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs();
@@ -128,6 +129,16 @@ public final class ExplorerViews {
             Project[] open = scope.projects();
             switch (ExplorerHeaderActions.sort()) {
                 case "open": // as NetBeans lists them: the order they were opened
+                    break;
+                case "touched": // worked on last first
+                    java.util.Map<Project, Long> touched = new java.util.HashMap<>();
+                    for (Project p : open) {
+                        java.io.File dir = FileUtil.toFile(p.getProjectDirectory());
+                        touched.put(p, dir == null ? 0L : LastTouched.of(dir));
+                    }
+                    // a project around it has the same newest file: the work was in the inner one
+                    Arrays.sort(open, Comparator.comparing((Project p) -> touched.get(p))
+                            .thenComparing(p -> p.getProjectDirectory().getPath().length()).reversed());
                     break;
                 case "type": // the project's kind (its implementation: Maven, Gradle, Ant, PHP, ...), then the name
                     Arrays.sort(open, Comparator.comparing((Project p) -> p.getClass().getName())
