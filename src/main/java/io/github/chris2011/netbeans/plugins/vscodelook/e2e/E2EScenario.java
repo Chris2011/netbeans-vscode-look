@@ -39,12 +39,34 @@ public final class E2EScenario {
         }
     }
 
+    /**
+     * NetBeans offers to install JavaFX when an options page of a feature that is not active yet is opened: a modal
+     * wizard nobody answers here. Closes it, unless a step waits for a wizard of its own.
+     */
+    private static void closeForeignInstaller() {
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            for (java.awt.Window w : java.awt.Window.getWindows()) {
+                if (!ViewSteps.installerExpected && w instanceof java.awt.Dialog && w.isShowing()
+                        && "NetBeans IDE Installer".equals(((java.awt.Dialog) w).getTitle())) {
+                    w.dispose();
+                }
+            }
+        });
+    }
+
     private void run() {
+        RequestProcessor.Task[] watch = new RequestProcessor.Task[1];
+        watch[0] = new RequestProcessor("E2E installer watch").create(() -> {
+            closeForeignInstaller();
+            watch[0].schedule(2000);
+        });
+        watch[0].schedule(2000);
         boolean second = Boolean.getBoolean(PROP + ".secondStart");
         boolean light = Boolean.getBoolean(PROP + ".lightStart");
         if (light) { // third start, with --laf FlatLightLaf
             step("activity bar in main window", themeSteps::barInstalled);
             step("light theme active (FlatLaf Light)", themeSteps::lightThemeActive);
+            step("explorer: Favorites lists NetBeans' favorites", sideBarSteps::favoritesShown);
             step("screenshot of the main window (light)", () -> E2ESupport.snapshot("screenshot-light.png"));
             step("uninstall restores original state", lifecycleSteps::uninstallRestores);
             write("DONE");
@@ -54,6 +76,7 @@ public final class E2EScenario {
         step("activity bar in main window", themeSteps::barInstalled);
         step("theme files installed", themeSteps::themeInstalled);
         if (second) {
+            step("explorer: Favorites lists NetBeans' favorites", sideBarSteps::favoritesShown);
             step("theme active after restart", themeSteps::themeActive);
             step("UI font one size up (14)", themeSteps::fontSize);
             step("scroll bars: FlatLaf's original 10 px despite the larger font", () -> {
@@ -84,15 +107,21 @@ public final class E2EScenario {
             step("option 'several views' stacks them", sideBarSteps::multipleViews);
             step("Debugging opens in the side bar column instead of the view", sideBarSteps::debugInSideBar);
             step("open project in this window", lifecycleSteps::openThisWindow);
+            step("open project: NetBeans' own actions are replaced", lifecycleSteps::openActionsReplaced);
+            step("open project: asks this window, add or new window", lifecycleSteps::asksWhereToOpen);
             step("open project in a new window of the same instance: own window, its documents go there", lifecycleSteps::openInProjectWindow);
             step("open project: added to this window", lifecycleSteps::addToThisWindow);
             step("window commands: Ctrl+1, 2, 3, 5 open our sections with room", sideBarSteps::windowShortcuts);
             step("window commands: Select in Projects and Files", sideBarSteps::selectIn);
             step("window commands: right click on the free area shows the Projects menu", sideBarSteps::freeAreaMenu);
             step("explorer lists the open project", sideBarSteps::explorerLists);
+            step("explorer: Favorites lists NetBeans' favorites", sideBarSteps::favoritesShown);
             step("explorer: the Projects section shows how many projects are open", sideBarSteps::projectsCount);
             step("explorer: header Sort By re-sorts the projects", viewSteps::projectsSort);
             step("explorer: project menu has Rename, Move, Copy enabled right away", sideBarSteps::projectActionsEnabled);
+            step("explorer: project menu: every item enabled that NetBeans' Projects window enables", sideBarSteps::menusLikeNetBeans);
+            step("explorer: every project in a Git repository shows its branch", sideBarSteps::branchesShown);
+            step("explorer: project menu: Find... searches the project", sideBarSteps::findInProject);
             step("a section dropped on the activity bar becomes its own view with its group's icon", sideBarSteps::sectionToActivityBar);
             step("large icons: main tool bar 24 px; installed theme keeps FlatLaf's scroll bar size", () -> {
                 int size = org.openide.awt.ToolbarPool.getDefault().getPreferredIconSize();
@@ -113,6 +142,7 @@ public final class E2EScenario {
             step("source control: header ... menu holds NetBeans' Git actions for the repository", viewSteps::gitHeaderMenu);
             step("plugins view: installed list and search", viewSteps::pluginsView);
             step("plugins: NetBeans' Plugins action opens the view in the side bar", viewSteps::pluginsRedirected);
+            step("plugins: Update All opens one wizard for all updates", viewSteps::updateAllPlugins);
             step("plugins: a local .nbm is read for installing", viewSteps::localNbm);
             step("Test Results opens as panel in the side bar column", sideBarSteps::testResultsPanel);
             step("palette: search box in the title bar, Quick Search replaced, keys installed", paletteSteps::paletteEntry);

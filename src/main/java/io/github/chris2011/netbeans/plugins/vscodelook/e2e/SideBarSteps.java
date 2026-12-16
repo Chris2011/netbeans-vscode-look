@@ -14,6 +14,7 @@ import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionL
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.Sections;
 import java.awt.Component;
 import java.nio.file.Files;
+import java.io.File;
 import java.util.Arrays;
 import java.util.List;
 import javax.swing.SwingUtilities;
@@ -498,6 +499,196 @@ public final class SideBarSteps extends E2ESupport {
         }), r -> r.contains("Rename") && r.contains("Move") && r.contains("Copy") && !r.contains("=false"));
         if (!(report.contains("Rename") && report.contains("Move") && report.contains("Copy") && !report.contains("=false"))) {
             throw new AssertionError("project menu: " + report);
+        }
+        return true;
+    }
+
+    /**
+     * Every item that is enabled in the menu of NetBeans' own Projects window is enabled in ours, for a Maven and a
+     * Gradle project; the full comparison is in project-menus.txt.
+     */
+    public Boolean menusLikeNetBeans() throws Exception {
+        File gradle = new File(projectB().getParentFile(), "g");
+        gradle.mkdirs();
+        java.nio.file.Files.writeString(new File(gradle, "settings.gradle").toPath(), "rootProject.name = 'g'\n");
+        java.nio.file.Files.writeString(new File(gradle, "build.gradle").toPath(), "plugins { id 'java' }\n");
+        org.openide.filesystems.FileUtil.refreshFor(gradle);
+        org.netbeans.api.project.Project g = io.github.chris2011.netbeans.plugins.vscodelook.project.OpenProjectAction.findProject(gradle);
+        OpenProjects.getDefault().open(new org.netbeans.api.project.Project[] {g}, false);
+        SideBar.show("explorer", false);
+        org.openide.explorer.ExplorerManager original = ((org.openide.explorer.ExplorerManager.Provider)
+                Windows.finder.apply("projectTabLogical_tc")).getExplorerManager();
+        StringBuilder all = new StringBuilder();
+        try {
+            waitFor(() -> original.getRootContext().getChildren().getNodes(true).length
+                    == OpenProjects.getDefault().getOpenProjects().length);
+            Thread.sleep(5000); // project actions ask the project in the background
+            String missing = waitForValue(() -> onEdt(() -> {
+                all.setLength(0);
+                StringBuilder bad = new StringBuilder();
+                io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree tree = findTree(SideBar.viewFor("explorer"));
+                org.openide.nodes.Node[] own = tree.getExplorerManager().getRootContext().getChildren().getNodes(true);
+                for (org.openide.nodes.Node n : original.getRootContext().getChildren().getNodes(true)) {
+                    org.netbeans.api.project.Project p = n.getLookup().lookup(org.netbeans.api.project.Project.class);
+                    org.openide.nodes.Node o = Arrays.stream(own)
+                            .filter(x -> p.equals(x.getLookup().lookup(org.netbeans.api.project.Project.class))).findFirst().orElseThrow();
+                    original.setSelectedNodes(new org.openide.nodes.Node[] {n});
+                    tree.getExplorerManager().setSelectedNodes(new org.openide.nodes.Node[] {o});
+                    java.util.Map<String, Boolean> theirs = items(org.openide.util.Utilities.actionsToPopup(n.getActions(false),
+                            Windows.finder.apply("projectTabLogical_tc").getLookup()));
+                    java.util.Map<String, Boolean> ours = items(tree.contextMenu());
+                    all.append("== ").append(n.getDisplayName()).append("  (NetBeans / VS Code Look)\n");
+                    theirs.forEach((text, enabled) -> {
+                        all.append(text).append(": ").append(enabled).append(" / ").append(ours.get(text)).append('\n');
+                        if (enabled && !Boolean.TRUE.equals(ours.get(text)) || "Find...".equals(text) && !ours.get(text)) {
+                            bad.append(p.getProjectDirectory().getNameExt()).append(": ").append(text).append("; ");
+                        }
+                    });
+                }
+                return bad.toString();
+            }), String::isEmpty);
+            java.nio.file.Files.writeString(new File(new File(System.getProperty(E2EScenario.PROP)).getParentFile(),
+                    "project-menus.txt").toPath(), all);
+            if (!missing.isEmpty()) {
+                throw new AssertionError("disabled: " + missing);
+            }
+            return true;
+        } finally {
+            OpenProjects.getDefault().close(new org.netbeans.api.project.Project[] {g});
+        }
+    }
+
+    /**
+     * Every project in a repository shows its branch, at once and after NetBeans' label cache forgot it (20 s): a
+     * repository without commits, projects in folders of it, a repository inside it; then a checkout.
+     */
+    public Boolean branchesShown() throws Exception {
+        File outer = new File(projectB().getParentFile().getParentFile(), "collection");
+        String[][] repos = {{"", "feature/all"}, {"ide/inner", "develop"}};
+        String[][] projects = {{"", "feature/all"}, {"ide/part", "feature/all"}, {"web/part2", "feature/all"}, {"ide/inner", "develop"}};
+        for (String[] p : projects) {
+            File dir = new File(outer, p[0]);
+            dir.mkdirs();
+            Files.writeString(new File(dir, "pom.xml").toPath(), "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">"
+                    + "<modelVersion>4.0.0</modelVersion><groupId>e2e</groupId><artifactId>r" + p[0].replace('/', '-')
+                    + "</artifactId><version>1</version><packaging>pom</packaging></project>");
+        }
+        for (String[] r : repos) {
+            File git = new File(new File(outer, r[0]), ".git");
+            for (String d : new String[] {"refs/heads", "objects/info", "objects/pack"}) {
+                new File(git, d).mkdirs();
+            }
+            Files.writeString(new File(git, "config").toPath(), "[core]\n\trepositoryformatversion = 0\n\tbare = false\n");
+            Files.writeString(new File(git, "HEAD").toPath(), "ref: refs/heads/" + r[1] + "\n");
+        }
+        FileUtil.refreshFor(outer);
+        java.util.Map<org.netbeans.api.project.Project, String> expected = new java.util.LinkedHashMap<>();
+        for (String[] p : projects) {
+            expected.put(io.github.chris2011.netbeans.plugins.vscodelook.project.OpenProjectAction.findProject(new File(outer, p[0])), p[1]);
+        }
+        OpenProjects.getDefault().open(expected.keySet().toArray(new org.netbeans.api.project.Project[0]), false);
+        SideBar.show("explorer", false);
+        try {
+            String missing = waitForValue(() -> withoutBranch(expected), String::isEmpty);
+            for (int i = 0; i < 25 && missing.isEmpty(); i++) { // each reading asks the decorators again
+                Thread.sleep(1000);
+                missing = withoutBranch(expected);
+            }
+            if (!missing.isEmpty()) {
+                throw new AssertionError("no branch: " + missing);
+            }
+            File head = new File(outer, "ide/inner/.git/HEAD");
+            Files.writeString(head.toPath(), "ref: refs/heads/other\n");
+            FileUtil.refreshFor(head); // as NetBeans does when its window is activated
+            expected.replaceAll((p, b) -> "develop".equals(b) ? "other" : b);
+            missing = waitForValue(() -> withoutBranch(expected), String::isEmpty);
+            if (!missing.isEmpty()) {
+                throw new AssertionError("after the checkout: " + missing);
+            }
+            return true;
+        } finally {
+            OpenProjects.getDefault().close(expected.keySet().toArray(new org.netbeans.api.project.Project[0]));
+        }
+    }
+
+    private static String withoutBranch(java.util.Map<org.netbeans.api.project.Project, String> expected) throws Exception {
+        return onEdt(() -> {
+            java.util.Map<org.netbeans.api.project.Project, String> names = new java.util.HashMap<>();
+            for (org.openide.nodes.Node n : findTree(SideBar.viewFor("explorer")).getExplorerManager().getRootContext()
+                    .getChildren().getNodes(false)) {
+                names.put(n.getLookup().lookup(org.netbeans.api.project.Project.class), n.getHtmlDisplayName());
+            }
+            StringBuilder bad = new StringBuilder();
+            expected.forEach((p, branch) -> {
+                if (!String.valueOf(names.get(p)).contains("[" + branch)) {
+                    bad.append(p.getProjectDirectory().getNameExt()).append(": ").append(names.get(p)).append("; ");
+                }
+            });
+            return bad.toString();
+        });
+    }
+
+    private static java.util.Map<String, Boolean> items(javax.swing.JPopupMenu menu) {
+        java.util.Map<String, Boolean> m = new java.util.LinkedHashMap<>();
+        for (java.awt.Component c : menu.getComponents()) {
+            if (c instanceof javax.swing.JMenuItem && ((javax.swing.JMenuItem) c).getText() != null) {
+                m.put(((javax.swing.JMenuItem) c).getText(), c.isEnabled());
+            }
+        }
+        return m;
+    }
+
+    /** Favorites lists what NetBeans' Favorites window has: at least the home folder. */
+    public Boolean favoritesShown() throws Exception {
+        SideBar.show("explorer", false);
+        onEdt(() -> {
+            SectionLayout.open(io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope.MAIN, "explorer.favorites");
+            return null;
+        });
+        String names = waitForValue(() -> onEdt(() -> {
+            StringBuilder sb = new StringBuilder();
+            java.awt.Component section = SectionLayout.open(
+                    io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope.MAIN, "explorer.favorites");
+            io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree tree = findTree(section);
+            if (tree != null) {
+                for (org.openide.nodes.Node n : tree.getExplorerManager().getRootContext().getChildren().getNodes(true)) {
+                    sb.append(n.getDisplayName()).append("; ");
+                }
+            }
+            return sb.toString();
+        }), s -> !s.isEmpty() && !s.contains("wait"));
+        if (names.isEmpty()) {
+            throw new AssertionError("Favorites is empty");
+        }
+        return true;
+    }
+
+    /** "Find..." on the project: our Search view, limited to the project. */
+    public Boolean findInProject() throws Exception {
+        SideBar.searchFor("artifactId");
+        SideBar.show("explorer", false);
+        onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree tree = findTree(SideBar.viewFor("explorer"));
+            tree.getExplorerManager().setSelectedNodes(new org.openide.nodes.Node[] {
+                tree.getExplorerManager().getRootContext().getChildren().getNodes(true)[0]});
+            for (java.awt.Component c : tree.contextMenu().getComponents()) {
+                if (c instanceof javax.swing.JMenuItem && "Find...".equals(((javax.swing.JMenuItem) c).getText())) {
+                    ((javax.swing.JMenuItem) c).doClick();
+                }
+            }
+            return null;
+        });
+        boolean shown = waitFor(() -> SideBar.isShowing("search"));
+        io.github.chris2011.netbeans.plugins.vscodelook.search.SearchView view = onEdt(() -> find(SideBar.get(),
+                io.github.chris2011.netbeans.plugins.vscodelook.search.SearchView.class));
+        String state = waitForValue(() -> onEdt(() -> view.scope() + " " + view.root.getChildCount()), s -> s.matches("\\./\\S+ [1-9].*"));
+        onEdt(() -> {
+            view.searchIn("");
+            return null;
+        });
+        SideBar.show("explorer", false);
+        if (!shown || !state.matches("\\./\\S+ [1-9].*")) {
+            throw new AssertionError("search shown " + shown + ", scope and results: " + state);
         }
         return true;
     }

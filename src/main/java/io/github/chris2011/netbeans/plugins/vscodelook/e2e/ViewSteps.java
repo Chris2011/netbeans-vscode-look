@@ -108,6 +108,72 @@ public final class ViewSteps extends E2ESupport {
         return true;
     }
 
+    /** A step opens NetBeans' installer itself. */
+    static volatile boolean installerExpected;
+
+    /** "Update All" opens one wizard for every plugin with an update; it is cancelled here. Skipped without updates. */
+    public Boolean updateAllPlugins() throws Exception {
+        PluginsView view = onEdt(PluginsView::new);
+        onEdt(() -> {
+            view.reload(true);
+            return null;
+        });
+        waitFor(() -> view.status.getText().contains("installed,"));
+        javax.swing.JButton all = onEdt(() -> button(view.updatesPanel));
+        if (all == null) {
+            return null;
+        }
+        List<String> before = dialogs();
+        installerExpected = true;
+        javax.swing.SwingUtilities.invokeLater(all::doClick); // modal: returns when the wizard is closed
+        String opened = waitForValue(() -> {
+            List<String> now = dialogs();
+            before.forEach(now::remove);
+            return now.toString();
+        }, s -> !"[]".equals(s));
+        Thread.sleep(3000);
+        String text = onEdt(() -> {
+            StringBuilder sb = new StringBuilder();
+            for (java.awt.Window w : java.awt.Window.getWindows()) {
+                if (w instanceof java.awt.Dialog && w.isShowing() && opened.contains("'" + ((java.awt.Dialog) w).getTitle() + "'")) {
+                    texts(w, sb);
+                    w.dispose();
+                }
+            }
+            return sb.toString();
+        });
+        installerExpected = false;
+        java.nio.file.Files.writeString(new File(new File(System.getProperty(E2EScenario.PROP)).getParentFile(),
+                "update-all.txt").toPath(), all.getText() + "\n" + opened + "\n" + text);
+        if (!opened.contains("Installer")) {
+            throw new AssertionError(all.getText() + ": " + opened);
+        }
+        return true;
+    }
+
+    private static javax.swing.JButton button(java.awt.Container c) {
+        for (java.awt.Component child : c.getComponents()) {
+            if (child instanceof javax.swing.JButton && String.valueOf(((javax.swing.JButton) child).getText()).startsWith("Update All")) {
+                return (javax.swing.JButton) child;
+            }
+            javax.swing.JButton b = child instanceof java.awt.Container ? button((java.awt.Container) child) : null;
+            if (b != null) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    private static void texts(java.awt.Container c, StringBuilder sb) {
+        for (java.awt.Component child : c.getComponents()) {
+            if (child instanceof javax.swing.text.JTextComponent) {
+                sb.append(((javax.swing.text.JTextComponent) child).getText()).append('\n');
+            } else if (child instanceof java.awt.Container) {
+                texts((java.awt.Container) child, sb);
+            }
+        }
+    }
+
     /** The open dialogs: class and title. */
     private static List<String> dialogs() throws Exception {
         return onEdt(() -> {

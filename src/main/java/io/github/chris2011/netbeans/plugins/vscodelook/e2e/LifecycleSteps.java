@@ -49,6 +49,62 @@ public final class LifecycleSteps extends E2ESupport {
         return true;
     }
 
+    /** NetBeans' own actions (palette, customized tool bars and keys name them) are ours, too. */
+    public Boolean openActionsReplaced() {
+        String prefix = "Actions/Project/org-netbeans-modules-project-ui-";
+        javax.swing.Action open = FileUtil.getConfigObject(prefix + "OpenProject.instance", javax.swing.Action.class);
+        Object recent = FileUtil.getConfigObject(prefix + "RecentProjects.instance", javax.swing.Action.class);
+        Object folder = FileUtil.getConfigObject(prefix + "actions-OpenProjectFolderAction.instance", javax.swing.Action.class);
+        String names = open + ", " + recent + ", " + folder;
+        if (open == null || open != OpenProjectAction.action() || !names.contains("vscodelook.project.OpenRecentProjectAction")
+                || !names.contains("vscodelook.project.OpenProjectFolderAction")) {
+            throw new AssertionError(names);
+        }
+        return true;
+    }
+
+    /** With a project open, opening another one asks: the dialog with its four buttons; cancelled, nothing opens. */
+    public Boolean asksWhereToOpen() throws Exception {
+        File dirA = new File(System.getProperty(E2EScenario.PROP + ".projects").split(";")[0]);
+        Project a = OpenProjectAction.findProject(dirA);
+        Project[] before = OpenProjects.getDefault().getOpenProjects();
+        javax.swing.SwingUtilities.invokeLater(() -> { // modal
+            try {
+                OpenProjectAction.open(a, dirA);
+            } catch (java.io.IOException ex) {
+                throw new java.io.UncheckedIOException(ex);
+            }
+        });
+        String buttons = waitForValue(() -> onEdt(() -> {
+            for (java.awt.Window w : java.awt.Window.getWindows()) {
+                if (w instanceof java.awt.Dialog && w.isShowing() && "Open Project".equals(((java.awt.Dialog) w).getTitle())) {
+                    StringBuilder sb = new StringBuilder();
+                    buttons(w, sb);
+                    w.dispatchEvent(new java.awt.event.WindowEvent(w, java.awt.event.WindowEvent.WINDOW_CLOSING)); // the X
+                    return sb.toString();
+                }
+            }
+            return "";
+        }), s -> !s.isEmpty());
+        for (String b : new String[] {"This Window", "Add to This Window", "New Window", "Remember my choice"}) {
+            if (!buttons.contains(b + ";")) {
+                throw new AssertionError("dialog: " + buttons);
+            }
+        }
+        Thread.sleep(500);
+        return Arrays.equals(before, OpenProjects.getDefault().getOpenProjects());
+    }
+
+    private static void buttons(java.awt.Container c, StringBuilder sb) {
+        for (java.awt.Component child : c.getComponents()) {
+            if (child instanceof javax.swing.AbstractButton && ((javax.swing.AbstractButton) child).getText() != null) {
+                sb.append(((javax.swing.AbstractButton) child).getText()).append(';');
+            } else if (child instanceof java.awt.Container) {
+                buttons((java.awt.Container) child, sb);
+            }
+        }
+    }
+
     public Boolean openThisWindow() throws Exception {
         String dirs = System.getProperty(E2EScenario.PROP + ".projects");
         if (dirs == null) {
