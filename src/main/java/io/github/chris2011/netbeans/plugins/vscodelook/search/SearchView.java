@@ -1,6 +1,8 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.search;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
+import io.github.chris2011.netbeans.plugins.vscodelook.common.GeneratedFolders;
+import io.github.chris2011.netbeans.plugins.vscodelook.common.StyledText;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 
 import java.awt.BorderLayout;
@@ -26,8 +28,8 @@ import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.DefaultTreeModel;
+import javax.swing.tree.TreeCellRenderer;
 import javax.swing.tree.TreePath;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ProjectUtils;
@@ -54,7 +56,7 @@ public final class SearchView extends JPanel {
     private final Timer debounce = new Timer(300, e -> search());
     private RequestProcessor.Task running;
     /** Bumped per search, so results of a cancelled search that arrive late are dropped. */
-    private int generation;
+    private volatile int generation;
 
     public SearchView() {
         initComponents();
@@ -102,20 +104,11 @@ public final class SearchView extends JPanel {
         showReplace(false);
 
 
-        tree.setCellRenderer(new DefaultTreeCellRenderer() {
-            @Override
-            public Component getTreeCellRendererComponent(JTree t, Object value, boolean sel, boolean expanded,
-                    boolean leaf, int row, boolean focus) {
-                super.getTreeCellRendererComponent(t, value, sel, expanded, leaf, row, focus);
-                Object o = ((DefaultMutableTreeNode) value).getUserObject();
-                // folders and files with NetBeans' icons, match rows (line number first) without
-                setIcon(o instanceof FileHit ? io.github.chris2011.netbeans.plugins.vscodelook.common.FileIcons.of(
-                        new java.io.File(((FileHit) o).file.getNameExt()))
-                        : o instanceof Folder ? io.github.chris2011.netbeans.plugins.vscodelook.common.FileIcons.folder(expanded)
-                        : null);
-                return this;
-            }
-        });
+        tree.setCellRenderer(new ResultCell());
+        if (tree.getRowHeight() <= 0) {
+            tree.setRowHeight(22);
+        }
+        tree.setLargeModel(true); // with rows of one height nothing has to be measured: up to 10,000 of them
         tree.addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
@@ -265,6 +258,9 @@ public final class SearchView extends JPanel {
         int gen = ++generation;
         root.removeAllChildren();
         model.reload();
+        folders.clear();
+        found = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        flush.stop();
         if (pattern == null) {
             status.setText(query.getText().isEmpty() ? " " : "Invalid regular expression");
             return;
@@ -273,72 +269,124 @@ public final class SearchView extends JPanel {
         String inc = includes.getText();
         String exc = excludes.getText();
         Project[] projects = ProjectScope.of(this).projects(); // only this window's
-        running = RP.post(() -> run(projects, pattern, inc, exc, gen));
+        java.util.Queue<FileHit> into = found;
+        flush.start();
+        running = RP.post(() -> run(projects, pattern, inc, exc, gen, into));
     }
 
-    /** Runs off the EDT; results are added to the tree in batches per file. */
-    private void run(Project[] projects, Pattern pattern, String inc, String exc, int gen) {
-        int[] total = {0};
-        int files = 0;
+    /** A file to look into. */
+    private static final class Candidate {
+        final FileObject file;
+        final String folder;
+
+        Candidate(FileObject file, String folder) {
+            this.file = file;
+            this.folder = folder;
+        }
+    }
+
+    /** Runs off the EDT: lists the files, then reads them in parallel (most of the time goes into opening them). */
+    private void run(Project[] projects, Pattern pattern, String inc, String exc, int gen,
+            java.util.Queue<FileHit> into) {
+        java.util.concurrent.atomic.AtomicInteger total = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger files = new java.util.concurrent.atomic.AtomicInteger();
+        candidates(projects, inc, exc, gen).parallelStream().forEach(c -> {
+            int left = MAX_RESULTS - total.get();
+            if (gen != generation || left <= 0) {
+                return;
+            }
+            List<TextSearch.Match> hits = matches(c.file, pattern, left);
+            // asked for the few files with a match only: it takes longer than the search
+            if (!hits.isEmpty() && SharabilityQuery.getSharability(c.file) != SharabilityQuery.Sharability.NOT_SHARABLE) {
+                total.addAndGet(hits.size());
+                files.incrementAndGet();
+                into.add(new FileHit(c.file, c.folder, hits));
+            }
+        });
+        finished(total.get(), files.get(), gen);
+    }
+
+    private List<Candidate> candidates(Project[] projects, String inc, String exc, int gen) {
+        List<Candidate> out = new ArrayList<>();
+        java.util.Set<FileObject> seen = new java.util.HashSet<>(); // a project inside another one
         for (Project p : projects) {
+            String name = ProjectUtils.getInformation(p).getDisplayName();
+            String folder = p.getProjectDirectory().getNameExt();
             for (SourceGroup g : ProjectUtils.getSources(p).getSourceGroups(Sources.TYPE_GENERIC)) {
-                List<FileObject> todo = new ArrayList<>();
-                todo.add(g.getRootFolder());
-                while (!todo.isEmpty() && total[0] < MAX_RESULTS) {
-                    if (Thread.interrupted()) {
-                        return;
-                    }
-                    FileObject fo = todo.remove(todo.size() - 1);
-                    if (!VisibilityQuery.getDefault().isVisible(fo) || ".git".equals(fo.getNameExt())
-                            || SharabilityQuery.getSharability(fo) == SharabilityQuery.Sharability.NOT_SHARABLE) {
+                List<FileObject> todo = new ArrayList<>(List.of(g.getRootFolder()));
+                while (!todo.isEmpty() && gen == generation) {
+                    FileObject dir = todo.remove(todo.size() - 1);
+                    if (!seen.add(dir) || GeneratedFolders.is(dir.getNameExt()) && !dir.equals(g.getRootFolder())
+                            || SharabilityQuery.getSharability(dir) == SharabilityQuery.Sharability.NOT_SHARABLE) {
                         continue;
                     }
-                    if (fo.isFolder()) {
-                        for (FileObject child : fo.getChildren()) {
-                            todo.add(child);
+                    String at = FileUtil.getRelativePath(g.getRootFolder(), dir);
+                    for (FileObject fo : dir.getChildren()) {
+                        if (!VisibilityQuery.getDefault().isVisible(fo)) {
+                            continue;
                         }
-                        continue;
-                    }
-                    String rel = FileUtil.getRelativePath(g.getRootFolder(), fo);
-                    if (rel == null || fo.getSize() > TextSearch.MAX_FILE_SIZE || !TextSearch.included(p.getProjectDirectory().getNameExt(), rel, inc, exc)) {
-                        continue;
-                    }
-                    List<TextSearch.Match> hits = matches(fo, pattern, MAX_RESULTS - total[0]);
-                    if (!hits.isEmpty()) {
-                        total[0] += hits.size();
-                        files++;
-                        FileHit hit = new FileHit(fo, ProjectUtils.getInformation(p).getDisplayName() + "/"
-                                + rel.substring(0, Math.max(0, rel.lastIndexOf('/'))), hits);
-                        SwingUtilities.invokeLater(() -> {
-                            if (gen == generation) {
-                                addResult(hit);
-                            }
-                        });
+                        if (fo.isFolder()) {
+                            todo.add(fo);
+                        } else if (fo.getSize() <= TextSearch.MAX_FILE_SIZE && TextSearch.included(folder,
+                                at.isEmpty() ? fo.getNameExt() : at + "/" + fo.getNameExt(), inc, exc)) {
+                            out.add(new Candidate(fo, name + "/" + at));
+                        }
                     }
                 }
             }
         }
-        int count = total[0];
-        int fileCount = files;
+        return out;
+    }
+
+    private void finished(int count, int fileCount, int gen) {
         SwingUtilities.invokeLater(() -> {
-            if (gen == generation) {
-                tidyResults();
+            if (gen != generation) {
+                return;
             }
-            status.setText(gen != generation ? status.getText() : count == 0 ? "No results found"
+            flush.stop();
+            tidyResults(gen, () -> status.setText(count == 0 ? "No results found"
                     : count + " result" + (count == 1 ? "" : "s") + " in " + fileCount + " file" + (fileCount == 1 ? "" : "s")
-                    + (count >= MAX_RESULTS ? " (stopped at " + MAX_RESULTS + ")" : ""));
+                    + (count >= MAX_RESULTS ? " (stopped at " + MAX_RESULTS + ")" : "")));
         });
     }
 
     public static List<TextSearch.Match> matches(FileObject fo, Pattern pattern, int limit) {
         try {
             byte[] content = fo.asBytes();
-            if (TextSearch.looksBinary(content)) {
-                return List.of();
+            if (TextSearch.looksBinary(content) || !TextSearch.mayMatch(content, pattern)) {
+                return List.of(); // most files end here, without asking NetBeans for their encoding
             }
             return TextSearch.find(pattern, new String(content, FileEncodingQuery.getEncoding(fo)), limit);
         } catch (IOException ex) {
             return List.of();
+        }
+    }
+
+    /** A row of the results; the tree paints the selection itself. */
+    private static final class ResultCell implements TreeCellRenderer {
+        private final StyledText cell = new StyledText();
+
+        ResultCell() {
+            cell.setBorder(BorderFactory.createEmptyBorder(1, 2, 1, 2));
+        }
+
+        @Override
+        public Component getTreeCellRendererComponent(JTree t, Object value, boolean sel, boolean expanded, boolean leaf,
+                int row, boolean focus) {
+            cell.setFont(t.getFont());
+            java.awt.Color selected = sel ? javax.swing.UIManager.getColor(
+                    t.isFocusOwner() ? "Tree.selectionForeground" : "Tree.selectionInactiveForeground") : null;
+            cell.setForeground(selected != null ? selected : t.getForeground());
+            Object o = ((DefaultMutableTreeNode) value).getUserObject();
+            if (o instanceof LineHit) {
+                ((LineHit) o).show(cell, sel);
+            } else if (o instanceof FileHit) {
+                ((FileHit) o).show(cell, sel);
+            } else {
+                cell.clear(io.github.chris2011.netbeans.plugins.vscodelook.common.FileIcons.folder(expanded))
+                        .add(String.valueOf(o), null, false);
+            }
+            return cell;
         }
     }
 
@@ -358,25 +406,42 @@ public final class SearchView extends JPanel {
         }
     }
 
+    /** Folder nodes of the running search by their path. */
+    private final java.util.Map<String, DefaultMutableTreeNode> folders = new java.util.HashMap<>();
+    /** Found and not shown yet; a search has its own, so late hits of a cancelled one go nowhere. */
+    private java.util.Queue<FileHit> found = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    /** The longest the tree may keep the EDT at a time: below one frame. */
+    private static final long SLICE = 8_000_000;
+    /** Shows what was found, a slice at a time, not file by file. */
+    private final Timer flush = new Timer(50, e -> showFound());
+
+    private void showFound() {
+        long end = System.nanoTime() + SLICE;
+        while (System.nanoTime() < end && !found.isEmpty()) {
+            tree.expandPath(new TreePath(addResult(found.poll(), model::insertNodeInto).getPath()));
+        }
+    }
+
+    /** How a node gets into the tree: with or without telling the view. */
+    private interface Insert {
+        void into(DefaultMutableTreeNode node, DefaultMutableTreeNode parent, int index);
+    }
+
     /** A result file goes under its folders (made as needed), like VS Code's search results as a tree. */
-    private void addResult(FileHit hit) {
+    private DefaultMutableTreeNode addResult(FileHit hit, Insert insert) {
         DefaultMutableTreeNode parent = root;
-        StringBuilder at = new StringBuilder();
+        StringBuilder at = new StringBuilder(hit.path.length());
         for (String part : hit.path.split("/")) {
             if (part.isEmpty()) {
                 continue;
             }
             at.append(at.length() == 0 ? "" : "/").append(part);
-            DefaultMutableTreeNode next = null;
-            for (int i = 0; i < parent.getChildCount() && next == null; i++) {
-                DefaultMutableTreeNode c = (DefaultMutableTreeNode) parent.getChildAt(i);
-                if (c.getUserObject() instanceof Folder && ((Folder) c.getUserObject()).path.equals(at.toString())) {
-                    next = c;
-                }
-            }
+            String path = at.toString();
+            DefaultMutableTreeNode next = folders.get(path);
             if (next == null) {
-                next = new DefaultMutableTreeNode(new Folder(at.toString(), part));
-                model.insertNodeInto(next, parent, parent.getChildCount());
+                next = new DefaultMutableTreeNode(new Folder(path, part));
+                folders.put(path, next);
+                insert.into(next, parent, parent.getChildCount());
             }
             parent = next;
         }
@@ -384,16 +449,47 @@ public final class SearchView extends JPanel {
         for (TextSearch.Match m : hit.matches) {
             fileNode.add(new DefaultMutableTreeNode(new LineHit(hit, m)));
         }
-        model.insertNodeInto(fileNode, parent, parent.getChildCount());
-        tree.expandPath(new TreePath(fileNode.getPath()));
+        insert.into(fileNode, parent, parent.getChildCount());
+        return fileNode;
     }
 
     /** Search done: chains of single folders become one node, folders first, everything by name, all open. */
-    void tidyResults() {
+    private void tidyResults(int gen, Runnable done) {
+        while (!found.isEmpty()) {
+            addResult(found.poll(), (node, parent, index) -> parent.insert(node, index)); // reloaded below
+        }
+        folders.clear();
         compactAndSort(root);
         model.reload();
-        for (int i = 0; i < tree.getRowCount(); i++) {
-            tree.expandRow(i);
+        List<DefaultMutableTreeNode> files = new ArrayList<>();
+        collectFiles(root, files);
+        open(files.iterator(), gen, done);
+    }
+
+    /** Opens the files and the folders above them in slices, other events in between. */
+    private void open(java.util.Iterator<DefaultMutableTreeNode> files, int gen, Runnable done) {
+        if (gen != generation) {
+            return; // another search took the tree
+        }
+        long end = System.nanoTime() + SLICE;
+        while (System.nanoTime() < end && files.hasNext()) {
+            tree.expandPath(new TreePath(files.next().getPath()));
+        }
+        if (files.hasNext()) {
+            SwingUtilities.invokeLater(() -> open(files, gen, done));
+        } else {
+            done.run();
+        }
+    }
+
+    private static void collectFiles(DefaultMutableTreeNode node, List<DefaultMutableTreeNode> files) {
+        for (int i = 0; i < node.getChildCount(); i++) {
+            DefaultMutableTreeNode c = (DefaultMutableTreeNode) node.getChildAt(i);
+            if (c.getUserObject() instanceof FileHit) {
+                files.add(c);
+            } else {
+                collectFiles(c, files);
+            }
         }
     }
 
@@ -443,6 +539,10 @@ public final class SearchView extends JPanel {
     }
 
     /** Secondary text color (paths), from the theme. */
+    public static java.awt.Color mutedColor() {
+        return Colors.color("VSCodeLook.descriptionForeground", "#8C8C8C", "#606060");
+    }
+
     public static String muted() {
         return Colors.hex("VSCodeLook.descriptionForeground", "#8C8C8C", "#606060");
     }

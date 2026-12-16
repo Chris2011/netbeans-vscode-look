@@ -1,8 +1,9 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.search;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.common.FileIcons;
+import io.github.chris2011.netbeans.plugins.vscodelook.common.StyledText;
 import java.util.List;
 import org.openide.filesystems.FileObject;
-import static io.github.chris2011.netbeans.plugins.vscodelook.search.SearchView.*;
 /** A file in the results; {@code path} is relative to its project. */
 public final class FileHit {
     final FileObject file;
@@ -15,9 +16,14 @@ public final class FileHit {
         this.matches = matches;
     }
 
+    /** Name and number of matches; the folders are the nodes above it. */
+    void show(StyledText cell, boolean selected) {
+        cell.clear(FileIcons.of(new java.io.File(file.getNameExt()))).add(file.getNameExt(), null, true)
+                .add("  " + matches.size(), selected ? null : SearchView.mutedColor(), false);
+    }
+
     @Override
     public String toString() {
-        // the folders are the nodes above it: name and number of matches
-        return "<html><b>" + esc(file.getNameExt()) + "</b> &nbsp;<font color='" + muted() + "'>" + matches.size() + "</font>";
+        return file.getNameExt() + "  " + matches.size();
     }
 }

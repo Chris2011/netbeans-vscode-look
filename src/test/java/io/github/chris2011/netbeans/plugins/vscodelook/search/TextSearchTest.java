@@ -63,6 +63,19 @@ public class TextSearchTest {
         assertFalse(TextSearch.included("app", "src/a/B.java", "", "./app/src/a"));
     }
 
+    /** The look at the bytes never loses a match, whatever the encoding or the kind of search. */
+    @Test
+    public void quickLookLosesNoMatch() {
+        byte[] utf8 = "Grüße\nimport java.util.List;".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(TextSearch.mayMatch(utf8, TextSearch.compile("IMPORT", false, false, false)));
+        assertFalse(TextSearch.mayMatch(utf8, TextSearch.compile("IMPORT", true, false, false)));
+        assertFalse(TextSearch.mayMatch(utf8, TextSearch.compile("package", false, false, false)));
+        assertTrue("not ASCII: decoded properly", TextSearch.mayMatch(utf8, TextSearch.compile("grüße", false, false, false)));
+        assertTrue("whole word", TextSearch.mayMatch(utf8, TextSearch.compile("package", false, true, false)));
+        assertTrue("regular expression", TextSearch.mayMatch(utf8, TextSearch.compile("pack.*", false, false, true)));
+        assertTrue("with \\E inside", TextSearch.mayMatch(utf8, TextSearch.compile("a\\Eb", false, false, false)));
+    }
+
     @Test
     public void binaryDetection() {
         assertTrue(TextSearch.looksBinary(new byte[] {'P', 'K', 0, 3}));

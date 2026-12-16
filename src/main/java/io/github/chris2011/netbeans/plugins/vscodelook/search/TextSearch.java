@@ -130,6 +130,17 @@ public final class TextSearch {
         return s == null || s.isBlank();
     }
 
+    /**
+     * False: no match. A plain ASCII text has the same bytes in every encoding of text files (UTF-16 has NUL
+     * bytes and counts as binary), so most files need no decoding. Everything else may match.
+     */
+    static boolean mayMatch(byte[] content, Pattern pattern) {
+        boolean literal = pattern.pattern().startsWith("\\Q")
+                && pattern.pattern().indexOf("\\E") == pattern.pattern().length() - 2;
+        return !literal || !pattern.pattern().chars().allMatch(c -> c < 128)
+                || pattern.matcher(new String(content, java.nio.charset.StandardCharsets.ISO_8859_1)).find();
+    }
+
     /** A NUL byte in the first 8 KB means binary, as git does it. */
     static boolean looksBinary(byte[] content) {
         for (int i = 0; i < Math.min(content.length, 8192); i++) {
