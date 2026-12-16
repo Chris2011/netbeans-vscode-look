@@ -260,7 +260,7 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
   - Ansichten: `ActivityBar` (Spalten oben/unten), `SearchView`, `PluginsView`, `TerminalView`, `PalettePanel`.
   - Bausteine: `Section` (Kopf + Inhalt, Kopf ist `SectionHeader`), `CommitBox`, `RepositoryPanel` (Commit-Feld + Listen).
   - Listenzeilen (Renderer): `PaletteRenderer` (Text, rechts Kürzel oder Schalter als Karten), `PluginCell`,
-    `ChangeCell`, `RepositoryCell`.
+    (Source Control zeichnet seine Zeilen seit Runde 2s mit `StyledText`).
   - Dialoge/Seiten: `OpenProjectChoicePanel`, `SettingsPanel`, `SettingRow`.
 - [x] Layer-Instanzen mit `instanceClass`, Ressourcen über absolute Pfade, Tests in die Feature-Pakete verschoben.
 - [x] Activity Bar und Abschnitt sind jetzt Formulare (Gerüst); nur die selbst gezeichneten Teile bleiben Code:
@@ -551,6 +551,34 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
   Gleichstand das innere Projekt zuerst.
 - [x] **Bäume noch 2 px flacher**: `Tree.rightChildIndent = 6` (13 statt 15 px je Ebene); der Pfeil bleibt, wo er ist.
 
+## 2s. Runde: Geschwindigkeit
+
+Gemessen mit `VSCODELOOK_PERF="<Ordner;…>" gradlew :vscode-look:e2e -Pe2eOnly=perf` (`PerfSteps`; Zeiten in `perf.txt`,
+Profil in `perf.jfr`). 19 Projekte; beim ersten Lauf war der Rechner etwa halb so schnell (NetBeans' eigener Baum 5,2 statt
+2,1 ms), der Rest ist Gewinn.
+
+| Vorgang | vorher | jetzt |
+|---|---|---|
+| Seitenansicht wechseln | 64 ms (max. 339) | 8 ms (max. 16) |
+| Einstellung speichern (jeder Schritt beim Ziehen) | 31 ms | 0,07 ms |
+| Source Control zeichnen | 28 ms | 7 ms |
+| Plugins zeichnen | 24 ms | 6 ms |
+| Suchergebnisse zeichnen | 11 ms | 2 ms |
+| Activity Bar zeichnen | 3,4 ms | 0,3 ms |
+| Projektbaum zeichnen (NetBeans im selben Lauf) | 6,8 ms (5,2) | 2,4 ms (2,1) |
+| Suche in allen Projekten | nach 30 s nicht fertig, Hänger bis 169 ms | 5 s, höchstens 17 ms |
+| 600 Build-Dateien, Rechenzeit aller Threads | 105 s | 1,6 s |
+
+- [x] **Zeilen ohne HTML** (`StyledText`): farbige und fette Teile direkt gezeichnet, mit der Schriftglättung des Systems.
+  Listen und Bäume haben feste Zeilenhöhen, nichts wird mehr einzeln vermessen.
+- [x] **Suche**: Dateien parallel gelesen, generierte Ordner übersprungen, Treffer in Scheiben von 8 ms angezeigt.
+- [x] **Einstellungen** gebündelt im Hintergrund geschrieben (400 ms), beim Beenden sofort.
+- [x] **Source Control** liest nur das geänderte Repository, hört nicht auf `build`, `target`, `node_modules`, … und baut die
+  Ansicht nur bei echten Änderungen neu. **Behoben:** Der angefangene Commit-Text ging bei jeder Dateiänderung verloren.
+- [x] **Icons** je Größe und Farbe einmal gerendert; offene Fenster gemerkt statt bei jedem Zeichnen abgefragt.
+- [x] **Projektknoten** melden ein neues Label nur, wenn es anders ist, und geben geänderte Projekt-Badges weiter.
+- [ ] Dateien öffnen (bis 0,5 s) und Editor-Tabs wechseln (bis 80 ms) blockieren noch; im Profil ist das NetBeans' Fenstersystem.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.
@@ -597,7 +625,10 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
 
 ## 5. Tests
 
-Letzter Lauf (2026-12-16, + Runde 2r): Unit + In-process 104/104 grün, IDE-E2E 72/72 (drei Starts). NetBeans schließt seine
+Letzter Lauf (2026-12-16, + Runde 2s): Unit + In-process 110/110 grün, IDE-E2E zweimal 73/73 (je drei Starts). Bei gesperrtem
+Bildschirm gibt Windows niemandem die Zwischenablage; der Options-Test übergeht genau diese Meldung.
+
+Davor: Letzter Lauf (2026-12-16, + Runde 2r): Unit + In-process 104/104 grün, IDE-E2E 72/72 (drei Starts). NetBeans schließt seine
 Optionen und setzt sie auf „General“ zurück, während es Funktionen aktiviert; der Schritt, der jede Seite öffnet, läuft
 deshalb zuletzt.
 
