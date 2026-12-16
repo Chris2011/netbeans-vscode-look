@@ -116,6 +116,7 @@ public final class Installer extends ModuleInstall {
             ((TerminalWindow) terminal).panel.killAll();
         }
         io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows.endTerminals();
+        io.github.chris2011.netbeans.plugins.vscodelook.settings.JsonPreferences.get().flush();
     }
 
     @Override
@@ -130,6 +131,7 @@ public final class Installer extends ModuleInstall {
             RoundedPanes.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows.unlisten();
             io.github.chris2011.netbeans.plugins.vscodelook.explorer.LastTouched.uninstall();
+            Windows.reset();
             WindowTitle.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.titlebar.ToolbarIcons.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.menu.SubMenuReturn.uninstall();

@@ -87,4 +87,29 @@ public class JsonPreferencesTest {
             assertFalse(d.key, d.title.isEmpty() || d.description.isEmpty());
         }
     }
+
+    /** Every step of a dragged edge stores its size: written once, later, and never replaced by the older file. */
+    @Test
+    public void manyChangesAreWrittenOnceInTheBackground() throws Exception {
+        FileObject f = JsonPreferences.get().file();
+        java.util.concurrent.atomic.AtomicInteger writes = new java.util.concurrent.atomic.AtomicInteger();
+        org.openide.filesystems.FileChangeAdapter count = new org.openide.filesystems.FileChangeAdapter() {
+            @Override
+            public void fileChanged(org.openide.filesystems.FileEvent fe) {
+                writes.incrementAndGet();
+            }
+        };
+        f.addFileChangeListener(count);
+        for (int i = 0; i <= 200; i++) {
+            Settings.prefs().putInt("sectionSize.test", i);
+        }
+        JsonPreferences.get().reload(); // the file still has the old values
+        assertTrue("kept", Settings.prefs().getInt("sectionSize.test", -1) == 200);
+        Settings.prefs().flush();
+        f.removeFileChangeListener(count);
+        assertTrue(f.asText("UTF-8"), f.asText("UTF-8").contains("\"sectionSize.test\": \"200\""));
+        assertTrue("writes: " + writes, writes.get() <= 2);
+        Settings.prefs().remove("sectionSize.test");
+        Settings.prefs().flush();
+    }
 }

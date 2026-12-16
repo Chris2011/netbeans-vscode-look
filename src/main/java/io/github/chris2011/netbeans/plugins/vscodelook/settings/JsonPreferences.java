@@ -20,12 +20,14 @@ import org.openide.filesystems.FileLock;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.util.NbPreferences;
+import org.openide.util.RequestProcessor;
 
 /**
  * The module's preferences stored in {@code config/VSCodeLook/settings.json}, grouped by category (SPEC.md 2e.3):
  * <pre>{ "sideBar": { "multipleViews": false, ... }, "terminal": { "defaultProfile": "" }, "state": { ... } }</pre>
  * A {@link Preferences} like NetBeans' own, so getters, setters and change listeners work as before. Editing the
- * file by hand takes effect right away (listeners are told). The first start takes over the old NbPreferences values.
+ * file by hand takes effect right away (listeners are told). Changes are written a moment later in the background:
+ * dragging an edge stores its size with every step. The first start takes over the old NbPreferences values.
  */
 public final class JsonPreferences extends AbstractPreferences {
 
@@ -35,7 +37,15 @@ public final class JsonPreferences extends AbstractPreferences {
     private static final Logger LOG = Logger.getLogger(JsonPreferences.class.getName());
     private static JsonPreferences instance;
 
+    private static final RequestProcessor RP = new RequestProcessor(JsonPreferences.class);
+    private static final int SAVE_MS = 400;
+
     private final Map<String, String> values = new HashMap<>();
+    /** Keys changed here and not in the file yet. Guarded by {@code lock}, as {@link #values}. */
+    private final java.util.Set<String> unsaved = new java.util.HashSet<>();
+    private final RequestProcessor.Task save = RP.create(this::write);
+    /** The file as this wrote it: its own change event is no news. */
+    private volatile String written;
     private volatile boolean loading;
     /** The file the change listener is on; the file may be deleted and created again. */
     private FileObject listened;
@@ -89,6 +99,7 @@ public final class JsonPreferences extends AbstractPreferences {
         if (FileUtil.getConfigFile(PATH) == null) {
             write();
         }
+        flush();
         FileObject f = FileUtil.getConfigFile(PATH);
         listen(f);
         return f;
@@ -184,8 +195,13 @@ public final class JsonPreferences extends AbstractPreferences {
         }
     }
 
-    private void write() {
-        String text = format(values);
+    private synchronized void write() {
+        String text;
+        synchronized (lock) {
+            unsaved.clear();
+            text = format(values);
+        }
+        written = text;
         try {
             FileObject f = FileUtil.getConfigFile(PATH);
             if (f == null) {
@@ -211,10 +227,21 @@ public final class JsonPreferences extends AbstractPreferences {
         if (f == null) {
             return;
         }
+        try {
+            if (f.asText(StandardCharsets.UTF_8.name()).equals(written)) {
+                return;
+            }
+        } catch (IOException ex) {
+            return; // gone again
+        }
         Map<String, String> now = read(f);
         Map<String, String> before;
         synchronized (lock) {
             before = new HashMap<>(values);
+            for (String k : unsaved) { // newer than the file
+                now.remove(k);
+                before.remove(k);
+            }
         }
         loading = true;
         try {
@@ -239,7 +266,8 @@ public final class JsonPreferences extends AbstractPreferences {
     protected void putSpi(String key, String value) {
         values.put(key, value);
         if (!loading) {
-            write();
+            unsaved.add(key);
+            save.schedule(SAVE_MS);
         }
     }
 
@@ -251,7 +279,8 @@ public final class JsonPreferences extends AbstractPreferences {
     @Override
     protected void removeSpi(String key) {
         if (values.remove(key) != null && !loading) {
-            write();
+            unsaved.add(key);
+            save.schedule(SAVE_MS);
         }
     }
 
@@ -280,8 +309,21 @@ public final class JsonPreferences extends AbstractPreferences {
         reload();
     }
 
+    /** Writes what is not in the file yet (IDE exit, the file is about to be read). */
+    @Override
+    public void flush() {
+        boolean pending;
+        synchronized (lock) {
+            pending = !unsaved.isEmpty();
+        }
+        if (pending) {
+            save.cancel();
+            write();
+        }
+    }
+
     @Override
     protected void flushSpi() {
-        // every change is written at once
+        // see flush()
     }
 }
