@@ -6,11 +6,11 @@ import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Window;
-import java.awt.geom.Area;
-import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
+import java.util.List;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.border.Border;
@@ -56,7 +56,10 @@ public final class RoundedPanes {
     private static final java.beans.PropertyChangeListener EDITORS = e -> {
         if (TopComponent.Registry.PROP_TC_OPENED.equals(e.getPropertyName())
                 || TopComponent.Registry.PROP_ACTIVATED.equals(e.getPropertyName())) {
-            SwingUtilities.invokeLater(() -> decorateEditors(true));
+            if (e.getNewValue() instanceof TopComponent) {
+                TopComponent tc = (TopComponent) e.getNewValue();
+                SwingUtilities.invokeLater(() -> decorate(tc, true));
+            }
         }
     };
 
@@ -72,38 +75,40 @@ public final class RoundedPanes {
     /** {@code card} true: card border on the editor containers; false: their previous border back. */
     public static int decorateEditors(boolean card) {
         int count = 0;
-        WindowManager wm = WindowManager.getDefault();
         // only windows that are open: Mode.getTopComponents() would create every editor restored from the last
         // session (seconds at startup)
         for (TopComponent tc : TopComponent.getRegistry().getOpened()) {
-            Mode mode = wm.findMode(tc);
-            if (mode == null || !wm.isEditorMode(mode)) {
-                continue;
-            }
-            for (java.awt.Container p = tc.getParent(); p != null; p = p.getParent()) {
-                if (!(p instanceof javax.swing.JComponent)) {
-                    continue;
-                }
-                javax.swing.JComponent c = (javax.swing.JComponent) p;
-                if (c.getBorder() instanceof CardBorder) {
-                    if (!card) {
-                        c.setBorder((Border) c.getClientProperty(PREVIOUS));
-                        c.putClientProperty(PREVIOUS, null);
-                    }
-                    count++;
-                    break;
-                }
-                if (c.getLayout() instanceof java.awt.BorderLayout) {
-                    if (card) {
-                        c.putClientProperty(PREVIOUS, c.getBorder());
-                        c.setBorder(new CardBorder());
-                        count++;
-                    }
-                    break;
-                }
-            }
+            count += decorate(tc, card) ? 1 : 0;
         }
         return count;
+    }
+
+    private static boolean decorate(TopComponent tc, boolean card) {
+        Mode mode = WindowManager.getDefault().findMode(tc);
+        if (mode == null || !WindowManager.getDefault().isEditorMode(mode)) {
+            return false;
+        }
+        for (java.awt.Container p = tc.getParent(); p != null; p = p.getParent()) {
+            if (!(p instanceof javax.swing.JComponent)) {
+                continue;
+            }
+            javax.swing.JComponent c = (javax.swing.JComponent) p;
+            if (c.getBorder() instanceof CardBorder) {
+                if (!card) {
+                    c.setBorder((Border) c.getClientProperty(PREVIOUS));
+                    c.putClientProperty(PREVIOUS, null);
+                }
+                return true;
+            }
+            if (c.getLayout() instanceof java.awt.BorderLayout) {
+                if (card) {
+                    c.putClientProperty(PREVIOUS, c.getBorder());
+                    c.setBorder(new CardBorder());
+                }
+                return card;
+            }
+        }
+        return false;
     }
 
     public static void uninstall() {
@@ -164,17 +169,24 @@ public final class RoundedPanes {
                 g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
                 int gap = gap();
                 int inset = gap + padding();
-                Area ring = new Area(new Rectangle2D.Float(x, y, w, h));
-                ring.subtract(new Area(new Rectangle2D.Float(x + inset, y + inset, w - 2 * inset, h - 2 * inset)));
-                g2.setClip(ring);
-                g2.setColor(Colors.color("VSCodeLook.pane.frame", "#181818", "#FAFAFD"));
-                g2.fillRect(x, y, w, h);
                 RoundRectangle2D card = new RoundRectangle2D.Float(x + gap + .5f, y + gap + .5f,
                         w - 2 * gap - 1, h - 2 * gap - 1, arc(), arc());
-                g2.setColor(Colors.color("VSCodeLook.pane.background", "#181818", "#FAFAFD"));
-                g2.fill(card);
-                g2.setColor(Colors.color("VSCodeLook.pane.border", "#2B2B2B", "#E4E5E6"));
-                g2.draw(card);
+                // edge by edge: a ring as clip is slow, and the whole card smoothed for each repaint even more
+                for (Rectangle edge : List.of(new Rectangle(x, y, w, inset), new Rectangle(x, y + h - inset, w, inset),
+                        new Rectangle(x, y + inset, inset, h - 2 * inset),
+                        new Rectangle(x + w - inset, y + inset, inset, h - 2 * inset))) {
+                    if (g2.hitClip(edge.x, edge.y, edge.width, edge.height)) {
+                        Graphics2D part = (Graphics2D) g2.create();
+                        part.clip(edge);
+                        part.setColor(Colors.color("VSCodeLook.pane.frame", "#181818", "#FAFAFD"));
+                        part.fill(edge);
+                        part.setColor(Colors.color("VSCodeLook.pane.background", "#181818", "#FAFAFD"));
+                        part.fill(card);
+                        part.setColor(Colors.color("VSCodeLook.pane.border", "#2B2B2B", "#E4E5E6"));
+                        part.draw(card);
+                        part.dispose();
+                    }
+                }
             } finally {
                 g2.dispose();
             }

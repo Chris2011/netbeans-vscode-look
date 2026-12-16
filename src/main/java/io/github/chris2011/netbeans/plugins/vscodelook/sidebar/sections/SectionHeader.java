@@ -44,6 +44,10 @@ public final class SectionHeader extends JLabel {
     private static final int PAD = 8;
     /** Transform of the header's own coordinates while it is painted: the chevron is painted with a moved one. */
     private transient java.awt.geom.AffineTransform painted;
+    /** Height of the capitals in pixels of the screen, for this font and scale. */
+    private int caps;
+    private Font measured;
+    private transient java.awt.font.FontRenderContext measuredIn;
 
     /**
      * The capitals in pixels of the screen: their middle and their baseline, with as much room above them (below the
@@ -52,10 +56,14 @@ public final class SectionHeader extends JLabel {
     private double[] capitals(java.awt.Graphics2D g, java.awt.geom.AffineTransform at) {
         long top = Math.round(at.getTranslateY() + (divider ? 1 : 0) * at.getScaleY());
         long bottom = Math.round(at.getTranslateY() + getHeight() * at.getScaleY());
-        int caps = getFont().createGlyphVector(new java.awt.font.FontRenderContext(
+        java.awt.font.FontRenderContext frc = new java.awt.font.FontRenderContext(
                 java.awt.geom.AffineTransform.getScaleInstance(at.getScaleX(), at.getScaleY()),
-                g.getFontRenderContext().getAntiAliasingHint(), g.getFontRenderContext().getFractionalMetricsHint()), "H")
-                .getPixelBounds(null, 0, 0).height;
+                g.getFontRenderContext().getAntiAliasingHint(), g.getFontRenderContext().getFractionalMetricsHint());
+        if (getFont() != measured || !frc.equals(measuredIn)) {
+            measured = getFont();
+            measuredIn = frc;
+            caps = measured.createGlyphVector(frc, "H").getPixelBounds(null, 0, 0).height;
+        }
         long first = top + (bottom - top - caps) / 2;
         return new double[] {first + caps / 2.0, first + caps};
     }
