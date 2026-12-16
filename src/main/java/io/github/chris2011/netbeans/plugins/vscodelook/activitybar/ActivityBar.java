@@ -147,9 +147,15 @@ public final class ActivityBar extends JPanel {
     /** Bars of other windows (project windows), repainted with the main one. */
     private static final java.util.Set<ActivityBar> OTHERS = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
+    private static final java.util.concurrent.atomic.AtomicBoolean REFRESHING = new java.util.concurrent.atomic.AtomicBoolean();
+
     /** Repaints active markers and badges, from any thread. */
     public static void refresh() {
+        if (!REFRESHING.compareAndSet(false, true)) {
+            return; // on its way
+        }
         SwingUtilities.invokeLater(() -> {
+            REFRESHING.set(false);
             if (installed != null) {
                 installed.repaint();
             }

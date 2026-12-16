@@ -46,13 +46,23 @@ public final class ActivityIcons {
         return colored(name, size, () -> Colors.color("Label.foreground", "#CCCCCC", "#202020"));
     }
 
+    /** One per name and size: each keeps its rendered images. */
+    private static final java.util.Map<String, Icon> ICONS = new java.util.concurrent.ConcurrentHashMap<>();
+
     public static Icon get(String name, int size) {
+        return ICONS.computeIfAbsent(name + ":" + size, k -> load(name, size));
+    }
+
+    private static Icon load(String name, int size) {
         // a full resource path (contributed by another plugin, see EXTENDING.md) or one of our icons/*.svg
         Icon own = ImageUtilities.loadImageIcon(name.contains("/") ? name
                 : "io/github/chris2011/netbeans/plugins/vscodelook/icons/" + name + ".svg", false);
         Icon svg = own != null ? own
                 : ImageUtilities.loadImageIcon("io/github/chris2011/netbeans/plugins/vscodelook/icons/plugins.svg", false);
         return new Icon() {
+            /** By size in pixels of the screen and color: a few states of one icon. */
+            private final java.util.Map<Long, BufferedImage> images = new java.util.concurrent.ConcurrentHashMap<>(4);
+
             @Override
             public void paintIcon(Component c, Graphics g, int x, int y) {
                 if (svg == null) {
@@ -61,15 +71,22 @@ public final class ActivityIcons {
                 Graphics2D g2 = (Graphics2D) g;
                 double scale = g2.getTransform().getScaleX(); // HiDPI: render at device pixels
                 int px = (int) Math.ceil(size * scale);
+                java.awt.Color color = g2.getColor();
+                BufferedImage img = images.computeIfAbsent((long) px << 32 | color.getRGB() & 0xFFFFFFFFL,
+                        k -> render(c, px, color));
+                g2.drawImage(img, x, y, size, size, null);
+            }
+
+            private BufferedImage render(Component c, int px, java.awt.Color color) {
                 BufferedImage img = new BufferedImage(px, px, BufferedImage.TYPE_INT_ARGB);
                 Graphics2D ig = img.createGraphics();
                 ig.scale(px / (double) svg.getIconWidth(), px / (double) svg.getIconHeight());
                 svg.paintIcon(c, ig, 0, 0);
                 ig.setComposite(AlphaComposite.SrcIn);
-                ig.setColor(g2.getColor());
+                ig.setColor(color);
                 ig.fillRect(0, 0, svg.getIconWidth(), svg.getIconHeight());
                 ig.dispose();
-                g2.drawImage(img, x, y, size, size, null);
+                return img;
             }
 
             @Override
