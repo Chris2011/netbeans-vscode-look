@@ -20,17 +20,12 @@ public final class PluginCell extends javax.swing.JPanel implements ListCellRend
     public Component getListCellRendererComponent(JList<? extends PluginModel.Entry> list, PluginModel.Entry e,
             int index, boolean selected, boolean focus) {
         String version = e.installed() ? e.installedVersion : e.availableVersion;
-        String desc = e.description.replaceAll("<[^>]*>", " ").replaceAll("\\s+", " ").trim();
-        if (desc.length() > 90) {
-            desc = desc.substring(0, 87) + "…";
-        }
         setBackground(selected ? list.getSelectionBackground() : list.getBackground());
-        java.awt.Color fg = selected ? list.getSelectionForeground() : list.getForeground();
-        nameLabel.setForeground(fg);
-        nameLabel.setText("<html><b>" + SearchView.esc(e.name) + "</b> <font color='" + SearchView.muted() + "'>"
-                + SearchView.esc(version) + "</font>");
-        descriptionLabel.setForeground(Colors.color("VSCodeLook.descriptionForeground", "#8C8C8C", "#606060"));
-        descriptionLabel.setText(desc.isEmpty() ? " " : desc);
+        nameLabel.setForeground(selected ? list.getSelectionForeground() : list.getForeground());
+        nameLabel.setFont(list.getFont());
+        nameLabel.clear(null).add(e.name, null, true).add("  " + version, SearchView.mutedColor(), false);
+        descriptionLabel.setForeground(SearchView.mutedColor());
+        descriptionLabel.setText(e.summary);
         actionLabel.setForeground(Colors.color("Component.linkColor", "#4DAAFC", "#0069CC"));
         actionLabel.setText(e.primaryAction());
         return this;
@@ -53,13 +48,12 @@ public final class PluginCell extends javax.swing.JPanel implements ListCellRend
     private void initComponents() {
         java.awt.GridBagConstraints gridBagConstraints;
 
-        nameLabel = new javax.swing.JLabel();
+        nameLabel = new io.github.chris2011.netbeans.plugins.vscodelook.common.StyledText();
         descriptionLabel = new javax.swing.JLabel();
         actionLabel = new javax.swing.JLabel();
 
         setLayout(new java.awt.GridBagLayout());
 
-        nameLabel.setText("Name 1.0");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
         gridBagConstraints.gridy = 0;
@@ -90,7 +84,7 @@ public final class PluginCell extends javax.swing.JPanel implements ListCellRend
     }// </editor-fold>//GEN-END:initComponents
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
-    javax.swing.JLabel nameLabel;
+    io.github.chris2011.netbeans.plugins.vscodelook.common.StyledText nameLabel;
     javax.swing.JLabel descriptionLabel;
     javax.swing.JLabel actionLabel;
     // End of variables declaration//GEN-END:variables

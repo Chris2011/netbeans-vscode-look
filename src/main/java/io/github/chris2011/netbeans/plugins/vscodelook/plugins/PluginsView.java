@@ -43,6 +43,9 @@ public final class PluginsView extends JPanel {
 
     private final Timer debounce = new Timer(200, e -> render());
     private volatile List<PluginModel.Entry> entries = List.of();
+    /** Plugins change only through this view or NetBeans' plugin manager: not read again with every look at the view. */
+    private static final long FRESH = 60_000_000_000L;
+    private long loaded = -FRESH;
     /** The groups shown last, for tests. */
     public volatile PluginModel.Groups shown = new PluginModel.Groups();
 
@@ -118,7 +121,8 @@ public final class PluginsView extends JPanel {
         ((java.awt.BorderLayout) top.getLayout()).setVgap(4);
 
         addHierarchyListener(e -> {
-            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
+            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()
+                    && System.nanoTime() - loaded > FRESH) {
                 reload(false);
             }
         });
@@ -133,6 +137,7 @@ public final class PluginsView extends JPanel {
 
     /** Reads the plugins in the background; with {@code catalogs} the update centers are asked first (network). */
     public void reload(boolean catalogs) {
+        loaded = System.nanoTime();
         status.setText(catalogs ? "Checking for updates…" : "Loading…");
         RP.post(() -> {
             String problem = null;
@@ -215,6 +220,7 @@ public final class PluginsView extends JPanel {
         rows.forEach(model::addElement);
         JList<PluginModel.Entry> list = new JList<>(model);
         list.setCellRenderer(new PluginCell());
+        list.setPrototypeCellValue(new PluginModel.Entry("", "Name", "Text", "", "1.0", "2.0", true, null)); // all rows alike
         list.addMouseMotionListener(new MouseAdapter() {
             @Override
             public void mouseMoved(MouseEvent e) {

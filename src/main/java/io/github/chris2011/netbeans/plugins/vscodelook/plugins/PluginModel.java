@@ -14,6 +14,8 @@ public final class PluginModel {
         public final String codeName;
         final String name;
         final String description;
+        /** The description as one line of plain text, " " without one. */
+        final String summary;
         final String category;
         final String installedVersion;
         final String availableVersion;
@@ -26,6 +28,8 @@ public final class PluginModel {
             this.codeName = codeName;
             this.name = name == null || name.isBlank() ? codeName : name;
             this.description = description == null ? "" : description;
+            String text = this.description.replaceAll("<[^>]*>|&nbsp;", " ").replace("&amp;", "&").replaceAll("\\s+", " ").trim();
+            this.summary = text.isEmpty() ? " " : text.length() > 200 ? text.substring(0, 200) : text;
             this.category = category == null ? "" : category;
             this.installedVersion = installedVersion;
             this.availableVersion = availableVersion;
