@@ -221,13 +221,24 @@ public final class OptionsWindow {
     public void applyAll() {
         for (AllOptions.Page p : shown) {
             p.controller.applyChanges();
+            applied.add(p);
         }
         updateButtons();
     }
 
+    /** Pages saved with Apply or canceled: nothing to undo any more, and Formatting fails when asked to. */
+    private final java.util.Set<AllOptions.Page> applied = new java.util.HashSet<>();
+
     public void cancelAll() {
         for (AllOptions.Page p : shown) {
-            p.controller.cancel();
+            try {
+                if (!applied.contains(p) || p.controller.isChanged()) {
+                    applied.add(p); // once
+                    p.controller.cancel();
+                }
+            } catch (RuntimeException ex) { // the other pages still get their cancel
+                LOG.log(Level.INFO, "Options page " + p.path, ex);
+            }
         }
     }
 

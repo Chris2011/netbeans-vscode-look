@@ -113,10 +113,13 @@ public class OptionsWindowTest {
         calls.clear();
         edt(() -> {
             w.applyAll();
+            w.select("Editor/CodeCompletion");
+            w.cancelAll();
             w.cancelAll();
             return null;
         });
-        assertEquals(List.of("apply General", "apply Editor/Formatting", "cancel General", "cancel Editor/Formatting"), calls);
+        assertEquals("saved pages have nothing to cancel", List.of("apply General", "apply Editor/Formatting",
+                "update Editor/CodeCompletion", "cancel Editor/CodeCompletion"), calls);
     }
 
     private static <T> T edt(Callable<T> c) throws Exception {
