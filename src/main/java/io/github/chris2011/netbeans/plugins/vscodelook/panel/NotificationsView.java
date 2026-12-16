@@ -182,7 +182,7 @@ public final class NotificationsView extends JPanel {
             title.setForeground(selected ? l.getSelectionForeground() : l.getForeground());
             icon.setIcon(n.icon);
             title.setText(plain(n.title));
-            details.setForeground(java.awt.Color.decode(SearchView.muted()));
+            details.setForeground(SearchView.mutedColor());
             details.setText(plain(n.text));
             details.setVisible(!details.getText().isEmpty());
             time.setText(n.time.format(TIME));

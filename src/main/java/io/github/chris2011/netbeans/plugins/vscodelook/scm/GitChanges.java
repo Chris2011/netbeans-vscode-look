@@ -38,6 +38,23 @@ public final class GitChanges {
         public final List<Entry> staged;
         public final List<Entry> changes;
 
+        /** Nothing to show anew. */
+        boolean sameAs(State o) {
+            return root.equals(o.root) && branch.equals(o.branch) && same(staged, o.staged) && same(changes, o.changes);
+        }
+
+        private static boolean same(List<Entry> a, List<Entry> b) {
+            if (a.size() != b.size()) {
+                return false;
+            }
+            for (int i = 0; i < a.size(); i++) {
+                if (a.get(i).letter != b.get(i).letter || !a.get(i).path.equals(b.get(i).path)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         State(File root, String branch, List<Entry> staged, List<Entry> changes) {
             this.root = root;
             this.branch = branch;

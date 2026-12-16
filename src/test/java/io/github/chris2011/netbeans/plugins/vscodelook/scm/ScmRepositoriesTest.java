@@ -29,4 +29,16 @@ public class ScmRepositoriesTest {
         assertSame("a repository that is gone falls back to the first", a, ScmView.selected(List.of(a, b)));
         assertNull(ScmView.selected(List.of()));
     }
+
+    /** The view is only made again when branch, files or their letters differ. */
+    @Test
+    public void unchangedRepositoryIsRecognized() {
+        File root = new File("/repos/a");
+        java.util.function.BiFunction<String, Character, GitChanges.State> state = (branch, letter) -> new GitChanges.State(root,
+                branch, List.of(), List.of(new GitChanges.Entry(new File(root, "A.java"), "A.java", letter)));
+        org.junit.Assert.assertTrue(state.apply("main", 'M').sameAs(state.apply("main", 'M')));
+        org.junit.Assert.assertFalse(state.apply("main", 'M').sameAs(state.apply("dev", 'M')));
+        org.junit.Assert.assertFalse(state.apply("main", 'M').sameAs(state.apply("main", 'D')));
+        org.junit.Assert.assertFalse(state.apply("main", 'M').sameAs(new GitChanges.State(root, "main", List.of(), List.of())));
+    }
 }

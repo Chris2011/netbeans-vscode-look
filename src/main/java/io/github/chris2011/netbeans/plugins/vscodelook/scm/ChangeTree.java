@@ -1,16 +1,17 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.scm;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.common.FileIcons;
+import io.github.chris2011.netbeans.plugins.vscodelook.common.StyledText;
+import io.github.chris2011.netbeans.plugins.vscodelook.search.SearchView;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Font;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.BorderFactory;
-import javax.swing.JLabel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTree;
@@ -192,9 +193,11 @@ public final class ChangeTree {
         JTree tree = new JTree(new DefaultTreeModel(root));
         tree.setRootVisible(false);
         tree.setShowsRootHandles(true);
-        tree.setRowHeight(0); // rows as high as the renderer wants
         boolean treeMode = treeMode();
-        tree.setCellRenderer(new Renderer(treeMode));
+        Renderer renderer = new Renderer(treeMode);
+        tree.setCellRenderer(renderer);
+        tree.setRowHeight(renderer.rowHeight(tree));
+        tree.setLargeModel(true); // rows of one height: nothing to measure with thousands of changes
         for (int i = 0; i < root.getChildCount(); i++) {
             DefaultMutableTreeNode g = (DefaultMutableTreeNode) root.getChildAt(i);
             if (Settings.expanded(((Group) g.getUserObject()).key(), true)) {
@@ -342,34 +345,39 @@ public final class ChangeTree {
         }
     }
 
-    /** Group rows bold with their count, folder rows with NetBeans' folder icon, file rows as {@link ChangeCell}. */
+    /** Group rows bold with their count, folder rows with NetBeans' folder icon, files in the color of their status. */
     private static final class Renderer implements TreeCellRenderer {
-        private final ChangeCell cell = new ChangeCell();
-        private final JLabel group = new JLabel();
+        private final StyledText cell = new StyledText();
         private final boolean treeMode;
 
         Renderer(boolean treeMode) {
             this.treeMode = treeMode;
-            group.setOpaque(true);
-            group.setBorder(BorderFactory.createEmptyBorder(3, 2, 3, 6));
+            cell.setBorder(BorderFactory.createEmptyBorder(3, 2, 3, 8));
+        }
+
+        int rowHeight(JTree tree) {
+            cell.setFont(tree.getFont());
+            return cell.clear(FileIcons.folder(true)).getPreferredSize().height;
         }
 
         @Override
         public Component getTreeCellRendererComponent(JTree tree, Object value, boolean selected, boolean expanded,
                 boolean leaf, int row, boolean focus) {
             Object o = ((DefaultMutableTreeNode) value).getUserObject();
-            Color bg = selected ? UIManager.getColor("Tree.selectionBackground") : tree.getBackground();
             Color selFg = selected ? UIManager.getColor("Tree.selectionForeground") : null;
-            if (o instanceof GitChanges.Entry) {
-                return cell.fill((GitChanges.Entry) o, bg, selFg, !treeMode);
+            cell.setFont(tree.getFont());
+            cell.setForeground(selFg != null ? selFg : tree.getForeground());
+            if (!(o instanceof GitChanges.Entry)) {
+                boolean folder = o instanceof Folder;
+                return cell.clear(folder ? FileIcons.folder(expanded) : null).add(String.valueOf(o), null, !folder);
             }
-            group.setText(String.valueOf(o));
-            boolean folder = o instanceof Folder;
-            group.setIcon(folder ? io.github.chris2011.netbeans.plugins.vscodelook.common.FileIcons.folder(expanded) : null);
-            group.setFont(tree.getFont().deriveFont(folder ? Font.PLAIN : Font.BOLD));
-            group.setBackground(bg);
-            group.setForeground(selFg != null ? selFg : tree.getForeground());
-            return group;
+            GitChanges.Entry e = (GitChanges.Entry) o;
+            Color status = ScmView.color(e.letter);
+            cell.clear(FileIcons.of(e.file)).add(name(e), selFg != null ? null : status, false);
+            if (!treeMode && e.path.contains("/")) { // in the tree the folders are nodes above the file
+                cell.add("  " + e.path.substring(0, e.path.lastIndexOf('/')), SearchView.mutedColor(), false);
+            }
+            return cell.add("   " + e.letter, status, false);
         }
     }
 }

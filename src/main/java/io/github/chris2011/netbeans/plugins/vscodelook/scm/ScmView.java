@@ -1,6 +1,7 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.scm;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
+import io.github.chris2011.netbeans.plugins.vscodelook.common.GeneratedFolders;
 import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
@@ -25,7 +26,6 @@ import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
-import javax.swing.Timer;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ui.OpenProjects;
 import org.openide.DialogDisplayer;
@@ -68,7 +68,7 @@ public final class ScmView extends JPanel {
     public static void dispose(ProjectScope scope) {
         ScmView v = INSTANCES.remove(scope);
         if (v != null) {
-            v.debounce.stop();
+            v.read.cancel();
             OpenProjects.getDefault().removePropertyChangeListener(v.onProjects);
             ProjectScope.removeChangeListener(v.onWindows);
             RP.post(() -> v.watched.forEach(root -> FileUtil.removeRecursiveListener(v.onChange, root)));
@@ -77,7 +77,15 @@ public final class ScmView extends JPanel {
 
     private final java.beans.PropertyChangeListener onProjects = e -> later();
     private final javax.swing.event.ChangeListener onWindows = e -> later();
-    private final Timer debounce = new Timer(800, e -> refresh());
+    /** Waits for a pause in the changes; each further one postpones it. */
+    private static final int PAUSE_MS = 800;
+    private final RequestProcessor.Task read = RP.create(this::read);
+    /** Repositories with changed files; the others are not read again. */
+    private final Set<File> changed = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private volatile boolean readAll;
+    /** The last state of each repository. Only used in {@link #RP}. */
+    private final java.util.Map<File, GitChanges.State> known = new java.util.HashMap<>();
+    private volatile long lastRead;
     private final Set<File> watched = new LinkedHashSet<>();
     private final FileChangeListener onChange = new FileChangeAdapter() {
         @Override
@@ -120,10 +128,10 @@ public final class ScmView extends JPanel {
     private ScmView(ProjectScope scope) {
         super(new BorderLayout());
         this.scope = scope;
-        debounce.setRepeats(false);
         for (JPanel p : new JPanel[] {repositoriesPanel, changesPanel}) {
             p.addHierarchyListener(e -> {
-                if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && p.isShowing()) {
+                if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && p.isShowing()
+                        && System.nanoTime() - lastRead > 10_000_000_000L) { // commits made elsewhere are not listened to
                     refresh();
                 }
             });
@@ -134,46 +142,86 @@ public final class ScmView extends JPanel {
     }
 
     private void later() {
-        SwingUtilities.invokeLater(debounce::restart);
+        readAll = true;
+        read.schedule(PAUSE_MS);
     }
 
     /** Changes inside .git are ignored: reading the status rewrites .git/index and would refresh forever. */
     private void later(FileEvent fe) {
-        if (!fe.getFile().getPath().contains(".git/") && !fe.getFile().getNameExt().equals(".git")) {
-            later();
+        File f = FileUtil.toFile(fe.getFile());
+        File root = f == null || f.getName().equals(".git") || fe.getFile().getPath().contains("/.git/") ? null
+                : GitChanges.repositoryRoot(f.isDirectory() ? f : f.getParentFile());
+        if (root != null) {
+            changed.add(root);
+            read.schedule(PAUSE_MS);
         }
     }
 
-    /** Reads all repositories in the background, then rebuilds the view. */
+    /** Reads all repositories in the background. */
     void refresh() {
-        RP.post(() -> {
-            Set<File> roots = new LinkedHashSet<>();
-            for (Project p : scope.projects()) {
-                File dir = FileUtil.toFile(p.getProjectDirectory());
-                File root = dir == null ? null : GitChanges.repositoryRoot(dir);
-                if (root != null) {
-                    roots.add(root);
-                }
+        readAll = true;
+        read.schedule(0);
+    }
+
+    /** Reads the repositories that changed (or all) and shows them if something is different. Only in {@link #RP}. */
+    private void read() {
+        boolean all = readAll;
+        readAll = false;
+        Set<File> again = new java.util.HashSet<>(changed);
+        changed.removeAll(again);
+        Set<File> roots = new LinkedHashSet<>();
+        for (Project p : scope.projects()) {
+            File dir = FileUtil.toFile(p.getProjectDirectory());
+            File root = dir == null ? null : GitChanges.repositoryRoot(dir);
+            if (root != null) {
+                roots.add(root);
             }
-            List<GitChanges.State> states = new ArrayList<>();
-            int count = 0;
-            for (File root : roots) {
+        }
+        known.keySet().retainAll(roots);
+        List<GitChanges.State> states = new ArrayList<>();
+        int count = 0;
+        for (File root : roots) {
+            if (all || again.contains(root) || !known.containsKey(root)) {
                 try {
-                    GitChanges.State s = GitChanges.read(root);
-                    states.add(s);
-                    count += s.staged.size() + s.changes.size();
+                    known.put(root, GitChanges.read(root));
                 } catch (Exception ex) {
-                    // not readable (e.g. broken repository): leave it out of the view
-                }
-                if (watched.add(root)) {
-                    FileUtil.addRecursiveListener(onChange, root);
+                    // locked by another Git for a moment: the last state stays; never readable: not in the view
                 }
             }
+            GitChanges.State s = known.get(root);
+            if (s != null) {
+                states.add(s);
+                count += s.staged.size() + s.changes.size();
+            }
+            if (watched.add(root)) {
+                FileUtil.addRecursiveListener(onChange, root, f -> !GeneratedFolders.is(f.getName()), null);
+            }
+        }
+        lastRead = System.nanoTime();
+        if (count != changeCount) {
             changeCount = count;
             ActivityBar.refresh();
-            SwingUtilities.invokeLater(() -> show(states));
+        }
+        SwingUtilities.invokeLater(() -> {
+            if (!shownOnce || !same(states, shownStates)) {
+                show(states);
+            }
         });
     }
+
+    private static boolean same(List<GitChanges.State> a, List<GitChanges.State> b) {
+        if (a.size() != b.size()) {
+            return false;
+        }
+        for (int i = 0; i < a.size(); i++) {
+            if (!a.get(i).sameAs(b.get(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean shownOnce;
 
     static final String PREF_SELECTED = "scm.selectedRepository";
     /** Repositories shown last and the selected one, for tests. */
@@ -202,12 +250,16 @@ public final class ScmView extends JPanel {
 
     /** The commit button of the shown repository (header action "Commit"). */
     void commitCurrent() {
-        if (currentBox != null) {
-            currentBox.commitButton.doClick();
+        if (shownPanel != null) {
+            shownPanel.commitBox.commitButton.doClick();
         }
     }
 
-    private CommitBox currentBox;
+    /** The shown repository: kept while it stays the same one, with the message being written. */
+    private RepositoryPanel shownPanel;
+    private GitChanges.State shown;
+    /** Messages begun in other repositories. */
+    private final java.util.Map<File, String> drafts = new java.util.HashMap<>();
 
     void select(File root) {
         Settings.prefs().put(PREF_SELECTED, root.getPath());
@@ -217,9 +269,12 @@ public final class ScmView extends JPanel {
     /** VS Code layout: the repositories on top (with more than one), the selected repository's changes below. */
     private void show(List<GitChanges.State> states) {
         shownStates = states;
+        shownOnce = true;
         repositoriesPanel.removeAll();
-        changesPanel.removeAll();
         if (states.isEmpty()) {
+            keepDraft();
+            shownPanel = null;
+            changesPanel.removeAll();
             JLabel none = new JLabel("<html>The open projects are not in a Git repository.");
             none.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
             changesPanel.add(none);
@@ -228,7 +283,11 @@ public final class ScmView extends JPanel {
         } else {
             GitChanges.State current = selected(states);
             repositoriesPanel.add(RepositoryList.create(this, ScmHeaderActions.sorted(states), current));
-            changesPanel.add(repository(current));
+            JPanel panel = repository(current);
+            if (panel.getParent() != changesPanel) {
+                changesPanel.removeAll();
+                changesPanel.add(panel);
+            }
             SectionLayout.retitle(scope, "scm.repositories", "Repositories  " + states.size());
             SectionLayout.retitle(scope, "scm.changes", current.root.getName() + "  \u2387 " + current.branch);
         }
@@ -238,39 +297,60 @@ public final class ScmView extends JPanel {
         }
     }
 
+    private void keepDraft() {
+        if (shownPanel != null) {
+            drafts.put(shown.root, shownPanel.commitBox.message.getText());
+        }
+    }
+
     private JPanel repository(GitChanges.State state) {
+        if (shownPanel == null || !shown.root.equals(state.root)) {
+            keepDraft();
+            shownPanel = newPanel();
+            shownPanel.commitBox.message.setText(drafts.getOrDefault(state.root, ""));
+        }
+        shown = state;
+        shownPanel.commitBox.message.putClientProperty("JTextField.placeholderText",
+                "Message (Ctrl+Enter to commit on '" + state.branch + "')");
+        // staged and unstaged changes: one tree below the commit box (part of the commit area, no sections)
+        JPanel holder = shownPanel.listsHolder;
+        javax.swing.JScrollPane tree = ChangeTree.create(this, state);
+        if (holder.getComponentCount() > 0) { // scrolled as before
+            java.awt.Point at = ((javax.swing.JScrollPane) holder.getComponent(0)).getViewport().getViewPosition();
+            SwingUtilities.invokeLater(() -> tree.getViewport().setViewPosition(at));
+            holder.removeAll();
+        }
+        holder.add(tree);
+        return shownPanel;
+    }
+
+    private RepositoryPanel newPanel() {
         RepositoryPanel panel = new RepositoryPanel();
         CommitBox box = panel.commitBox;
-        currentBox = box;
         JTextArea message = box.message;
-        message.putClientProperty("JTextField.placeholderText",
-                "Message (Ctrl+Enter to commit on '" + state.branch + "')");
         // FlatLaf style with theme references: stays right after a light/dark switch
         box.commitButton.putClientProperty("FlatLaf.style",
                 "background: $Button.default.background; foreground: $Button.default.foreground");
         AbstractAction doCommit = new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                commit(state, message);
+                commit(shown, message);
             }
         };
         box.commitButton.addActionListener(doCommit);
         message.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, InputEvent.CTRL_DOWN_MASK), "commit");
         message.getActionMap().put("commit", doCommit);
         box.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
-
-        // staged and unstaged changes: one tree below the commit box (part of the commit area, no sections)
-        panel.listsHolder.add(ChangeTree.create(this, state));
         return panel;
     }
 
     /** VS Code's git decoration color for a status letter, from the theme. */
-    static String color(char letter) {
+    static java.awt.Color color(char letter) {
         switch (letter) {
-            case 'M': return Colors.hex("VSCodeLook.git.modified", "#E2C08D", "#667309");
-            case 'A': case 'U': return Colors.hex("VSCodeLook.git.added", "#73C991", "#587C0C");
-            case 'D': return Colors.hex("VSCodeLook.git.deleted", "#C74E39", "#AD0707");
-            default: return Colors.hex("VSCodeLook.git.conflict", "#E4676B", "#AD0707");
+            case 'M': return Colors.color("VSCodeLook.git.modified", "#E2C08D", "#667309");
+            case 'A': case 'U': return Colors.color("VSCodeLook.git.added", "#73C991", "#587C0C");
+            case 'D': return Colors.color("VSCodeLook.git.deleted", "#C74E39", "#AD0707");
+            default: return Colors.color("VSCodeLook.git.conflict", "#E4676B", "#AD0707");
         }
     }
 
