@@ -39,13 +39,28 @@ public class TextSearchTest {
 
     @Test
     public void includeAndExcludeGlobs() {
-        assertTrue(TextSearch.included("src/a/B.java", "", ""));
-        assertTrue(TextSearch.included("src/a/B.java", "*.java", ""));
-        assertFalse(TextSearch.included("src/a/B.xml", "*.java, *.kt", ""));
-        assertTrue(TextSearch.included("src/a/B.java", "src/**", ""));
-        assertFalse(TextSearch.included("target/gen/B.java", "", "target"));
-        assertFalse(TextSearch.included("web/node_modules/x/i.js", "", "node_modules/**"));
-        assertFalse(TextSearch.included("src/a/B.min.js", "*.js", "*.min.js"));
+        assertTrue(TextSearch.included("app", "src/a/B.java", "", ""));
+        assertTrue(TextSearch.included("app", "src/a/B.java", "*.java", ""));
+        assertFalse(TextSearch.included("app", "src/a/B.xml", "*.java, *.kt", ""));
+        assertTrue(TextSearch.included("app", "src/a/B.java", "src/**", ""));
+        assertFalse(TextSearch.included("app", "target/gen/B.java", "", "target"));
+        assertFalse(TextSearch.included("app", "web/node_modules/x/i.js", "", "node_modules/**"));
+        assertFalse(TextSearch.included("app", "src/a/B.min.js", "*.js", "*.min.js"));
+    }
+
+    /** "./project/folder" (Find... on a folder) starts at that project, not at a folder of the same name elsewhere. */
+    @Test
+    public void includedFromProjectFolder() {
+        assertTrue(TextSearch.included("app", "src/a/B.java", "./app", ""));
+        assertTrue(TextSearch.included("app", "src/a/B.java", "./app/src", ""));
+        assertTrue(TextSearch.included("app", "src/a/B.java", "./other, ./app/src/a/B.java", ""));
+        assertTrue(TextSearch.included("app", "src/a/B.java", "./app/**/*.java", ""));
+        assertTrue(TextSearch.included("app", "src [1]/B.java", "./app/src [1]", ""));
+        assertTrue(TextSearch.included("a,b", "src/B.java", "./a?b/src", ""));
+        assertFalse(TextSearch.included("lib", "src/a/B.java", "./app", ""));
+        assertFalse(TextSearch.included("app", "web/src/B.java", "./app/src", ""));
+        assertFalse(TextSearch.included("app", "src2/B.java", "./app/src", ""));
+        assertFalse(TextSearch.included("app", "src/a/B.java", "", "./app/src/a"));
     }
 
     @Test

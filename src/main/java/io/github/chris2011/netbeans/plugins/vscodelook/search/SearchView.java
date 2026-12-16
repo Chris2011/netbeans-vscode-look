@@ -242,6 +242,19 @@ public final class SearchView extends JPanel {
         return b;
     }
 
+    /** "files to include" (E2E). */
+    public String scope() {
+        return includes.getText();
+    }
+
+    /** Searches only in {@code include} ("files to include"); the text stays and is selected for typing over it. */
+    public void searchIn(String include) {
+        includes.setText(include);
+        query.selectAll();
+        query.requestFocusInWindow();
+        search();
+    }
+
     /** Starts a search with the current input; a running one is cancelled. */
     public void search() {
         Pattern pattern = TextSearch.compile(query.getText(), matchCase.isSelected(), wholeWord.isSelected(),
@@ -287,7 +300,7 @@ public final class SearchView extends JPanel {
                         continue;
                     }
                     String rel = FileUtil.getRelativePath(g.getRootFolder(), fo);
-                    if (rel == null || fo.getSize() > TextSearch.MAX_FILE_SIZE || !TextSearch.included(rel, inc, exc)) {
+                    if (rel == null || fo.getSize() > TextSearch.MAX_FILE_SIZE || !TextSearch.included(p.getProjectDirectory().getNameExt(), rel, inc, exc)) {
                         continue;
                     }
                     List<TextSearch.Match> hits = matches(fo, pattern, MAX_RESULTS - total[0]);

@@ -406,6 +406,12 @@ final class ProjectFrame implements ActivityHost {
         views.searchFor(text);
     }
 
+    @Override
+    public void searchIn(String include) {
+        show("search");
+        views.searchIn(include);
+    }
+
     /** With no file open the empty editor takes the nodes, so menus and shortcuts work on them; a file keeps its own. */
     @Override
     public void select(org.openide.nodes.Node[] nodes) {

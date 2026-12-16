@@ -24,6 +24,9 @@ public interface ActivityHost {
     /** Shows Search in this window with {@code text} searched. */
     void searchFor(String text);
 
+    /** Shows Search in this window, limited to {@code include}. */
+    void searchIn(String include);
+
     /** Nodes selected in a tree of this window's side bar: the context of menus and shortcuts. */
     void select(org.openide.nodes.Node[] nodes);
 }

@@ -138,6 +138,7 @@ dependencies {
     // RecentProjects (public package org.netbeans.modules.project.ui.api of projectui)
     compileOnly "org.netbeans.modules:org-netbeans-modules-projectui:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-openide-explorer:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-openide-actions:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-openide-nodes:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-openide-text:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-netbeans-modules-settings:${moduleNetbeansVersion}"

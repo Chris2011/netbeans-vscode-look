@@ -8,12 +8,14 @@ import javax.swing.BorderFactory;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.text.DefaultEditorKit;
+import org.openide.actions.FindAction;
 import org.openide.explorer.ExplorerManager;
 import org.openide.explorer.ExplorerUtils;
 import org.openide.explorer.view.BeanTreeView;
 import org.openide.nodes.Node;
 import org.openide.util.Lookup;
 import org.openide.util.Utilities;
+import org.openide.util.actions.SystemAction;
 
 /**
  * A node tree with its own ExplorerManager (BeanTreeView finds the manager through this provider), set up like
@@ -39,6 +41,8 @@ public final class NodeTree extends JPanel implements ExplorerManager.Provider, 
         map.put(DefaultEditorKit.cutAction, ExplorerUtils.actionCut(manager));
         map.put(DefaultEditorKit.pasteAction, ExplorerUtils.actionPaste(manager));
         map.put("delete", ExplorerUtils.actionDelete(manager, true));
+        map.put(SystemAction.get(FindAction.class).getActionMapKey(),
+                new io.github.chris2011.netbeans.plugins.vscodelook.search.FindInSelection(this, manager::getSelectedNodes));
         lookup = ExplorerUtils.createLookup(manager, map);
         manager.addPropertyChangeListener(e -> {
             if (ExplorerManager.PROP_SELECTED_NODES.equals(e.getPropertyName()) && hasFocusInside()) {

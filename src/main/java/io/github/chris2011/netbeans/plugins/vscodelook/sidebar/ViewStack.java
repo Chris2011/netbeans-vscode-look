@@ -120,4 +120,11 @@ public final class ViewStack extends JPanel {
             view.search();
         }
     }
+
+    /** Limits the Search view (shown before) to {@code include}. */
+    public void searchIn(String include) {
+        if (owns.get("search") instanceof SearchView) {
+            ((SearchView) owns.get("search")).searchIn(include);
+        }
+    }
 }

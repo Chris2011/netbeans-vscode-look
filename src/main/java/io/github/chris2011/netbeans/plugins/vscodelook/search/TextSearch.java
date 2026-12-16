@@ -78,13 +78,13 @@ public final class TextSearch {
 
     /**
      * VS Code style include/exclude: comma-separated globs; a glob without '/' matches the file name at any depth.
-     * An empty include list includes everything.
+     * An empty include list includes everything. "./project/folder" starts at the project folder named {@code project}.
      */
-    static boolean included(String relativePath, String includes, String excludes) {
-        return (blank(includes) || matchesAny(relativePath, includes)) && !matchesAny(relativePath, excludes);
+    static boolean included(String project, String relativePath, String includes, String excludes) {
+        return (blank(includes) || matchesAny(project, relativePath, includes)) && !matchesAny(project, relativePath, excludes);
     }
 
-    private static boolean matchesAny(String path, String globs) {
+    private static boolean matchesAny(String project, String path, String globs) {
         if (blank(globs)) {
             return false;
         }
@@ -94,6 +94,12 @@ public final class TextSearch {
             if (g.isEmpty()) {
                 continue;
             }
+            if (g.startsWith("./")) {
+                if (isAt(project + "/" + path, g.substring(2))) {
+                    return true;
+                }
+                continue;
+            }
             PathMatcher matcher = FileSystems.getDefault().getPathMatcher("glob:" + g);
             if (matcher.matches(Paths.get(path)) || (!g.contains("/") && matcher.matches(Paths.get(name)))
                     || (g.endsWith("/**") || !g.contains("*")) && isUnder(path, g)) {
@@ -101,6 +107,17 @@ public final class TextSearch {
             }
         }
         return false;
+    }
+
+    /** {@code path} is {@code glob} or below it; a name with brackets is taken as it is, unless there are wildcards. */
+    private static boolean isAt(String path, String glob) {
+        String g = glob.endsWith("/**") ? glob.substring(0, glob.length() - 3) : glob.endsWith("/")
+                ? glob.substring(0, glob.length() - 1) : glob;
+        if (!g.contains("*") && !g.contains("?")) {
+            return (path + "/").startsWith(g + "/");
+        }
+        return FileSystems.getDefault().getPathMatcher("glob:" + g).matches(Paths.get(path))
+                || FileSystems.getDefault().getPathMatcher("glob:" + g + "/**").matches(Paths.get(path));
     }
 
     /** "build" or "build/**" also cover everything below a folder named build. */

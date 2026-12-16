@@ -108,6 +108,15 @@ public final class SideBar extends TopComponent {
         }
     }
 
+    /** Shows the Search view limited to {@code include} ("Find..." in a tree's menu). */
+    public static void searchIn(String include) {
+        show("search", true);
+        SideBar bar = get();
+        if (bar != null) {
+            bar.views.searchIn(include);
+        }
+    }
+
     /** The node selection of the focused tree in the side bar, for context actions. */
     static void activate(Node[] nodes) {
         SideBar bar = get();
