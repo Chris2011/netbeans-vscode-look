@@ -20,7 +20,10 @@ public final class SectionHeader extends JLabel {
             @Override
             public void paintIcon(java.awt.Component c, java.awt.Graphics g, int x, int y) {
                 java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
-                g2.translate(0, capsOffset());
+                java.awt.geom.AffineTransform at = g2.getTransform();
+                double size = getIconHeight() * at.getScaleY();
+                double top = Math.round(capitals(g2, painted)[0] - size / 2); // its middle on the capitals' middle
+                g2.translate(0, (top - at.getTranslateY()) / at.getScaleY() - y);
                 icon.paintIcon(c, g2, x, y);
                 g2.dispose();
             }
@@ -37,31 +40,38 @@ public final class SectionHeader extends JLabel {
         });
     }
 
+    /** Free rows above and below the capital letters. */
+    private static final int PAD = 8;
+    /** Transform of the header's own coordinates while it is painted: the chevron is painted with a moved one. */
+    private transient java.awt.geom.AffineTransform painted;
+
     /**
-     * The label centers icon and text box; upper-case letters sit above the text box's middle (the descent is
-     * below them). Moves the chevron by that difference so it lines up with the capitals.
+     * The capitals in pixels of the screen: their middle and their baseline, with as much room above them (below the
+     * divider) as below. In the header's own coordinates they would be off by up to two pixels on a scaled display.
      */
-    private double capsOffset() {
-        java.awt.FontMetrics fm = getFontMetrics(getFont());
-        return (fm.getAscent() - fm.getDescent() - capsHeight(fm)) / 2.0;
+    private double[] capitals(java.awt.Graphics2D g, java.awt.geom.AffineTransform at) {
+        long top = Math.round(at.getTranslateY() + (divider ? 1 : 0) * at.getScaleY());
+        long bottom = Math.round(at.getTranslateY() + getHeight() * at.getScaleY());
+        int caps = getFont().createGlyphVector(new java.awt.font.FontRenderContext(
+                java.awt.geom.AffineTransform.getScaleInstance(at.getScaleX(), at.getScaleY()),
+                g.getFontRenderContext().getAntiAliasingHint(), g.getFontRenderContext().getFractionalMetricsHint()), "H")
+                .getPixelBounds(null, 0, 0).height;
+        long first = top + (bottom - top - caps) / 2;
+        return new double[] {first + caps / 2.0, first + caps};
     }
 
-    private int capsHeight(java.awt.FontMetrics fm) {
+    private int capsHeight() {
+        java.awt.FontMetrics fm = getFontMetrics(getFont());
         return (int) Math.round(getFont().createGlyphVector(fm.getFontRenderContext(), "H").getVisualBounds().getHeight());
     }
 
-    /** Room above and below the capital letters. */
-    private static final int PAD = 8;
+    @Override
+    public java.awt.Dimension getPreferredSize() {
+        return new java.awt.Dimension(super.getPreferredSize().width, (divider ? 1 : 0) + PAD + capsHeight() + PAD);
+    }
 
-    /**
-     * Insets that put the capitals exactly in the middle between the divider line and the bottom edge: the label
-     * centers the text box, whose free room above (accents) and below (descenders) the capitals differs.
-     */
     private void pad() {
-        java.awt.FontMetrics fm = getFontMetrics(getFont());
-        int above = fm.getAscent() - capsHeight(fm);
-        setBorder(BorderFactory.createEmptyBorder(Math.max(0, (divider ? 1 : 0) + PAD - above), 6,
-                Math.max(0, PAD - fm.getDescent() - fm.getLeading()),
+        setBorder(BorderFactory.createEmptyBorder(0, 6, 0,
                 6 + (actions.isVisible() ? actions.getPreferredSize().width : 0))); // the title ends before the buttons
     }
 
@@ -92,7 +102,15 @@ public final class SectionHeader extends JLabel {
 
     @Override
     protected void paintComponent(java.awt.Graphics g) {
-        super.paintComponent(g);
+        g.setColor(getBackground());
+        g.fillRect(0, 0, getWidth(), getHeight());
+        java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+        painted = g2.getTransform();
+        // the label puts the text box in the middle; moved so that its capitals are there
+        g2.translate(0, (capitals(g2, painted)[1] - painted.getTranslateY()) / painted.getScaleY()
+                - getBaseline(getWidth(), getHeight()));
+        getUI().paint(g2, this);
+        g2.dispose();
         if (divider) {
             g.setColor(Colors.color("SideBarSectionHeader.border", "#2B2B2B", "#E4E5E6"));
             g.fillRect(0, 0, getWidth(), 1);
@@ -102,7 +120,7 @@ public final class SectionHeader extends JLabel {
     @Override
     public void doLayout() {
         java.awt.Dimension d = actions.getPreferredSize();
-        actions.setBounds(getWidth() - d.width - 4, (getHeight() - d.height) / 2, d.width, d.height);
+        actions.setBounds(getWidth() - d.width - 4, (getHeight() + (divider ? 1 : 0) - d.height) / 2, d.width, d.height);
     }
 
     /** Puts the section's actions into the header: icon buttons, then "..." with the menu. */

@@ -93,33 +93,56 @@ public class SectionsTest {
         assertTrue(Sections.contentHeight(s[0]) >= 500 / 3);
     }
 
-    /** Painted: as many free rows above the capitals (below the divider line) as below them. */
+    /** Painted, also on scaled displays: as many free rows above the capitals (below the line) as below, chevron level. */
     @Test
     public void capitalsSitExactlyInTheMiddle() {
         for (boolean divider : new boolean[] {false, true}) {
-            SectionHeader h = new SectionHeader();
-            h.setText("HEH");
-            h.setDivider(divider);
-            h.setBackground(java.awt.Color.WHITE);
-            h.setForeground(java.awt.Color.BLACK);
-            h.setSize(120, h.getPreferredSize().height);
-            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(120, h.getHeight(),
-                    java.awt.image.BufferedImage.TYPE_INT_RGB);
-            h.paint(img.createGraphics());
-            int first = -1;
-            int last = -1;
-            for (int y = divider ? 1 : 0; y < h.getHeight(); y++) {
-                for (int x = 0; x < 120; x++) {
-                    if ((img.getRGB(x, y) & 0xFF) < 100) { // the letters, not their soft edge
-                        first = first < 0 ? y : first;
-                        last = y;
-                    }
+            for (double scale : new double[] {1, 1.25, 1.5, 1.75, 2}) {
+                for (int y : new int[] {0, 3, 7}) { // where the header is in the window: rounding differs
+                    SectionHeader h = new SectionHeader();
+                    h.setText("HEHEH");
+                    h.chevron(true);
+                    h.setDivider(divider);
+                    h.setBackground(java.awt.Color.WHITE);
+                    h.setForeground(java.awt.Color.BLACK);
+                    h.setSize(160, h.getPreferredSize().height);
+                    int bottom = (int) Math.round((y + h.getHeight()) * scale);
+                    int top = (int) Math.round((y + (divider ? 1 : 0)) * scale);
+                    java.awt.image.BufferedImage img = new java.awt.image.BufferedImage((int) (160 * scale), bottom,
+                            java.awt.image.BufferedImage.TYPE_INT_RGB);
+                    java.awt.Graphics2D g = img.createGraphics();
+                    g.setColor(java.awt.Color.WHITE);
+                    g.fillRect(0, 0, img.getWidth(), img.getHeight());
+                    g.scale(scale, scale);
+                    g.translate(0, y);
+                    h.paint(g);
+                    int textX = (int) ((6 + h.getIcon().getIconWidth() + 2) * scale);
+                    int[] text = ink(img, textX, img.getWidth(), top);
+                    int[] chevron = ink(img, 0, textX, top);
+                    int above = text[0] - top;
+                    int below = bottom - 1 - text[1];
+                    String at = "scale " + scale + ", y " + y + ", line " + divider + ": ";
+                    assertTrue(at + "above " + above + ", below " + below, Math.abs(above - below) <= 1);
+                    assertTrue(at + "chevron " + Arrays.toString(chevron) + ", text " + Arrays.toString(text),
+                            Math.abs(chevron[0] + chevron[1] - text[0] - text[1]) <= 2);
                 }
             }
-            int above = first - (divider ? 1 : 0);
-            int below = h.getHeight() - 1 - last;
-            assertTrue("above " + above + ", below " + below, first >= 0 && Math.abs(above - below) <= 1);
         }
+    }
+
+    /** First and last row with dark pixels (the letters, not their soft edge). */
+    private static int[] ink(java.awt.image.BufferedImage img, int x0, int x1, int y0) {
+        int[] rows = {-1, -1};
+        for (int y = y0; y < img.getHeight(); y++) {
+            for (int x = x0; x < x1; x++) {
+                if ((img.getRGB(x, y) & 0xFF) < 110) {
+                    rows[0] = rows[0] < 0 ? y : rows[0];
+                    rows[1] = y;
+                }
+            }
+        }
+        assertTrue("nothing painted", rows[0] >= 0);
+        return rows;
     }
 
     @Test
