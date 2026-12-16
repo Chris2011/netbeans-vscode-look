@@ -1,5 +1,6 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.palette;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.common.GeneratedFolders;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import java.io.File;
 import java.io.IOException;
@@ -33,10 +34,6 @@ import org.openide.util.RequestProcessor;
  * Built with java.nio in the background; any file or project change marks it stale and the next search rebuilds it.
  */
 public final class FileIndex {
-
-    /** Folders never worth searching for files. */
-    static final Set<String> SKIP = Set.of(".git", ".hg", ".svn", "node_modules", "target", "build", "dist", "out",
-            ".gradle", ".idea", ".vscode", "nbproject/private", "__pycache__", ".nb-gradle");
 
     /** The main window's projects. */
     public static final FileIndex INSTANCE = new FileIndex(ProjectScope.MAIN);
@@ -195,7 +192,7 @@ public final class FileIndex {
             }
             synchronized (watched) {
                 if (watched.add(r.getKey())) {
-                    FileUtil.addRecursiveListener(onChange, r.getKey());
+                    FileUtil.addRecursiveListener(onChange, r.getKey(), f -> !skip(f.getName()), null);
                 }
             }
         }
@@ -205,6 +202,6 @@ public final class FileIndex {
     /** A relative folder path to leave out: a known build/VCS folder name, or a hidden folder. */
     static boolean skip(String relativeDir) {
         String name = relativeDir.substring(relativeDir.lastIndexOf('/') + 1);
-        return SKIP.contains(name) || SKIP.contains(relativeDir) || (name.startsWith(".") && name.length() > 1);
+        return GeneratedFolders.is(name) || relativeDir.equals("nbproject/private") || name.startsWith(".") && name.length() > 1;
     }
 }

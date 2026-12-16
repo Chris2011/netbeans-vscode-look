@@ -1,5 +1,6 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.explorer;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.common.GeneratedFolders;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.FileVisitResult;
@@ -27,9 +28,6 @@ public final class LastTouched {
 
     private static final RequestProcessor RP = new RequestProcessor(LastTouched.class);
     private static final ChangeSupport CHANGES = new ChangeSupport(LastTouched.class);
-    /** Made by tools, not by the user. */
-    private static final Set<String> SKIPPED = Set.of("build", "target", "out", "dist", "bin", "node_modules", ".git", ".gradle",
-            ".hg", ".svn", ".codegraph", ".metals", ".idea");
     /** A very large project is read this far. */
     private static final int MAX_FILES = 20_000;
     private static final long FRESH = 30_000;
@@ -111,7 +109,7 @@ public final class LastTouched {
                 @Override
                 public FileVisitResult preVisitDirectory(Path d, BasicFileAttributes a) {
                     boolean root = d.equals(dir.toPath());
-                    return !root && (SKIPPED.contains(d.getFileName().toString()) || Files.exists(d.resolve(".git")))
+                    return !root && (GeneratedFolders.is(d.getFileName().toString()) || Files.exists(d.resolve(".git")))
                             ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
                 }
 
