@@ -18,10 +18,9 @@
     <Property name="verticalGap" type="int" value="0"/>
   </Layout>
   <SubComponents>
-    <Component class="javax.swing.JLabel" name="left">
+    <Component class="io.github.chris2011.netbeans.plugins.vscodelook.common.StyledText" name="left">
       <Properties>
-        <Property name="text" type="java.lang.String" value="Label  detail"/>
-        <Property name="iconTextGap" type="int" value="8"/>
+        <Property name="iconGap" type="int" value="8"/>
       </Properties>
       <Constraints>
         <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout" value="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout$BorderConstraintsDescription">

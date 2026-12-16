@@ -28,12 +28,10 @@ public final class PaletteRenderer extends JPanel implements ListCellRenderer<Ob
 
     @Override
     public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected, boolean focus) {
-        String muted = SearchView.muted();
         if (value instanceof String) {
             setBorder(BorderFactory.createEmptyBorder(index == 0 ? 4 : 8, 10, 2, 10));
             setBackground(list.getBackground());
-            left.setText(((String) value).toUpperCase(Locale.ROOT));
-            left.setIcon(null);
+            left.clear(null).add(((String) value).toUpperCase(Locale.ROOT), null, false);
             east(right);
             left.setFont(list.getFont().deriveFont(Font.BOLD, list.getFont().getSize2D() - 2f));
             left.setForeground(UIManager.getColor("Label.disabledForeground") != null
@@ -47,14 +45,14 @@ public final class PaletteRenderer extends JPanel implements ListCellRenderer<Ob
         Font font = list.getFont();
         left.setFont(font);
         left.setForeground(selected ? list.getSelectionForeground() : list.getForeground());
-        String accent = Colors.hex("VSCodeLook.paletteHighlight", "#2AAAFF", "#0069CC");
-        String label = highlight(item.label, item.highlight, accent);
-        left.setText(label + (item.detail.isEmpty() ? "" : " &nbsp;<font color='" + muted + "'>"
-                + SearchView.esc(item.detail) + "</font>"));
+        left.clear(item.icon != null ? item.icon : BLANK)
+                .addMatched(item.label, item.highlight, Colors.color("VSCodeLook.paletteHighlight", "#2AAAFF", "#0069CC"));
+        if (!item.detail.isEmpty()) {
+            left.add("  " + item.detail, SearchView.mutedColor(), false);
+        }
         right.setFont(font.deriveFont(font.getSize2D() - 1f));
         right.setForeground(Colors.color("VSCodeLook.descriptionForeground", "#8C8C8C", "#606060"));
         right.setText(item.hint);
-        left.setIcon(item.icon != null ? item.icon : BLANK);
         if (item.toggle != null) {
             toggle.set(item.toggle, selected);
             east(toggle);
@@ -76,15 +74,14 @@ public final class PaletteRenderer extends JPanel implements ListCellRenderer<Ob
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
-        left = new javax.swing.JLabel();
+        left = new io.github.chris2011.netbeans.plugins.vscodelook.common.StyledText();
         east = new javax.swing.JPanel();
         right = new javax.swing.JLabel();
         toggle = new io.github.chris2011.netbeans.plugins.vscodelook.palette.ToggleView();
 
         setLayout(new java.awt.BorderLayout(12, 0));
 
-        left.setText("Label  detail");
-        left.setIconTextGap(8);
+        left.setIconGap(8);
         add(left, java.awt.BorderLayout.CENTER);
 
         east.setOpaque(false);
@@ -98,7 +95,7 @@ public final class PaletteRenderer extends JPanel implements ListCellRenderer<Ob
     }// </editor-fold>//GEN-END:initComponents
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
-    javax.swing.JLabel left;
+    io.github.chris2011.netbeans.plugins.vscodelook.common.StyledText left;
     javax.swing.JPanel east;
     javax.swing.JLabel right;
     io.github.chris2011.netbeans.plugins.vscodelook.palette.ToggleView toggle;

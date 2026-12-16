@@ -433,22 +433,4 @@ public final class Palette {
             return 16;
         }
     };
-
-    /** HTML label with the matched characters highlighted, VS Code style. */
-    public static String highlight(String text, int[] positions, String color) {
-        StringBuilder sb = new StringBuilder("<html>");
-        int p = 0;
-        for (int i = 0; i < text.length(); i++) {
-            boolean hit = positions != null && p < positions.length && positions[p] == i;
-            String c = SearchView.esc(String.valueOf(text.charAt(i)));
-            if (hit) {
-                sb.append("<b><font color='").append(color).append("'>").append(c).append("</font></b>");
-                p++;
-            } else {
-                sb.append(c);
-            }
-        }
-        return sb.toString();
-    }
-
 }
