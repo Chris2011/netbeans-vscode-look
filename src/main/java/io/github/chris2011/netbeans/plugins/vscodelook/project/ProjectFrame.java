@@ -38,10 +38,11 @@ import org.openide.windows.WindowManager;
 /**
  * The frame of a project window (SPEC.md 3), set up like the main window: menu bar with the burger menu (NetBeans'
  * menus) and the search box (command palette over this window), the main window's visible tool bars, activity bar and
- * side bar on the left, the editors in the middle, a status bar at the bottom. The side bar has the same views and
- * sections as the main window's, with contents of its own for this project only ({@link ProjectScope}). NetBeans windows of the bottom panel and of the activity bar (Output,
- * Notifications, Debugging, ...) go to the panel window docked below this one: a second separated mode, as NetBeans
- * draws one tab area per floating window. The frame is NetBeans' own window of the separated mode; this adds to its
+ * side bar on the left, then the editors with the panel below and a second one at the right ({@link ProjectLayout}:
+ * Output, Terminal and Notifications of this window), a status bar at the bottom. The side bar has the same views and
+ * sections as the main window's, with contents of its own for this project only ({@link ProjectScope}). Other NetBeans windows
+ * exist once and only in areas of NetBeans' window system (Debugging, Test Results, Search Results, ...); used from
+ * here they go to the panel window docked below this one, a second separated mode. The frame is NetBeans' own window of the separated mode; this adds to its
  * content pane, like the activity bar of the main window.
  */
 final class ProjectFrame implements ActivityHost {
@@ -55,6 +56,11 @@ final class ProjectFrame implements ActivityHost {
     private Window panelWindow;
     private boolean placing;
     private final StatusBar status;
+    final ProjectLayout layout;
+    private boolean disposed;
+    private final Map<ProjectLayout.Place, javax.swing.JToggleButton> layoutButtons
+            = new java.util.EnumMap<>(ProjectLayout.Place.class);
+    private javax.swing.JToggleButton sideButton;
 
     final Mode mode;
     final File dir;
@@ -70,7 +76,7 @@ final class ProjectFrame implements ActivityHost {
     };
     private int sideWidth = 280;
 
-    private ProjectFrame(Mode mode, File dir, Window window) {
+    private ProjectFrame(Mode mode, File dir, Window window, ProjectLayout layout) {
         this.mode = mode;
         this.dir = dir;
         this.window = window;
@@ -78,12 +84,13 @@ final class ProjectFrame implements ActivityHost {
         this.views = new ViewStack(scope);
         this.bar = new ActivityBar(this);
         this.status = new StatusBar(this);
+        this.layout = layout;
     }
 
     /** The project window of an editor mode, or null. */
     static ProjectFrame ofMode(Mode mode) {
         for (ProjectFrame f : FRAMES.values()) {
-            if (f.mode == mode) {
+            if (mode != null && f.mode.getName().equals(mode.getName())) { // NetBeans may make the mode again
                 return f;
             }
         }
@@ -190,7 +197,14 @@ final class ProjectFrame implements ActivityHost {
         if (w == WindowManager.getDefault().getMainWindow() || FRAMES.containsKey(w) || !(w instanceof RootPaneContainer)) {
             return;
         }
-        ProjectFrame frame = new ProjectFrame(mode, dir, w);
+        ProjectLayout layout = null;
+        for (ProjectFrame old : all()) {
+            if (old.dir.equals(dir)) { // NetBeans made a new window for the project: panel, output and shells move over
+                layout = old.layout;
+                old.disposeFrame();
+            }
+        }
+        ProjectFrame frame = new ProjectFrame(mode, dir, w, layout != null ? layout : new ProjectLayout());
         FRAMES.put(w, frame); // first: the views ask for their window while they are made
         if (!frame.install()) {
             FRAMES.remove(w);
@@ -212,6 +226,7 @@ final class ProjectFrame implements ActivityHost {
         menus.add(burger);
         ProjectToolBar.menuBarExtras().forEach(menus::add);
         menus.add(new PaletteSearchBox());
+        layoutButtons(menus);
         rpc.getRootPane().setJMenuBar(menus);
         rpc.getRootPane().putClientProperty("JRootPane.titleBarShowTitle", false); // as in the main window
         JComponent tools = ProjectToolBar.create();
@@ -267,10 +282,17 @@ final class ProjectFrame implements ActivityHost {
             }
         }, BorderLayout.CENTER);
         content.add(west, BorderLayout.WEST);
+        java.awt.Component editors = ((BorderLayout) content.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+        if (editors != null) {
+            content.remove(editors);
+            layout.setEditors(editors);
+            content.add(layout, BorderLayout.CENTER);
+        }
         if (((BorderLayout) content.getLayout()).getLayoutComponent(BorderLayout.SOUTH) == null) {
             content.add(status, BorderLayout.SOUTH);
         }
         content.revalidate();
+        ProjectWindows.updateEmptyEditor(mode);
         window.addWindowListener(new java.awt.event.WindowAdapter() {
             @Override
             public void windowClosing(java.awt.event.WindowEvent e) {
@@ -280,7 +302,9 @@ final class ProjectFrame implements ActivityHost {
 
             @Override
             public void windowClosed(java.awt.event.WindowEvent e) {
-                dispose();
+                if (closing) { // else the last file closed: NetBeans shows the window again for the empty editor
+                    dispose();
+                }
             }
 
             @Override
@@ -303,8 +327,60 @@ final class ProjectFrame implements ActivityHost {
         return true;
     }
 
+    /** Right of the search box, as in VS Code: show or hide the side bar, the panel and the right panel. */
+    private void layoutButtons(JMenuBar menus) {
+        sideButton = toggle("layout-left", "Toggle Side Bar", () -> {
+            if (views.isEmpty()) {
+                show("explorer");
+            } else {
+                side.setVisible(!side.isVisible());
+                west.revalidate();
+                ActivityBar.refresh();
+            }
+        });
+        menus.add(sideButton);
+        for (ProjectLayout.Place p : ProjectLayout.Place.values()) {
+            javax.swing.JToggleButton b = toggle(p == ProjectLayout.Place.BOTTOM ? "layout-bottom" : "layout-right",
+                    p == ProjectLayout.Place.BOTTOM ? "Toggle Panel" : "Toggle Right Panel", () -> layout.toggle(p));
+            layoutButtons.put(p, b);
+            menus.add(b);
+        }
+        layout.changed = this::updateLayoutButtons;
+        updateLayoutButtons();
+    }
+
+    private javax.swing.JToggleButton toggle(String icon, String tip, Runnable r) {
+        javax.swing.JToggleButton b = new javax.swing.JToggleButton(ActivityIcons.text(icon, 18));
+        b.setToolTipText(tip);
+        b.setFocusable(false);
+        b.putClientProperty("JButton.buttonType", "toolBarButton");
+        b.addActionListener(e -> {
+            r.run();
+            updateLayoutButtons();
+        });
+        return b;
+    }
+
+    private void updateLayoutButtons() {
+        layoutButtons.forEach((p, b) -> b.setSelected(layout.isVisible(p)));
+        sideButton.setSelected(side.isVisible());
+    }
+
+    @Override
+    public io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalPanel terminal() {
+        return layout.terminal;
+    }
+
     /** Frame parts away (window closed or module uninstalled): nothing of this window listens any more. */
     void dispose() {
+        if (!disposed) {
+            disposeFrame();
+            layout.dispose();
+        }
+    }
+
+    private void disposeFrame() {
+        disposed = true;
         FRAMES.remove(window);
         bar.dispose();
         status.dispose();
@@ -328,6 +404,7 @@ final class ProjectFrame implements ActivityHost {
         side.setVisible(!views.isEmpty());
         west.revalidate();
         west.repaint();
+        updateLayoutButtons();
         ActivityBar.refresh();
     }
 

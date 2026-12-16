@@ -20,10 +20,11 @@ import org.openide.windows.WindowManager;
 /**
  * "Open Project in New Window" in the same NetBeans instance (SPEC.md 3): the project opens alongside the others and
  * gets a window of its own, a separated editor mode of NetBeans' window system ({@code createModeFromXml}, public
- * API), with activity bar, side bar (Explorer = this project), menu, search box and status bar ({@link ProjectFrame}).
- * Its editor area shows only files (while none is open: {@link EmptyEditor}); every document of the project opens
- * there, wherever it was opened from. The windows of the bottom panel (Output, Notifications, ...) used from it go to
- * its panel window, a second separated mode docked below it. Closing the project closes both. The windows survive a
+ * API), with activity bar, side bar (Explorer = this project), menu, search box and status bar ({@link ProjectFrame}),
+ * a panel below the editors and one at the right with its own Output, Terminal and Notifications ({@link
+ * ProjectLayout}). Its editor area shows only files (while none is open: hints); every document of the project opens
+ * there, wherever it was opened from. Other windows of NetBeans' bottom area (Search Results, Test Results, ...) used
+ * from it go to its panel window, a second separated mode docked below it. Closing the project closes both. The windows survive a
  * restart (NetBeans keeps separated modes; the project of each window is remembered under
  * {@code projectWindows.<mode>}).
  */
@@ -91,6 +92,26 @@ public final class ProjectWindows {
                 emptyEditor(mode, dir).open();
             }
         }
+        ProjectFrame frame = ProjectFrame.ofMode(mode);
+        if (frame != null) {
+            frame.layout.showFiles(files);
+        }
+    }
+
+    /** NetBeans' windows a project window has itself (window id to view of {@link ProjectLayout}). */
+    private static final Map<String, String> OWN = Map.of("output", ProjectLayout.OUTPUT,
+            "NotificationCenterTopComponent", ProjectLayout.NOTIFICATIONS,
+            io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalWindow.ID, ProjectLayout.TERMINAL);
+
+    /** The output of the project window the user is in, null in the main window. */
+    private static io.github.chris2011.netbeans.plugins.vscodelook.panel.OutputView activeOutput() {
+        ProjectFrame f = ProjectFrame.of(java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow());
+        return f == null ? null : f.layout.output;
+    }
+
+    /** IDE exit. */
+    public static void endTerminals() {
+        ProjectFrame.all().forEach(f -> f.layout.terminal.killAll());
     }
 
     // ---- panel windows (Output, Notifications, ...) follow the window they are used in -------------------
@@ -143,6 +164,17 @@ public final class ProjectWindows {
             return;
         }
         ProjectFrame frame = ProjectFrame.of(active); // the project window or its panel window
+        String own = OWN.get(WindowManager.getDefault().findTopComponentID(tc));
+        if (own != null) {
+            if (isProjectMode(now)) {
+                sendHome(tc); // from a session before the project windows had their own
+            }
+            if (frame != null) { // Window > Output in a project window means the one there
+                frame.layout.show(own);
+                frame.window.toFront();
+            }
+            return;
+        }
         if (frame != null && now != panelFor(frame.mode)) {
             bringInto(tc, panelFor(frame.mode));
             frame.attachPanel();
@@ -158,11 +190,26 @@ public final class ProjectWindows {
         if (mode == null) {
             mode = WindowManager.getDefault().createModeFromXml(xml(name, bounds()));
         }
+        anchor(mode, dir);
         Settings.prefs().put(PREF + name, dir.getAbsolutePath());
         if (WINDOWS.put(name, dir) == null) {
             ProjectScope.changed();
         }
         return mode;
+    }
+
+    /** Held here: the window system knows windows that are not open only weakly. */
+    private static final Map<String, TopComponent> ANCHORS = new java.util.HashMap<>();
+
+    /**
+     * Keeps the mode (and its window) when the last file closes: {@code createModeFromXml} ignores "permanent" (NetBeans
+     * 31), and a mode that is not permanent goes as soon as no window belongs to it. This one does, and is never opened.
+     */
+    private static void anchor(Mode mode, File dir) {
+        TopComponent anchor = ANCHORS.computeIfAbsent(mode.getName(), n -> new EmptyEditor(dir, dir.getName()));
+        if (WindowManager.getDefault().findMode(anchor) != mode) {
+            mode.dockInto(anchor);
+        }
     }
 
     /** A separated (own window) editor mode; permanent: the empty-editor tab comes back after the last file. */
@@ -262,11 +309,30 @@ public final class ProjectWindows {
                     Mode mode = WindowManager.getDefault().findMode(name);
                     if (mode != null) {
                         updateEmptyEditor(mode);
+                    } else {
+                        reopen(WINDOWS.get(name));
                     }
                 }
             });
         }
     };
+
+    /** The window went although nobody closed it: again, with its panel as it was. */
+    private static void reopen(File dir) {
+        for (ProjectFrame f : ProjectFrame.all()) {
+            if (f.dir.equals(dir) && !f.closing) {
+                Rectangle place = f.window.getBounds();
+                Mode mode = modeFor(dir);
+                TopComponent empty = emptyEditor(mode, dir);
+                empty.open();
+                ProjectFrame.decorate(empty, mode, dir);
+                Window now = javax.swing.SwingUtilities.getWindowAncestor(empty);
+                if (now != null) {
+                    now.setBounds(place);
+                }
+            }
+        }
+    }
 
     private static final PropertyChangeListener OPENED = e -> {
         boolean opened = TopComponent.Registry.PROP_TC_OPENED.equals(e.getPropertyName());
@@ -323,7 +389,11 @@ public final class ProjectWindows {
                     }
                     WindowManager.getDefault().removeMode(mode);
                 }
+                if (frame != null) {
+                    frame.dispose();
+                }
                 Settings.prefs().remove(PREF + e.getKey());
+                ANCHORS.remove(e.getKey());
                 it.remove();
                 ProjectScope.changed();
             }
@@ -343,13 +413,18 @@ public final class ProjectWindows {
 
     /** The project window's close button: the window and its panel go, the project goes to the main window. */
     static void windowClosed(Mode mode) {
+        ProjectFrame frame = ProjectFrame.ofMode(mode);
         closePanel(mode.getName());
         for (TopComponent tc : WindowManager.getDefault().getOpenedTopComponents(mode)) {
             tc.close();
         }
         WindowManager.getDefault().removeMode(mode);
+        if (frame != null) {
+            frame.dispose();
+        }
         Settings.prefs().remove(PREF + mode.getName());
         WINDOWS.remove(mode.getName());
+        ANCHORS.remove(mode.getName());
         ProjectScope.changed();
     }
 
@@ -418,6 +493,7 @@ public final class ProjectWindows {
             return;
         }
         listening = true;
+        io.github.chris2011.netbeans.plugins.vscodelook.panel.OutputRouter.active = ProjectWindows::activeOutput;
         try {
             for (String key : Settings.prefs().keys()) {
                 if (key.startsWith(PREF)) {
@@ -435,6 +511,7 @@ public final class ProjectWindows {
                 Mode mode = WindowManager.getDefault().findMode(tc);
                 File dir = mode == null ? null : WINDOWS.get(mode.getName());
                 if (dir != null) {
+                    anchor(mode, dir);
                     ProjectFrame.decorate(tc, mode, dir);
                 }
             }
@@ -470,7 +547,9 @@ public final class ProjectWindows {
 
     public static void unlisten() {
         listening = false;
+        io.github.chris2011.netbeans.plugins.vscodelook.panel.OutputRouter.active = () -> null;
         for (ProjectFrame f : ProjectFrame.all()) {
+            f.closing = true;
             f.dispose();
         }
         TopComponent.getRegistry().removePropertyChangeListener(OPENED);
@@ -495,6 +574,41 @@ public final class ProjectWindows {
             }
         }
         return "no frame";
+    }
+
+    /** E2E: the areas of a project window with their tabs. */
+    public static String layoutReport(String modeName) {
+        for (ProjectFrame f : ProjectFrame.all()) {
+            if (f.mode.getName().equals(modeName)) {
+                return f.layout.report();
+            }
+        }
+        return "no frame";
+    }
+
+    /** E2E: what NetBeans has in the editor area of a project window. */
+    public static String modeReport(String modeName) {
+        Mode mode = WindowManager.getDefault().findMode(modeName);
+        ProjectFrame f = mode == null ? null : ProjectFrame.ofMode(mode);
+        StringBuilder sb = new StringBuilder(mode == null ? "no mode" : "mode");
+        if (mode != null) {
+            for (TopComponent tc : WindowManager.getDefault().getOpenedTopComponents(mode)) {
+                sb.append(' ').append(tc.getClass().getSimpleName()).append('/').append(tc.getName());
+            }
+        }
+        return sb.append("; remembered ").append(WINDOWS.containsKey(modeName)).append("; frame ").append(f != null)
+                .append(f == null ? "" : " closing " + f.closing + " same mode " + (f.mode == mode) + " visible " + f.window.isVisible())
+                .toString();
+    }
+
+    /** E2E: the output tabs of a project window. */
+    public static java.util.List<String> outputs(String modeName) {
+        for (ProjectFrame f : ProjectFrame.all()) {
+            if (f.mode.getName().equals(modeName)) {
+                return f.layout.output.titles();
+            }
+        }
+        return java.util.List.of();
     }
 
     /** E2E: {@code tc} used from the project window comes in as a tab, used from the main window goes back. */

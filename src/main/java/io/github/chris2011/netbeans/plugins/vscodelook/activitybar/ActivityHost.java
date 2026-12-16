@@ -27,6 +27,9 @@ public interface ActivityHost {
     /** Shows Search in this window, limited to {@code include}. */
     void searchIn(String include);
 
+    /** The terminals of this window. */
+    io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalPanel terminal();
+
     /** Nodes selected in a tree of this window's side bar: the context of menus and shortcuts. */
     void select(org.openide.nodes.Node[] nodes);
 }

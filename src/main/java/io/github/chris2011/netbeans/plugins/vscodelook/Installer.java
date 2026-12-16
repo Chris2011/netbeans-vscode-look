@@ -11,7 +11,7 @@ import io.github.chris2011.netbeans.plugins.vscodelook.palette.PaletteKeys;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NbWindows;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBarWindows;
-import io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalPanel;
+import io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalWindow;
 import io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalProfiles;
 import io.github.chris2011.netbeans.plugins.vscodelook.theme.RoundedPanes;
 import io.github.chris2011.netbeans.plugins.vscodelook.theme.ThemeInstaller;
@@ -110,19 +110,20 @@ public final class Installer extends ModuleInstall {
 
     @Override
     public void close() { // IDE exit: end the shells of the integrated terminal
-        TopComponent terminal = Windows.opened(TerminalPanel.ID);
-        if (terminal instanceof TerminalPanel) {
-            ((TerminalPanel) terminal).killAll();
+        TopComponent terminal = Windows.opened(TerminalWindow.ID);
+        if (terminal instanceof TerminalWindow) {
+            ((TerminalWindow) terminal).panel.killAll();
         }
+        io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows.endTerminals();
     }
 
     @Override
     public void uninstalled() {
         SwingUtilities.invokeLater(() -> {
             PaletteKeys.uninstall();
-            TopComponent terminal = Windows.opened(TerminalPanel.ID);
-            if (terminal instanceof TerminalPanel) {
-                ((TerminalPanel) terminal).killAll();
+            TopComponent terminal = Windows.opened(TerminalWindow.ID);
+            if (terminal instanceof TerminalWindow) {
+                ((TerminalWindow) terminal).panel.killAll();
                 terminal.close();
             }
             RoundedPanes.uninstall();

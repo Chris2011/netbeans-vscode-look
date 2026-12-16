@@ -39,13 +39,21 @@ import org.openide.windows.TopComponent;
 /**
  * The integrated terminal panel, like VS Code's (SPEC.md 2c): terminals in groups (a group shows its terminals side
  * by side), a list of all terminals on the right, buttons for new (+), profile (▾), split and kill; rename with a
- * double click or F2.
+ * double click or F2. Every window has its own.
  */
-@TopComponent.Description(preferredID = TerminalPanel.ID, persistenceType = TopComponent.PERSISTENCE_NEVER)
-@TopComponent.Registration(mode = "output", openAtStartup = false)
-public final class TerminalPanel extends TopComponent {
+public final class TerminalPanel extends JPanel {
 
-    public static final String ID = "vscodelook-terminal";
+    /** What the panel is shown in: a window of the main window ({@link TerminalWindow}), a tab of a project window. */
+    public interface Host {
+        boolean isShown();
+
+        /** In front, with its area open. */
+        void show();
+
+        void hide();
+    }
+
+    private Host host;
     public static final RequestProcessor RP = new RequestProcessor(TerminalPanel.class.getName(), 4);
 
     public final List<TerminalGroup> groups = new ArrayList<>();
@@ -67,9 +75,7 @@ public final class TerminalPanel extends TopComponent {
     }
 
     public TerminalPanel() {
-        setName("Terminal");
         setLayout(new BorderLayout());
-        putClientProperty(PROP_MAXIMIZATION_DISABLED, Boolean.FALSE);
 
         TerminalView view = new TerminalView();
         content = view.content;
@@ -176,9 +182,37 @@ public final class TerminalPanel extends TopComponent {
 
     // ---- static entry points ----------------------------------------------------------------------
 
+    /** The terminals of the window the user is in. Call on the EDT. */
     public static TerminalPanel get() {
-        TopComponent tc = Windows.finder.apply(ID);
-        return tc instanceof TerminalPanel ? (TerminalPanel) tc : null;
+        io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityHost window = ProjectScope.active().host();
+        if (window != null) {
+            return window.terminal();
+        }
+        TopComponent tc = Windows.finder.apply(TerminalWindow.ID);
+        return tc instanceof TerminalWindow ? ((TerminalWindow) tc).panel : null;
+    }
+
+    public void setHost(Host host) {
+        this.host = host;
+    }
+
+    public boolean isOpened() {
+        return host != null && host.isShown();
+    }
+
+    public void open() {
+        if (host != null) {
+            host.show();
+        }
+        if (focused != null) {
+            focused.component.requestFocusInWindow();
+        }
+    }
+
+    public void close() {
+        if (host != null) {
+            host.hide();
+        }
     }
 
     /** Opens a new terminal with the default profile in {@code dir} (Open in Integrated Terminal). */
@@ -201,7 +235,6 @@ public final class TerminalPanel extends TopComponent {
             p.close();
         } else {
             p.open();
-            p.requestActive();
             if (p.groups.isEmpty()) {
                 p.newTerminal(TerminalProfiles.preferred(), defaultDir());
             }
@@ -252,10 +285,7 @@ public final class TerminalPanel extends TopComponent {
             p = TerminalProfiles.ssh(host.trim());
         }
         TerminalProfiles.Profile chosen = p;
-        if (!isOpened()) {
-            open();
-        }
-        requestActive();
+        open();
         RP.post(() -> {
             try {
                 TerminalSession s = TerminalSession.factory.start(chosen, dir);

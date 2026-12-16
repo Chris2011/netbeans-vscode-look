@@ -139,6 +139,7 @@ dependencies {
     compileOnly "org.netbeans.modules:org-netbeans-modules-projectui:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-openide-explorer:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-openide-actions:${moduleNetbeansVersion}"
+    compileOnly "org.netbeans.api:org-openide-io:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-openide-nodes:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-openide-text:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-netbeans-modules-settings:${moduleNetbeansVersion}"
@@ -177,6 +178,7 @@ dependencies {
     testImplementation "org.netbeans.api:org-netbeans-modules-settings:${moduleNetbeansVersion}"
     testImplementation "org.netbeans.api:org-openide-nodes:${moduleNetbeansVersion}"
     testImplementation "org.netbeans.api:org-openide-explorer:${moduleNetbeansVersion}"
+    testImplementation "org.netbeans.api:org-openide-io:${moduleNetbeansVersion}"
     // JGit runtime of the Git library, from the local installation like the SVG loader
     testRuntimeOnly fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-eclipse-jgit.jar", "ide/modules/slf4j-api.jar", "ide/modules/com-jcraft-jsch.jar"])
 }
