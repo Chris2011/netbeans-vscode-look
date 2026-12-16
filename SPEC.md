@@ -597,8 +597,9 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
 
 ## 5. Tests
 
-Letzter Lauf (2026-12-16, + Runde 2r): Unit + In-process 104/104 grün, IDE-E2E 71/72. Offen: ein Link in die Optionen
-(„Editor › Folding“) landet beim ersten Öffnen auf „General“, wenn die IDE beschäftigt ist.
+Letzter Lauf (2026-12-16, + Runde 2r): Unit + In-process 104/104 grün, IDE-E2E 72/72 (drei Starts). NetBeans schließt seine
+Optionen und setzt sie auf „General“ zurück, während es Funktionen aktiviert; der Schritt, der jede Seite öffnet, läuft
+deshalb zuletzt.
 
 Davor: Letzter Lauf (2026-12-16, + Runde 2q): Unit + In-process 99/99 grün, IDE-E2E 72/72 (drei Starts). Der unbekannte Dialog
 aus Runde 2p war sehr wahrscheinlich NetBeans' Assistent für JavaFX.
