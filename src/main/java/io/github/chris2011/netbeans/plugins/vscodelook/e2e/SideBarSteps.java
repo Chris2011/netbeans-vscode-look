@@ -605,6 +605,19 @@ public final class SideBarSteps extends E2ESupport {
             if (!missing.isEmpty()) {
                 throw new AssertionError("after the checkout: " + missing);
             }
+            // Sort By: Last Touched: the project with the newest file first
+            File newest = new File(outer, "web/part2/notes.txt");
+            Files.writeString(newest.toPath(), "x");
+            newest.setLastModified(System.currentTimeMillis() + 60_000);
+            io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().put(
+                    io.github.chris2011.netbeans.plugins.vscodelook.explorer.ExplorerHeaderActions.SORT, "touched");
+            String first = waitForValue(() -> onEdt(() -> findTree(SideBar.viewFor("explorer")).getExplorerManager()
+                    .getRootContext().getChildren().getNodes(false)[0].getDisplayName()), n -> n.contains("rweb-part2"));
+            io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().remove(
+                    io.github.chris2011.netbeans.plugins.vscodelook.explorer.ExplorerHeaderActions.SORT);
+            if (!first.contains("rweb-part2")) {
+                throw new AssertionError("last touched first: " + first);
+            }
             return true;
         } finally {
             OpenProjects.getDefault().close(expected.keySet().toArray(new org.netbeans.api.project.Project[0]));

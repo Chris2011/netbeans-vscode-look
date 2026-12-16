@@ -7,6 +7,7 @@ import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityHost;
 import io.github.chris2011.netbeans.plugins.vscodelook.explorer.ExplorerViews;
 import io.github.chris2011.netbeans.plugins.vscodelook.palette.FileIndex;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.OpenProjectAction;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.search.SearchView;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NbWindows;
@@ -243,6 +244,61 @@ public final class LifecycleSteps extends E2ESupport {
         return bad.toString();
     }
 
+    private static final String AREAS = "empty editor; BOTTOM Output, Terminal; RIGHT Notifications";
+    private static org.openide.windows.InputOutput e2eOutput;
+
+    /** The areas of the project window with their own Output, Terminal and Notifications; "" when all is right. */
+    private static String projectLayout(String mode) throws Exception {
+        String areas = waitForValue(() -> onEdt(() -> ProjectWindows.layoutReport(mode)), AREAS::equals);
+        if (!areas.equals(AREAS)) {
+            return areas;
+        }
+        java.awt.Window window = onEdt(() -> javax.swing.SwingUtilities.getWindowAncestor(
+                org.openide.windows.WindowManager.getDefault().findMode(mode).getSelectedTopComponent()));
+        onEdt(() -> {
+            window.toFront();
+            window.requestFocus();
+            return null;
+        });
+        if (!waitFor(() -> java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow() == window)) {
+            return "the project window does not get the focus";
+        }
+        // a run started here
+        e2eOutput = onEdt(() -> org.openide.windows.IOProvider.getDefault().getIO("e2e output", true));
+        e2eOutput.select();
+        e2eOutput.getOut().println("Output of a run started in the project window");
+        e2eOutput.getOut().close();
+        String outputs = waitForValue(() -> onEdt(() -> ProjectWindows.outputs(mode).toString()), "[e2e output]"::equals);
+        if (!outputs.equals("[e2e output]")) {
+            return "outputs in the window: " + outputs;
+        }
+        org.openide.awt.Notification note = org.openide.awt.NotificationDisplayer.getDefault().notify("E2E notification",
+                new javax.swing.ImageIcon(new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB)),
+                "Shown in the project window, too", null);
+        Thread.sleep(1500);
+        snapshot(window, "project-window-layout.png");
+        String notes = onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.panel.NotificationLog.entries().toString());
+        note.clear();
+        if ("[]".equals(notes)) {
+            return "no notification in the window";
+        }
+        // the terminal of this window, not the main window's
+        onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalPanel.toggle();
+            return null;
+        });
+        boolean shell = waitFor(() -> javax.swing.SwingUtilities.getWindowAncestor(
+                io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalPanel.get()) == window
+                && io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalPanel.get().sessions().size() == 1);
+        Thread.sleep(2000);
+        snapshot(window, "project-window-terminal.png");
+        onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalPanel.get().killAll();
+            return null;
+        });
+        return shell ? "" : "no terminal in the project window";
+    }
+
     private static int count(java.awt.Container c, Class<?> type) {
         int n = 0;
         for (java.awt.Component child : c.getComponents()) {
@@ -289,6 +345,7 @@ public final class LifecycleSteps extends E2ESupport {
         String frame = window ? waitForValue(() -> onEdt(() ->
                 io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows.frameReport(mode)),
                 r -> r.equals("bar=true burger=true search=true view=explorer status=true editor=EmptyEditor")) : "no window";
+        String layout = window ? projectLayout(mode) : "no window";
         // a document of a, opened from anywhere, goes into a's window
         org.openide.filesystems.FileObject pom = org.openide.filesystems.FileUtil.toFileObject(new File(dirA, "pom.xml"));
         onEdt(() -> {
@@ -303,28 +360,52 @@ public final class LifecycleSteps extends E2ESupport {
         boolean onlyFiles = !routed || waitFor(() -> java.util.Arrays.stream(org.openide.windows.WindowManager.getDefault()
                 .getOpenedTopComponents(org.openide.windows.WindowManager.getDefault().findMode(mode)))
                 .noneMatch(tc -> tc.getClass().getSimpleName().equals("EmptyEditor")));
-        // the Output window goes to its panel window (docked below) and back when used from the main window
+        // another window of the bottom area goes to its panel window (docked below) and back when used from the main window
         String follow = !window ? "no window" : onEdt(() -> {
-            TopComponent output = org.openide.windows.WindowManager.getDefault().findTopComponent("output");
+            TopComponent output = org.openide.windows.WindowManager.getDefault().findTopComponent("search-results");
             if (output == null) {
-                return "no output window";
+                return "no search results window";
             }
             output.open();
             return io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows.followReport(mode, output);
         });
         if (!frame.equals("bar=true burger=true search=true view=explorer status=true editor=EmptyEditor")
                 || !follow.equals(mode + "Panel -> output") || !onlyFiles) {
-            throw new AssertionError("frame: " + frame + "; output follows: " + follow + "; only files: " + onlyFiles);
+            throw new AssertionError("frame: " + frame + "; window follows: " + follow + "; only files: " + onlyFiles);
+        }
+        if (!layout.isEmpty()) {
+            throw new AssertionError("areas: " + layout);
+        }
+        // the last file closes: hints again, no tab; panel and its output are the same as before
+        onEdt(() -> {
+            for (TopComponent tc : org.openide.windows.WindowManager.getDefault().getOpenedTopComponents(
+                    org.openide.windows.WindowManager.getDefault().findMode(mode))) {
+                tc.close();
+            }
+            return null;
+        });
+        String after = waitForValue(() -> onEdt(() -> ProjectWindows.layoutReport(mode) + " " + ProjectWindows.outputs(mode)),
+                r -> r.equals(AREAS + " [e2e output]"));
+        if (!after.equals(AREAS + " [e2e output]")) {
+            throw new AssertionError("after the last file closed: " + after + "; " + onEdt(() -> ProjectWindows.modeReport(mode)));
         }
         String apart = window ? windowsApart(mode, a, b) : "";
         if (!apart.isEmpty()) {
             throw new AssertionError(apart);
         }
-        // closing the project closes its window
+        // closing the project closes its window; its output goes on in the main window
         projects.close(new Project[] {a});
         boolean closed = waitFor(() -> org.openide.windows.WindowManager.getDefault().findMode(mode) == null
                 || org.openide.windows.WindowManager.getDefault().getOpenedTopComponents(
                         org.openide.windows.WindowManager.getDefault().findMode(mode)).length == 0);
+        boolean kept = waitFor(() -> e2eOutput != null && !e2eOutput.isClosed());
+        onEdt(() -> {
+            e2eOutput.closeInputOutput();
+            return null;
+        });
+        if (!kept) {
+            throw new AssertionError("the output was closed with the window");
+        }
         if (!bothOpen || !window || !routed || !closed) {
             throw new AssertionError("bothOpen=" + bothOpen + " window=" + window + " (" + mode + ") routed=" + routed
                     + " closed=" + closed);
