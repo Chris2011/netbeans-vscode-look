@@ -53,6 +53,20 @@ public final class NodeTree extends JPanel implements ExplorerManager.Provider, 
         });
     }
 
+    private java.beans.PropertyChangeListener sourceRoot; // held here: the source knows it weakly
+
+    /** Shows the nodes of another explorer, also when it gets its root (again) later. */
+    public void follow(ExplorerManager source) {
+        sourceRoot = e -> {
+            if (ExplorerManager.PROP_ROOT_CONTEXT.equals(e.getPropertyName())) {
+                javax.swing.SwingUtilities.invokeLater(() -> manager.setRootContext(
+                        new org.openide.nodes.FilterNode(source.getRootContext())));
+            }
+        };
+        source.addPropertyChangeListener(org.openide.util.WeakListeners.propertyChange(sourceRoot, source));
+        sourceRoot.propertyChange(new java.beans.PropertyChangeEvent(source, ExplorerManager.PROP_ROOT_CONTEXT, null, null));
+    }
+
     @Override
     public void addNotify() {
         super.addNotify();

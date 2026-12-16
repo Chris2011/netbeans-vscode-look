@@ -68,7 +68,7 @@ public final class SectionLayout {
         explorer.add(new Contributions.Section("explorer.files", "Files", false,
                 scope -> new NodeTree(ExplorerViews.projectsRoot(false, scope))));
         explorer.add(new Contributions.Section("explorer.favorites", "Favorites", false,
-                () -> new NodeTree(ExplorerViews.favoritesRoot())));
+                ExplorerViews::favorites));
         explorer.addAll(Contributions.explorerSections(FileUtil.getConfigRoot()));
         map.put("explorer", explorer);
         map.put("services", List.of(new Contributions.Section("services.nodes", "Services", true, () -> ExplorerViews.services())));

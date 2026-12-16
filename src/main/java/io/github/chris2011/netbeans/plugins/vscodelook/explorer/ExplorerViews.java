@@ -71,8 +71,18 @@ public final class ExplorerViews {
         };
     }
 
+    /** The Favorites tree. NetBeans' window gets its favorites some time after it was created: the tree follows it. */
+    public static NodeTree favorites() {
+        NodeTree tree = new NodeTree(favoritesRoot());
+        TopComponent original = Windows.finder.apply("favorites");
+        if (original instanceof ExplorerManager.Provider) {
+            tree.follow(((ExplorerManager.Provider) original).getExplorerManager());
+        }
+        return tree;
+    }
+
     /** NetBeans' favorites with their menus (Add to, Remove from Favorites); without that window the plain folder. */
-    public static Node favoritesRoot() {
+    private static Node favoritesRoot() {
         TopComponent original = Windows.finder.apply("favorites");
         if (original instanceof ExplorerManager.Provider) {
             return new FilterNode(((ExplorerManager.Provider) original).getExplorerManager().getRootContext());
