@@ -60,7 +60,10 @@ public final class Plugins {
                 .getUpdateUnits();
     }
 
-    /** Install or update through the standard NetBeans wizard (licenses, download, restart). Call on the EDT. */
+    /**
+     * Install or update through the standard NetBeans wizard (licenses, download, restart), all in one go. With several
+     * plugins, one whose dependencies are missing is left out and named, so it does not hold up the others. On the EDT.
+     */
     static void installOrUpdate(List<UpdateUnit> units) {
         OperationContainer<InstallSupport> install = OperationContainer.createForInstall();
         OperationContainer<InstallSupport> update = OperationContainer.createForUpdate();
@@ -74,15 +77,32 @@ public final class Plugins {
                 c.add(u, newest);
             }
         }
+        List<String> skipped = new ArrayList<>();
+        if (units.size() > 1) {
+            removeBroken(install, skipped); // after adding all: one update may bring what another one needs
+            removeBroken(update, skipped);
+        }
         if (!install.listAll().isEmpty()) {
             PluginManager.openInstallWizard(install);
         }
         if (!update.listAll().isEmpty()) {
             PluginManager.openInstallWizard(update);
         }
-        if (install.listAll().isEmpty() && update.listAll().isEmpty()) {
+        if (!skipped.isEmpty()) {
+            DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
+                    "Not updated, dependencies are missing:\n" + String.join("\n", skipped)));
+        } else if (install.listAll().isEmpty() && update.listAll().isEmpty()) {
             DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message("Nothing to install: the plugins are "
                     + "already installed in this version or need missing dependencies."));
+        }
+    }
+
+    private static void removeBroken(OperationContainer<InstallSupport> c, List<String> skipped) {
+        for (OperationContainer.OperationInfo<InstallSupport> info : new ArrayList<>(c.listAll())) {
+            if (!info.getBrokenDependencies().isEmpty()) {
+                skipped.add(info.getUpdateElement().getDisplayName());
+                c.remove(info);
+            }
         }
     }
 

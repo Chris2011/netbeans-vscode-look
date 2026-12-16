@@ -5,6 +5,7 @@ import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionLayout;
 
 import java.awt.BorderLayout;
+import java.awt.Cursor;
 import java.awt.event.HierarchyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -131,7 +132,7 @@ public final class PluginsView extends JPanel {
     }
 
     /** Reads the plugins in the background; with {@code catalogs} the update centers are asked first (network). */
-    void reload(boolean catalogs) {
+    public void reload(boolean catalogs) {
         status.setText(catalogs ? "Checking for updates…" : "Loading…");
         RP.post(() -> {
             String problem = null;
@@ -161,6 +162,9 @@ public final class PluginsView extends JPanel {
         updateCount = PluginModel.group(entries, "").updates.size();
         ActivityBar.refresh();
         fill(updatesPanel, g.updates, "No updates");
+        if (!g.updates.isEmpty()) {
+            updatesPanel.add(updateAllButton(), BorderLayout.NORTH);
+        }
         fill(installedPanel, g.installed, "No installed plugins match");
         fill(availablePanel, g.available, "No available plugins match");
         SectionLayout.retitle(scope, "plugins.updates", "Updates  " + g.updates.size());
@@ -168,6 +172,27 @@ public final class PluginsView extends JPanel {
         SectionLayout.retitle(scope, "plugins.available", "Available  " + g.available.size());
         status.setText(g.installed.size() + " installed, " + g.available.size() + " available"
                 + (g.updates.isEmpty() ? "" : ", " + g.updates.size() + " update" + (g.updates.size() == 1 ? "" : "s")));
+    }
+
+    private JPanel updateAllButton() {
+        JButton all = new JButton("Update All (" + updateCount + ")");
+        all.putClientProperty("FlatLaf.style",
+                "background: $Button.default.background; foreground: $Button.default.foreground");
+        all.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        all.setFocusable(false);
+        all.addActionListener(e -> updateAll());
+        JPanel row = new JPanel(new BorderLayout());
+        row.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+        row.add(all);
+        return row;
+    }
+
+    /** Updates every plugin with an update in one wizard, also those the search text hides. */
+    public void updateAll() {
+        List<UpdateUnit> units = new java.util.ArrayList<>();
+        PluginModel.group(entries, "").updates.forEach(e -> units.add((UpdateUnit) e.unit));
+        Plugins.installOrUpdate(units);
+        reload(false);
     }
 
     private void fill(JPanel panel, List<PluginModel.Entry> rows, String empty) {
@@ -190,15 +215,21 @@ public final class PluginsView extends JPanel {
         rows.forEach(model::addElement);
         JList<PluginModel.Entry> list = new JList<>(model);
         list.setCellRenderer(new PluginCell());
+        list.addMouseMotionListener(new MouseAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                list.setCursor(Cursor.getPredefinedCursor(PluginCell.actionRow(list, e.getPoint()) < 0
+                        ? Cursor.DEFAULT_CURSOR : Cursor.HAND_CURSOR));
+            }
+        });
         list.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
                 int row = list.locationToIndex(e.getPoint());
-                if (row < 0 || !SwingUtilities.isLeftMouseButton(e)) {
+                if (row < 0 || !SwingUtilities.isLeftMouseButton(e) || !list.getCellBounds(row, row).contains(e.getPoint())) {
                     return;
                 }
-                boolean onAction = e.getX() > list.getWidth() - ACTION_WIDTH;
-                if (onAction || e.getClickCount() == 2) {
+                if (PluginCell.actionRow(list, e.getPoint()) >= 0 || e.getClickCount() == 2) {
                     primary(model.get(row));
                 }
             }
