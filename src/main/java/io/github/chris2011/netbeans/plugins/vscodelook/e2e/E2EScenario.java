@@ -95,8 +95,9 @@ public final class E2EScenario {
             step("settings: settings.json by category, settings page with category tree", themeSteps::settingsJson);
             step("options: new dialog with every category and page, Tools > Options opens it", themeSteps::optionsDialog);
             step("options: picture and tree outline", themeSteps::optionsPicture);
-            step("options: every page opens without an exception", themeSteps::everyOptionsPage);
             step("options: links and buttons of NetBeans open the new dialog at their page", themeSteps::optionsRedirected);
+            // last: opening every page activates features, and NetBeans closes and resets its options while it does
+            step("options: every page opens without an exception", themeSteps::everyOptionsPage);
             step("open project entries point to OpenProjectAction", lifecycleSteps::layerOverride);
             step("NetBeans explorer windows replaced by the side bar", sideBarSteps::nbWindowsReplaced);
             step("activity bar click toggles the side bar view", sideBarSteps::toggle);
