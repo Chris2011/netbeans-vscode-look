@@ -502,6 +502,33 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
   `--laf` allein schaltet das Profil nicht um. Neu: Source Control und Optionen auch hell.
 - [ ] Dunkles Theme bleibt Dark Modern; VS Codes neuer Standard ist Dark 2026.
 
+## 2q. Runde: Branch, Favorites, Find, Update All
+
+- [x] **Branch bei jedem Projekt in einem Git-Repository**: aus `HEAD` gelesen (`GitChanges.branchOf`), auch für Projekte in
+  Unterordnern, verschachtelte Repositories, Worktrees und vor dem ersten Commit (NetBeans: `[0000000...]`). Ursache der
+  Lücken: NetBeans' Cache für Versionslabels liefert nichts, bis Git die Dateien kennt, und wieder, sobald ein Eintrag
+  abläuft. NetBeans' Label (mit `↑↓`) wird weiter gezeigt, wenn es da ist und zum Branch passt. Kein Branch, wenn das
+  Repository das Projekt ignoriert.
+- [x] **Favorites leer**: NetBeans' Fenster bekommt seine Favoriten erst nach dem Erzeugen; der Baum las sie einmal sofort.
+  Er folgt jetzt der Wurzel (`NodeTree.follow`).
+- [x] **Abschnitts-Titel mittig auch bei skalierter Anzeige**: `SectionHeader` rechnet in Bildschirm-Pixeln. Vorher bei
+  150 % bis zu 2 Pixel zu hoch, der Pfeil bis zu 2 Pixel tiefer als der Text.
+- [x] **Find...** im Menü von Projekten, Ordnern und Dateien: NetBeans gibt die Aktion nur eigenen Fenstern. Öffnet unsere
+  Suche, eingegrenzt auf die Auswahl (`./projekt/ordner` in „files to include“, wie VS Codes Find in Folder).
+  E2E vergleicht jeden Menüeintrag mit NetBeans' Projects-Fenster.
+- [—] **Profile** bei Gradle-Projekten: in NetBeans selbst deaktiviert, der Profiler unterstützt dort kein Gradle. Bei Maven
+  aktiv.
+- [x] **Plugins**: Handzeiger über „Update“/„Install“; **Update All** aktualisiert alle in einem Assistenten. Plugins mit
+  fehlenden Abhängigkeiten bleiben außen vor und werden genannt.
+- [x] **Open Project fragt überall**: auch NetBeans' eigene Aktionen sind jetzt unsere (`OpenProject`, `RecentProjects`,
+  „Open Project“ im Menü eines Ordners), nicht nur die Menü-Einträge. Vorher öffneten die Befehlspalette, angepasste
+  Werkzeugleisten und das Ordner-Menü ohne Frage.
+- [ ] Ohne Frage öffnen weiterhin: Recent Projects auf NetBeans' Startseite und das Plugin „Open Folder as Project“ (eigener Code).
+- [x] **Optionen**: Cancel nach Apply rief `cancel()` auf gespeicherten Seiten auf (NPE in Formatting).
+- Kein JavaFX: das Plugin ist reines Swing. NetBeans bietet JavaFX zum Installieren an, wenn eine Optionsseite einer noch
+  nicht aktivierten Funktion geöffnet wird; der E2E-Test schließt diesen Assistenten.
+- [ ] „Find...“ in Favorites außerhalb der offenen Projekte: deaktiviert, unsere Suche kennt nur Projekte.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.
@@ -548,7 +575,10 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
 
 ## 5. Tests
 
-Letzter Lauf (2026-12-15, + Runde 2p): Unit + In-process 94/94 grün. IDE-E2E im Gesamtlauf 62/63; im Schritt „Plugins
+Letzter Lauf (2026-12-16, + Runde 2q): Unit + In-process 99/99 grün, IDE-E2E 72/72 (drei Starts). Der unbekannte Dialog
+aus Runde 2p war sehr wahrscheinlich NetBeans' Assistent für JavaFX.
+
+Davor: Letzter Lauf (2026-12-15, + Runde 2p): Unit + In-process 94/94 grün. IDE-E2E im Gesamtlauf 62/63; im Schritt „Plugins
 action“ war ein unbekannter Dialog offen, die Ansicht ging auf. Danach zweimal gezielt PASS, Ursache offen; der Test
 nennt jetzt Klasse und Titel des Dialogs.
 
