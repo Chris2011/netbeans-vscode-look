@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import org.netbeans.libs.git.GitBranch;
 import org.netbeans.libs.git.GitClient;
 import org.netbeans.libs.git.GitException;
 import org.netbeans.libs.git.GitRepository;
@@ -79,29 +78,37 @@ public final class GitChanges {
         if (root == null) {
             return "";
         }
-        try {
-            return with(root, (client, monitor) -> {
-                for (GitBranch b : client.getBranches(false, monitor).values()) {
-                    if (b.isActive()) {
-                        return GitBranch.NO_BRANCH.equals(b.getName()) ? b.getId().substring(0, 7) : b.getName();
-                    }
-                }
-                return "";
-            });
-        } catch (GitException ex) {
+        try { // HEAD itself: the Git library knows no branch before its first commit
+            String head = Files.readString(headFile(root).toPath()).trim();
+            return head.startsWith("ref: ") ? head.substring(5).replaceFirst("^refs/heads/", "")
+                    : head.substring(0, Math.min(7, head.length()));
+        } catch (IOException ex) {
             return "";
+        }
+    }
+
+    /** The file that names the branch: in .git, or where the .git file of a worktree or submodule points to. */
+    private static File headFile(File root) throws IOException {
+        File git = new File(root, ".git");
+        if (git.isFile()) {
+            git = root.toPath().resolve(Files.readString(git.toPath()).replaceFirst("^gitdir:", "").trim()).toFile();
+        }
+        return new File(git, "HEAD");
+    }
+
+    /** The file that changes on a checkout, for listening; null outside a repository. */
+    public static File headOf(File dir) {
+        File root = dir == null ? null : repositoryRoot(dir);
+        try {
+            return root == null ? null : headFile(root);
+        } catch (IOException ex) {
+            return null;
         }
     }
 
     public static State read(File root) throws GitException {
         return with(root, (client, monitor) -> {
-            String branch = "";
-            for (GitBranch b : client.getBranches(false, monitor).values()) {
-                if (b.isActive()) {
-                    branch = GitBranch.NO_BRANCH.equals(b.getName()) ? b.getId().substring(0, 7) : b.getName();
-                }
-            }
-            return classify(root, client.getStatus(new File[] {root}, monitor), branch);
+            return classify(root, client.getStatus(new File[] {root}, monitor), branchOf(root));
         });
     }
 

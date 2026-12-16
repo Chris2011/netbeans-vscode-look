@@ -1,7 +1,10 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.explorer;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
+import io.github.chris2011.netbeans.plugins.vscodelook.scm.GitChanges;
 import java.awt.Image;
 import java.beans.PropertyChangeListener;
+import java.io.File;
 import java.util.HashSet;
 import java.util.Set;
 import javax.swing.event.ChangeListener;
@@ -11,6 +14,7 @@ import org.netbeans.api.project.ProjectUtils;
 import org.netbeans.api.project.SourceGroup;
 import org.netbeans.api.project.Sources;
 import org.netbeans.api.project.ui.OpenProjects;
+import org.netbeans.api.queries.SharabilityQuery;
 import org.netbeans.spi.project.ProjectIconAnnotator;
 import org.openide.filesystems.FileChangeAdapter;
 import org.openide.filesystems.FileChangeListener;
@@ -36,6 +40,8 @@ import org.openide.xml.XMLUtil;
  * (Git: branch, incoming and outgoing commits), the blue badge on the icon when files have changes, broken-project
  * badge, the main project in bold. As NetBeans does, the decorators get the project's root folders and the files
  * directly in them: with the project folder alone, Git labels only the repository root.
+ * The branch does not depend on them: their label is missing until Git has looked at the files and again whenever
+ * NetBeans' cache for labels forgets it, and before the first commit it is "[0000000...]".
  */
 final class VcsNameNode extends FilterNode {
 
@@ -46,6 +52,23 @@ final class VcsNameNode extends FilterNode {
     private final Project project;
     private final boolean physical;
     private volatile Set<FileObject> files = Set.of();
+    /** The branch of the project's repository; "" without one, or when the repository ignores the project. */
+    private volatile String branch = "";
+    /** The decorator's last label as text (it also has the incoming and outgoing commits). */
+    private volatile String lastLabel = "";
+    private File head;
+    private final RequestProcessor.Task readBranch = RP.create(this::readBranch);
+    private final FileChangeListener checkout = new FileChangeAdapter() {
+        @Override
+        public void fileChanged(FileEvent fe) {
+            readBranch.schedule(100);
+        }
+
+        @Override
+        public void fileDataCreated(FileEvent fe) { // Git replaces HEAD
+            readBranch.schedule(100);
+        }
+    };
     private final RequestProcessor.Task read = RP.create(this::readFiles);
     private final FileStatusListener status = this::statusChanged;
     private final ChangeListener sources = e -> read.schedule(200);
@@ -115,9 +138,32 @@ final class VcsNameNode extends FilterNode {
             all.add(root);
         }
         files = all;
+        readBranch();
         fireDisplayNameChange(null, null);
         fireIconChange();
         fireOpenedIconChange();
+    }
+
+    private void readBranch() {
+        FileObject folder = project.getProjectDirectory();
+        File dir = FileUtil.toFile(folder);
+        File now = GitChanges.headOf(dir);
+        synchronized (checkout) {
+            if (now != null && !now.equals(head)) {
+                if (head != null) {
+                    FileUtil.removeFileChangeListener(checkout, head);
+                }
+                head = now;
+                FileUtil.addFileChangeListener(checkout, head); // held weakly
+            }
+        }
+        boolean ignored = now != null && !new File(dir, ".git").exists()
+                && SharabilityQuery.getSharability(folder) == SharabilityQuery.Sharability.NOT_SHARABLE;
+        String b = now == null || ignored ? "" : GitChanges.branchOf(dir);
+        if (!b.equals(branch)) {
+            branch = b;
+            fireDisplayNameChange(null, null);
+        }
     }
 
     private void statusChanged(FileStatusEvent e) {
@@ -125,6 +171,7 @@ final class VcsNameNode extends FilterNode {
             return;
         }
         if (e.isNameChange()) {
+            readBranch.schedule(100);
             fireDisplayNameChange(null, null);
         }
         if (e.isIconChange()) {
@@ -145,12 +192,33 @@ final class VcsNameNode extends FilterNode {
         Set<FileObject> f = files;
         if (!f.isEmpty()) {
             try {
-                name = label(name, f.iterator().next().getFileSystem().getDecorator().annotateNameHtml(NAME, f));
+                String annotated = f.iterator().next().getFileSystem().getDecorator().annotateNameHtml(NAME, f);
+                String text = text(annotated);
+                if (isFor(text, branch)) {
+                    lastLabel = text;
+                    name = label(name, annotated);
+                } else if (!branch.isEmpty()) {
+                    String color = Colors.hex("nb.versioning.textannotation.color", "#8C8C8C", "#767676");
+                    name = label(name, NAME + "<font color=\"" + color + "\"> "
+                            + (isFor(lastLabel, branch) ? lastLabel : "[" + escape(branch) + "]") + "</font>");
+                }
             } catch (FileStateInvalidException ex) {
                 // folder gone: no label
             }
         }
         return project.equals(OpenProjects.getDefault().getMainProject()) ? "<b>" + name + "</b>" : name;
+    }
+
+    /** The label in {@code annotated} as text, like "[main 2]"; "" without one. */
+    static String text(String annotated) {
+        return annotated == null || !annotated.contains(NAME) ? ""
+                : annotated.substring(annotated.indexOf(NAME) + NAME.length()).replaceAll("<[^>]*>", "").trim();
+    }
+
+    /** The label is there and up to date: it names this branch (a checked out commit may be shown as its tag). */
+    static boolean isFor(String label, String branch) {
+        return !label.isEmpty() && !label.contains("[0000000")
+                && (branch.isEmpty() || branch.matches("[0-9a-f]{7}") || label.contains(escape(branch)));
     }
 
     /** {@code annotated} (a label around {@link #NAME}) with the real name, unless the name has the label already. */

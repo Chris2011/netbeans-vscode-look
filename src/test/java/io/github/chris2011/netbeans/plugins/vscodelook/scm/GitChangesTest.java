@@ -71,4 +71,23 @@ public class GitChangesTest {
         GitChanges.commit(GitChanges.read(root), "smart commit stages all", true);
         assertTrue(GitChanges.read(root).changes.isEmpty());
     }
+
+    /** From HEAD: a branch without commits, a checkout, a checked out commit, a folder inside, a worktree. */
+    @Test
+    public void branchComesFromHead() throws Exception {
+        java.nio.file.Path root = java.nio.file.Files.createTempDirectory("branch");
+        java.nio.file.Path head = java.nio.file.Files.createDirectories(root.resolve(".git/worktrees/w")).resolve("../../HEAD").normalize();
+        java.nio.file.Path inside = java.nio.file.Files.createDirectories(root.resolve("ide/module"));
+        java.nio.file.Files.writeString(head, "ref: refs/heads/feature/new\n");
+        assertEquals("feature/new", GitChanges.branchOf(root.toFile()));
+        assertEquals("feature/new", GitChanges.branchOf(inside.toFile()));
+        assertEquals(head.toFile(), GitChanges.headOf(inside.toFile()));
+        java.nio.file.Files.writeString(head, "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567\n");
+        assertEquals("0a1b2c3", GitChanges.branchOf(root.toFile()));
+        java.nio.file.Path worktree = java.nio.file.Files.createDirectories(root.resolve("w"));
+        java.nio.file.Files.writeString(worktree.resolve(".git"), "gitdir: ../.git/worktrees/w\n");
+        java.nio.file.Files.writeString(root.resolve(".git/worktrees/w/HEAD"), "ref: refs/heads/fix\n");
+        assertEquals("fix", GitChanges.branchOf(worktree.toFile()));
+        assertEquals("", GitChanges.branchOf(null));
+    }
 }
