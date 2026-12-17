@@ -45,6 +45,8 @@ public final class SideBar extends TopComponent {
         register("scm", "Source Control", () -> null); // only movable sections
         register("services", "Services", () -> null);
         register("plugins", "Plugins", PluginsView::instance); // search on top, lists as sections
+        register(io.github.chris2011.netbeans.plugins.vscodelook.debug.DebugView.ID,
+                io.github.chris2011.netbeans.plugins.vscodelook.debug.DebugView.TITLE, () -> null); // only sections
         io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.CustomViews.registerAll(); // dragged onto the bar
     }
 

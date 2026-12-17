@@ -135,8 +135,6 @@ dependencies {
     compileOnly "org.netbeans.api:org-netbeans-modules-projectapi:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-netbeans-modules-projectuiapi:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-netbeans-modules-projectuiapi-base:${moduleNetbeansVersion}"
-    // RecentProjects (public package org.netbeans.modules.project.ui.api of projectui)
-    compileOnly "org.netbeans.modules:org-netbeans-modules-projectui:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-openide-explorer:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-openide-actions:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-openide-io:${moduleNetbeansVersion}"
@@ -150,6 +148,8 @@ dependencies {
     compileOnly "org.netbeans.api:org-netbeans-modules-autoupdate-services:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-netbeans-modules-autoupdate-ui:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-netbeans-api-progress:${moduleNetbeansVersion}"
+    // ViewFactory (debugger views for the Run and Debug view), from the local installation like the SVG loader
+    compileOnly fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-netbeans-spi-debugger-ui.jar"])
     compileOnly "org.netbeans.api:org-netbeans-modules-editor-lib2:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-netbeans-modules-java-source-base:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-netbeans-modules-java-sourceui:${moduleNetbeansVersion}"

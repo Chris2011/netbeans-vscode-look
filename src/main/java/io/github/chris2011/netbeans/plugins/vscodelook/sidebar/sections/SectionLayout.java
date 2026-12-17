@@ -85,6 +85,8 @@ public final class SectionLayout {
                         scope -> io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginsView.of(scope).installedPanel),
                 new Contributions.Section("plugins.available", "Available", true,
                         scope -> io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginsView.of(scope).availablePanel)));
+        map.put(io.github.chris2011.netbeans.plugins.vscodelook.debug.DebugView.ID,
+                io.github.chris2011.netbeans.plugins.vscodelook.debug.DebugView.sections());
         return map;
     }
 
