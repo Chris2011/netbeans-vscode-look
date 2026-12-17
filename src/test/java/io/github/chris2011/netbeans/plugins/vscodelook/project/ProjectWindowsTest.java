@@ -23,11 +23,4 @@ public class ProjectWindowsTest {
         assertTrue("the empty-editor tab comes back", "true".equals(((org.w3c.dom.Element) d.getElementsByTagName("empty-behavior").item(0)).getAttribute("permanent")));
         assertTrue("800".equals(((org.w3c.dom.Element) d.getElementsByTagName("bounds").item(0)).getAttribute("width")));
     }
-
-    @Test
-    public void panelWindowIsASeparatedViewModeThatGoesWhenEmpty() throws Exception {
-        String xml = ProjectWindows.xml("vscodeProject1a2bPanel", "view", false, new Rectangle(10, 620, 800, 260));
-        assertTrue(xml, xml.contains("<kind type=\"view\"/>") && xml.contains("<state type=\"separated\"/>")
-                && xml.contains("permanent=\"false\"") && xml.contains("y=\"620\""));
-    }
 }

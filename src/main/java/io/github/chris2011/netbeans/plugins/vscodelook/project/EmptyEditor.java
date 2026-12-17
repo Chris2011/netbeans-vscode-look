@@ -1,21 +1,22 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.project;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
-import java.io.File;
 import javax.swing.JLabel;
 import org.openide.windows.TopComponent;
 
 /**
  * Keeps a project window open while no file is: NetBeans removes a window without tabs. Not seen itself, the window
- * shows {@link #hints()} then ({@link ProjectLayout}); it goes when a file opens and comes back when the last closes.
+ * shows {@link #hints()} then, or the start page in a window without projects ({@link ProjectLayout}); it goes when a
+ * file opens and comes back when the last closes.
  */
 final class EmptyEditor extends TopComponent {
 
-    final File dir;
+    /** The window (mode name). */
+    final String mode;
 
-    EmptyEditor(File dir, String project) {
-        this.dir = dir;
-        setName(project);
+    EmptyEditor(String mode, String title) {
+        this.mode = mode;
+        setName(title);
         putClientProperty(PROP_MAXIMIZATION_DISABLED, Boolean.TRUE);
     }
 

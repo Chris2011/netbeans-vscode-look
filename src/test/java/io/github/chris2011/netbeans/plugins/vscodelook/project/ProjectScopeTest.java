@@ -20,9 +20,9 @@ public class ProjectScopeTest {
 
     @Test
     public void aProjectWindowKnowsOnlyItsFilesAndTheMainWindowNotThose() {
-        ProjectScope window = new ProjectScope(a);
+        ProjectScope window = new ProjectScope("vscodeProject1");
         assertTrue("without project windows everything is in the main window", ProjectScope.MAIN.contains(new File(a, "x")));
-        ProjectWindows.windows().put("vscodeProject1", a);
+        ProjectWindows.windows().put("vscodeProject1", java.util.Set.of(a));
         assertTrue(window.contains(new File(a, "src/X.java")));
         assertFalse(window.contains(new File(b, "src/X.java")));
         assertFalse("a folder that only starts with the same letters", window.contains(new File(a.getPath() + "b/X.java")));
@@ -30,6 +30,21 @@ public class ProjectScopeTest {
         assertFalse(ProjectScope.MAIN.contains(new File(a, "src/X.java")));
         assertTrue(ProjectScope.MAIN.contains(new File(b, "src/X.java")));
         assertTrue("files of no project are in the main window", ProjectScope.MAIN.contains(new File("/tmp/note.txt")));
+    }
+
+    @Test
+    public void aWindowCanHaveSeveralProjectsOrNone() {
+        File c = new File("/work/c").getAbsoluteFile();
+        ProjectScope two = new ProjectScope("vscodeProject1");
+        ProjectScope none = new ProjectScope("vscodeProject2");
+        ProjectWindows.windows().put("vscodeProject1", java.util.Set.of(a, b));
+        ProjectWindows.windows().put("vscodeProject2", java.util.Set.of());
+        assertTrue(two.contains(new File(a, "X.java")) && two.contains(new File(b, "X.java")));
+        assertFalse(two.contains(new File(c, "X.java")));
+        assertFalse("an empty window has no files", none.contains(new File(c, "X.java")));
+        assertTrue(ProjectScope.MAIN.contains(new File(c, "X.java")));
+        assertFalse(ProjectScope.MAIN.contains(new File(b, "X.java")));
+        assertTrue(ProjectWindows.allDirs().equals(java.util.Set.of(a, b)));
     }
 
     @Test

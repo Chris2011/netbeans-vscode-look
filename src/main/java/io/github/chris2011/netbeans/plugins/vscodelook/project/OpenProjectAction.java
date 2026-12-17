@@ -108,16 +108,23 @@ public final class OpenProjectAction implements ActionListener {
         return folder == null ? null : ProjectManager.getDefault().findProject(folder);
     }
 
-    /** Opens {@code project}, asking "this window or new window" when other projects are open. */
+    /**
+     * Opens {@code project} in the window the user is in; asks "this window, add, or new window" when that window has
+     * projects already.
+     */
     public static void open(Project project, File dir) throws IOException {
-        if (ProjectScope.active().projects().length == 0) {
-            replaceOpenProjects(project);
+        ProjectScope scope = ProjectScope.active();
+        java.util.List<Project> here = java.util.Arrays.asList(scope.projects());
+        if (here.contains(project)) {
             return;
         }
-        boolean canAdd = ProjectScope.active() == ProjectScope.MAIN; // a project window is bound to its project
+        if (here.isEmpty()) { // an empty window (or main window) takes it, as in VS Code
+            into(scope, project, true);
+            return;
+        }
         Choice choice = rememberedChoice();
-        if (choice == null || choice == Choice.ADD && !canAdd) {
-            Decision decision = asker.ask(canAdd);
+        if (choice == null) {
+            Decision decision = asker.ask(true);
             if (decision == null || decision.choice == null) {
                 return;
             }
@@ -127,44 +134,33 @@ public final class OpenProjectAction implements ActionListener {
             }
         }
         if (choice == Choice.THIS_WINDOW) {
-            replaceOpenProjects(project);
+            into(scope, project, true);
         } else if (choice == Choice.ADD) {
-            add(project);
+            into(scope, project, false);
         } else {
             launcher.openInNewWindow(project);
         }
     }
 
-    /** Opens {@code project} in the main window next to the projects there. Call on the EDT. */
-    public static void add(Project project) {
-        ProjectWindows.release(FileUtil.toFile(project.getProjectDirectory()));
-        OpenProjects.getDefault().open(new Project[] {project}, false, true);
+    /** Opens {@code project} in the window of {@code scope} next to the projects there. Call on the EDT. */
+    public static void add(ProjectScope scope, Project project) {
+        into(scope, project, false);
     }
 
     /**
-     * Closes the projects of this window (those of other windows stay), then opens {@code project} in it; in the main
-     * window as the main project.
+     * Opens {@code project} in the window of {@code scope} (out of any other window), with {@code replace} instead of
+     * the projects there, which close (those of other windows stay); in the main window then as the main project.
      */
-    static void replaceOpenProjects(Project project) {
-        OpenProjects projects = OpenProjects.getDefault();
-        ProjectScope scope = ProjectScope.active();
-        if (scope != ProjectScope.MAIN) { // a project window is bound to its project: a new one takes its place
-            if (java.util.Arrays.asList(scope.projects()).contains(project)) {
-                return;
+    static void into(ProjectScope scope, Project project, boolean replace) {
+        java.util.List<Project> before = new java.util.ArrayList<>(java.util.Arrays.asList(scope.projects()));
+        before.remove(project);
+        ProjectWindows.moveInto(scope, project);
+        if (replace) {
+            OpenProjects.getDefault().close(before.toArray(new Project[0]));
+            if (scope == ProjectScope.MAIN) {
+                OpenProjects.getDefault().setMainProject(project);
             }
-            java.awt.Rectangle place = parent().getBounds();
-            ProjectWindows.open(project);
-            java.awt.Window opened = ProjectWindows.windowOfProject(FileUtil.toFile(project.getProjectDirectory()));
-            if (opened != null) {
-                opened.setBounds(place);
-            }
-            projects.close(scope.projects());
-            return;
         }
-        ProjectWindows.release(FileUtil.toFile(project.getProjectDirectory()));
-        projects.close(scope.projects());
-        projects.open(new Project[] {project}, false, true);
-        projects.setMainProject(project);
     }
 
     public static Choice rememberedChoice() {

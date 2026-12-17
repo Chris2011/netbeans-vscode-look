@@ -136,7 +136,7 @@ public final class Reveal {
                     tree.select(node);
                     StatusDisplayer.getDefault().setStatusText("");
                 } else if (owner != null && !List.of(scope.projects()).contains(owner) && askToOpen(file, owner)) {
-                    OpenProjectAction.add(owner);
+                    OpenProjectAction.add(scope, owner);
                     file(key, file, false);
                 } else {
                     StatusDisplayer.getDefault().setStatusText(file.getNameExt() + " not found in "

@@ -4,8 +4,8 @@ import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar;
 import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityHost;
 import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityItem;
 import io.github.chris2011.netbeans.plugins.vscodelook.common.ActivityIcons;
-import io.github.chris2011.netbeans.plugins.vscodelook.common.Windows;
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
+import io.github.chris2011.netbeans.plugins.vscodelook.debug.DebugView;
 import io.github.chris2011.netbeans.plugins.vscodelook.menu.BurgerMenu;
 import io.github.chris2011.netbeans.plugins.vscodelook.palette.FileIndex;
 import io.github.chris2011.netbeans.plugins.vscodelook.palette.Palette;
@@ -21,7 +21,6 @@ import java.awt.Dimension;
 import java.awt.Window;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.io.File;
 import java.util.Map;
 import java.util.WeakHashMap;
 import javax.swing.BorderFactory;
@@ -36,14 +35,14 @@ import org.openide.windows.TopComponent;
 import org.openide.windows.WindowManager;
 
 /**
- * The frame of a project window (SPEC.md 3), set up like the main window: menu bar with the burger menu (NetBeans'
- * menus) and the search box (command palette over this window), the main window's visible tool bars, activity bar and
- * side bar on the left, then the editors with the panel below and a second one at the right ({@link ProjectLayout}:
- * Output, Terminal and Notifications of this window), a status bar at the bottom. The side bar has the same views and
- * sections as the main window's, with contents of its own for this project only ({@link ProjectScope}). Other NetBeans windows
- * exist once and only in areas of NetBeans' window system (Debugging, Test Results, Search Results, ...); used from
- * here they go to the panel window docked below this one, a second separated mode. The frame is NetBeans' own window of the separated mode; this adds to its
- * content pane, like the activity bar of the main window.
+ * The frame of a project window (SPEC.md 3), set up like the main window: menu bar with the burger menu (menus of its
+ * own, made from the layer) and the search box (command palette over this window), tool bars of its own, activity bar
+ * and side bar on the left, then the editors with the panel below and a second one at the right ({@link
+ * ProjectLayout}: Output, Terminal and Notifications of this window), a status bar at the bottom. The side bar has the
+ * same views and sections as the main window's, with contents of its own for this window's projects only ({@link
+ * ProjectScope}); Debugging is a view of its own here (variables, call stack, ...). NetBeans' windows that exist once
+ * (Test Results, Navigator, ...) are not offered here: nothing of the main window moves in. The frame is NetBeans' own
+ * window of the separated mode; this adds to its content pane, like the activity bar of the main window.
  */
 final class ProjectFrame implements ActivityHost {
 
@@ -51,10 +50,6 @@ final class ProjectFrame implements ActivityHost {
 
     /** The close button was pressed: the window goes (not just its files). */
     boolean closing;
-    /** Height of the panel window below (user-sized). */
-    private int panelHeight = 260;
-    private Window panelWindow;
-    private boolean placing;
     private final StatusBar status;
     final ProjectLayout layout;
     private boolean disposed;
@@ -63,7 +58,6 @@ final class ProjectFrame implements ActivityHost {
     private javax.swing.JToggleButton sideButton;
 
     final Mode mode;
-    final File dir;
     final Window window;
     final ActivityBar bar;
     final ProjectScope scope;
@@ -76,11 +70,10 @@ final class ProjectFrame implements ActivityHost {
     };
     private int sideWidth = 280;
 
-    private ProjectFrame(Mode mode, File dir, Window window, ProjectLayout layout) {
+    private ProjectFrame(Mode mode, Window window, ProjectLayout layout) {
         this.mode = mode;
-        this.dir = dir;
         this.window = window;
-        this.scope = new ProjectScope(dir);
+        this.scope = new ProjectScope(mode.getName());
         this.views = new ViewStack(scope);
         this.bar = new ActivityBar(this);
         this.status = new StatusBar(this);
@@ -97,77 +90,16 @@ final class ProjectFrame implements ActivityHost {
         return null;
     }
 
-    // ---- panel window, docked below -----------------------------------------------------------------
-
-    /** Where the panel window goes: right below this window, as wide as it. */
-    java.awt.Rectangle panelBounds() {
-        java.awt.Rectangle b = window.getBounds();
-        return new java.awt.Rectangle(b.x, b.y + b.height, b.width, panelHeight);
-    }
-
-    /** Docks the panel window (once shown) below this one and keeps it there when this window moves or resizes. */
-    void attachPanel() {
-        Mode panel = WindowManager.getDefault().findMode(mode.getName() + ProjectWindows.PANEL);
-        TopComponent[] open = panel == null ? new TopComponent[0] : WindowManager.getDefault().getOpenedTopComponents(panel);
-        Window w = open.length == 0 ? null : SwingUtilities.getWindowAncestor(open[0]);
-        if (w == null || w == window || w == WindowManager.getDefault().getMainWindow()) {
-            if (open.length > 0) {
-                SwingUtilities.invokeLater(this::attachPanel); // its window is made a moment later
-            }
-            return;
-        }
-        if (w != panelWindow) {
-            panelWindow = w;
-            w.addComponentListener(new java.awt.event.ComponentAdapter() {
-                @Override
-                public void componentResized(java.awt.event.ComponentEvent e) {
-                    if (!placing) {
-                        panelHeight = Math.max(80, w.getHeight()); // the user changed the panel's height
-                    }
-                }
-            });
-            // fit both on the screen: this window gives up height for the panel
-            java.awt.Rectangle screen = window.getGraphicsConfiguration().getBounds();
-            java.awt.Rectangle b = window.getBounds();
-            int over = b.y + b.height + panelHeight - (screen.y + screen.height);
-            if (over > 0 && b.height - over > 300) {
-                window.setSize(b.width, b.height - over);
-            }
-        }
-        placePanel();
-    }
-
-    private void placePanel() {
-        if (panelWindow != null && panelWindow.isShowing()) {
-            placing = true;
-            try {
-                panelWindow.setBounds(panelBounds());
-            } finally {
-                placing = false;
-            }
-        }
-    }
-
     boolean statusShowing() {
         return status.isShowing();
     }
 
-    /** The panel window (tests, E2E). */
-    Window panelWindow() {
-        return panelWindow;
-    }
-
-    /** The project window {@code window} is, or whose panel window, dialog or popup it is, or null. */
+    /** The project window {@code window} is, or whose dialog or popup it is, or null. */
     static ProjectFrame of(Window window) {
         for (Window w = window; w != null; w = w.getOwner()) { // dialogs and popups belong to their owner
             ProjectFrame f = FRAMES.get(w);
             if (f != null) {
                 return f;
-            }
-            for (ProjectFrame each : FRAMES.values()) {
-                if (each.panelWindow == w) {
-                    return each;
-                }
             }
         }
         return null;
@@ -180,7 +112,7 @@ final class ProjectFrame implements ActivityHost {
     /**
      * Gives the window of {@code tc} (a tab in a project window) its frame parts, once it is shown. Call on the EDT.
      */
-    static void decorate(TopComponent tc, Mode mode, File dir) {
+    static void decorate(TopComponent tc, Mode mode) {
         Window w = SwingUtilities.getWindowAncestor(tc);
         if (w == null || !w.isDisplayable()) { // not shown yet: when it is
             tc.addHierarchyListener(new java.awt.event.HierarchyListener() {
@@ -188,7 +120,7 @@ final class ProjectFrame implements ActivityHost {
                 public void hierarchyChanged(java.awt.event.HierarchyEvent e) {
                     if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && tc.isShowing()) {
                         tc.removeHierarchyListener(this);
-                        decorate(tc, mode, dir);
+                        decorate(tc, mode);
                     }
                 }
             });
@@ -199,12 +131,12 @@ final class ProjectFrame implements ActivityHost {
         }
         ProjectLayout layout = null;
         for (ProjectFrame old : all()) {
-            if (old.dir.equals(dir)) { // NetBeans made a new window for the project: panel, output and shells move over
+            if (old.mode.getName().equals(mode.getName())) { // NetBeans made the window again: output and shells move over
                 layout = old.layout;
                 old.disposeFrame();
             }
         }
-        ProjectFrame frame = new ProjectFrame(mode, dir, w, layout != null ? layout : new ProjectLayout());
+        ProjectFrame frame = new ProjectFrame(mode, w, layout != null ? layout : new ProjectLayout());
         FRAMES.put(w, frame); // first: the views ask for their window while they are made
         if (!frame.install()) {
             FRAMES.remove(w);
@@ -219,17 +151,16 @@ final class ProjectFrame implements ActivityHost {
             ActivityBar.LOG.warning("Project window has no free BorderLayout.WEST slot; no activity bar there");
             return false;
         }
-        // menu bar: burger (NetBeans' menus) and the search box; the palette opens over this window
+        // menu bar: burger (menus of its own) and the search box; the palette opens over this window
         JMenuBar menus = new JMenuBar();
-        BurgerMenu burger = new BurgerMenu();
-        burger.setVisible(true); // a project window has no NetBeans menus of its own
+        BurgerMenu burger = BurgerMenu.ofOwnMenus();
         menus.add(burger);
         ProjectToolBar.menuBarExtras().forEach(menus::add);
         menus.add(new PaletteSearchBox());
         layoutButtons(menus);
         rpc.getRootPane().setJMenuBar(menus);
         rpc.getRootPane().putClientProperty("JRootPane.titleBarShowTitle", false); // as in the main window
-        JComponent tools = ProjectToolBar.create();
+        JComponent tools = ProjectToolBar.create(scope);
         if (tools != null && ((BorderLayout) content.getLayout()).getLayoutComponent(BorderLayout.NORTH) == null) {
             content.add(tools, BorderLayout.NORTH);
         }
@@ -312,18 +243,10 @@ final class ProjectFrame implements ActivityHost {
                 status.refreshBranch();
             }
         });
-        window.addComponentListener(new java.awt.event.ComponentAdapter() {
-            @Override
-            public void componentMoved(java.awt.event.ComponentEvent e) {
-                placePanel();
-            }
-
-            @Override
-            public void componentResized(java.awt.event.ComponentEvent e) {
-                placePanel();
-            }
-        });
-        show("explorer"); // like VS Code: a new window starts with the explorer
+        projectsChanged();
+        if (scope.projects().length > 0 || !ProjectWindows.dirsOf(mode.getName()).isEmpty()) {
+            show("explorer"); // like VS Code: a window with a folder starts with the explorer, an empty one without
+        }
         return true;
     }
 
@@ -392,6 +315,72 @@ final class ProjectFrame implements ActivityHost {
         Palette.RECENT.removeIf(i -> i.isOf(scope));
     }
 
+    /** The window's projects changed: title of the empty editor, start page, status bar. */
+    void projectsChanged() {
+        String title = ProjectWindows.title(mode.getName());
+        for (TopComponent tc : WindowManager.getDefault().getOpenedTopComponents(mode)) {
+            if (tc instanceof EmptyEditor) {
+                tc.setName(title);
+                tc.setDisplayName(title);
+            }
+        }
+        if (window instanceof java.awt.Frame) {
+            ((java.awt.Frame) window).setTitle(title);
+        }
+        layout.showStart(ProjectWindows.dirsOf(mode.getName()).isEmpty());
+        status.refreshBranch();
+    }
+
+    /** E2E: activity bar, burger, search box, side bar view, status bar, selected editor tab, offered items. */
+    String report() {
+        JMenuBar menus = ((RootPaneContainer) window).getRootPane().getJMenuBar();
+        boolean burger = false;
+        boolean search = false;
+        for (java.awt.Component c : menus == null ? new java.awt.Component[0] : menus.getComponents()) {
+            burger |= c instanceof BurgerMenu && c.isVisible();
+            search |= c instanceof PaletteSearchBox;
+        }
+        TopComponent selected = mode.getSelectedTopComponent();
+        return "bar=" + bar.isShowing() + " burger=" + burger + " search=" + search + " view=" + shownView()
+                + " status=" + statusShowing() + " editor=" + (selected == null ? "-" : selected.getClass().getSimpleName())
+                + " items=" + bar.topNames();
+    }
+
+    /**
+     * E2E: the burger's menus once opened ("File, Edit, ..."), whether one of them is the main window's, and the
+     * entries of File.
+     */
+    String menuReport() {
+        JMenuBar menus = ((RootPaneContainer) window).getRootPane().getJMenuBar();
+        BurgerMenu burger = null;
+        for (java.awt.Component c : menus.getComponents()) {
+            burger = c instanceof BurgerMenu ? (BurgerMenu) c : burger;
+        }
+        if (burger == null) {
+            return "no burger";
+        }
+        burger.fill();
+        javax.swing.JMenuBar main = BurgerMenu.Mode.mainMenuBar();
+        java.util.List<java.awt.Component> mains = main == null ? java.util.List.of() : java.util.List.of(main.getComponents());
+        java.util.List<String> names = new java.util.ArrayList<>();
+        boolean borrowed = false;
+        java.util.List<String> file = java.util.List.of();
+        for (java.awt.Component c : burger.getMenuComponents()) {
+            if (c instanceof javax.swing.JMenu) {
+                javax.swing.JMenu m = (javax.swing.JMenu) c;
+                names.add(m.getText());
+                borrowed |= mains.contains(m);
+                if ("File".equals(m.getText())) {
+                    for (javax.swing.event.MenuListener l : m.getMenuListeners()) {
+                        l.menuSelected(new javax.swing.event.MenuEvent(m));
+                    }
+                    file = io.github.chris2011.netbeans.plugins.vscodelook.menu.LayerMenus.texts(m);
+                }
+            }
+        }
+        return "menus=" + names + " borrowed=" + borrowed + " file=" + file;
+    }
+
     // ---- side bar of this window -------------------------------------------------------------------
 
     String shownView() {
@@ -415,43 +404,37 @@ final class ProjectFrame implements ActivityHost {
 
     // ---- ActivityHost --------------------------------------------------------------------------------
 
+    /** The view of this window for an item: its own view, or ours instead of NetBeans' Debugging window. */
+    private static String viewOf(ActivityItem item) {
+        return item.viewId != null ? item.viewId : DEBUGGING.equals(item.windowId) ? DebugView.ID : null;
+    }
+
+    /** NetBeans' Debugging window: here the view {@link DebugView} of this window. */
+    private static final String DEBUGGING = "debuggingView";
+
+    /** NetBeans' other windows exist once, in the main window: not here (nothing of it moves in). */
+    @Override
+    public boolean offers(ActivityItem item) {
+        return item.windowId == null || DEBUGGING.equals(item.windowId);
+    }
+
     @Override
     public boolean isActive(ActivityItem item) {
-        if (item.viewId != null) {
-            return views.shows(item.viewId);
-        }
-        TopComponent tc = item.windowId == null ? null : Windows.opened(item.windowId);
-        Mode panel = WindowManager.getDefault().findMode(mode.getName() + ProjectWindows.PANEL);
-        return tc != null && tc.isShowing() && panel != null && WindowManager.getDefault().findMode(tc) == panel;
+        String view = viewOf(item);
+        return view != null && views.shows(view);
     }
 
     @Override
     public void activate(ActivityItem item, Object source) {
-        if (item.viewId != null) {
-            if (views.shows(item.viewId)) {
-                views.hide(item.viewId);
-                shownChanged();
-            } else {
-                show(item.viewId);
-            }
-            return;
+        String view = viewOf(item);
+        if (view == null) {
+            ActivityBar.runAction(item, source);
+        } else if (views.shows(view)) {
+            views.hide(view);
+            shownChanged();
+        } else {
+            show(view);
         }
-        if (item.windowId != null) {
-            TopComponent tc = Windows.opened(item.windowId);
-            if (tc != null && isActive(item)) {
-                ProjectWindows.sendHome(tc); // second click: back where it lives in the main window
-                return;
-            }
-            if (tc == null) {
-                tc = Windows.finder.apply(item.windowId);
-            }
-            if (tc != null) {
-                ProjectWindows.bringInto(tc, ProjectWindows.panelFor(mode)); // into this window's panel
-                attachPanel();
-                return;
-            }
-        }
-        ActivityBar.runAction(item, source);
     }
 
     @Override

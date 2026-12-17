@@ -6,7 +6,7 @@ import java.awt.KeyboardFocusManager;
 import java.awt.Window;
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Collection;
+import java.util.Set;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import javax.swing.event.ChangeListener;
@@ -16,8 +16,8 @@ import org.openide.filesystems.FileUtil;
 import org.openide.util.ChangeSupport;
 
 /**
- * The projects one window works with (SPEC.md 3): a project window only its own project, the main window every open
- * project without a window of its own. Explorer, Search, Source Control, the palette and new terminals ask their
+ * The projects one window works with (SPEC.md 3): a project window its own projects (none in a new empty window), the
+ * main window every open project that is in no other window. Explorer, Search, Source Control, the palette and new terminals ask their
  * window's scope instead of NetBeans' list of open projects, which is one for the whole IDE.
  */
 public final class ProjectScope {
@@ -26,11 +26,16 @@ public final class ProjectScope {
     public static final ProjectScope MAIN = new ProjectScope(null);
     private static final ChangeSupport CHANGES = new ChangeSupport(ProjectScope.class);
 
-    /** Project folder of the window, null: the main window. */
-    private final File dir;
+    /** Mode of the window ({@link ProjectWindows}), null: the main window. */
+    final String mode;
 
-    ProjectScope(File dir) {
-        this.dir = dir;
+    ProjectScope(String mode) {
+        this.mode = mode;
+    }
+
+    /** The project folders of this window; for the main window: those in no other window are not listed. Any thread. */
+    private Set<File> dirs() {
+        return ProjectWindows.dirsOf(mode);
     }
 
     /** The scope of the window {@code c} is in (or whose dialog or panel it is in). Call on the EDT. */
@@ -48,10 +53,10 @@ public final class ProjectScope {
     /** The open projects of this window, in NetBeans' order. Any thread. */
     public Project[] projects() {
         List<Project> out = new ArrayList<>();
-        Collection<File> windows = ProjectWindows.windows().values();
+        Set<File> own = mode == null ? ProjectWindows.allDirs() : dirs();
         for (Project p : OpenProjects.getDefault().getOpenProjects()) {
             File f = FileUtil.toFile(p.getProjectDirectory());
-            if (dir != null ? dir.equals(f) : f == null || !windows.contains(f)) {
+            if (mode != null ? own.contains(f) : f == null || !own.contains(f)) {
                 out.add(p);
             }
         }
@@ -72,10 +77,10 @@ public final class ProjectScope {
 
     /** A file of this window: of its projects; files of no window (no project, libraries) belong to the main window. */
     public boolean contains(File file) {
-        if (dir != null) {
-            return under(dir, file);
+        if (mode != null) {
+            return dirs().stream().anyMatch(d -> under(d, file));
         }
-        if (ProjectWindows.windows().values().stream().noneMatch(d -> under(d, file))) {
+        if (ProjectWindows.allDirs().stream().noneMatch(d -> under(d, file))) {
             return true;
         }
         for (Project p : projects()) { // a parent project open in the main window keeps its modules' files
