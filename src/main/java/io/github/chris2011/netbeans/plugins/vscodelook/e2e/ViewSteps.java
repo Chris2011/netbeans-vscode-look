@@ -32,6 +32,23 @@ public final class ViewSteps extends E2ESupport {
         if (!shape.startsWith("Folder ") || !shape.matches("(?s)Folder \\d+  .*")) {
             throw new AssertionError("results: " + shape);
         }
+        // a folder opened by the user stays where it is: the tree does not scroll it to the top
+        boolean scrolls = onEdt(() -> {
+            java.util.Deque<java.awt.Component> todo = new java.util.ArrayDeque<>(List.of(view));
+            while (!todo.isEmpty()) {
+                java.awt.Component c = todo.pop();
+                if (c instanceof javax.swing.JTree) {
+                    return ((javax.swing.JTree) c).getScrollsOnExpand();
+                }
+                if (c instanceof java.awt.Container) {
+                    todo.addAll(List.of(((java.awt.Container) c).getComponents()));
+                }
+            }
+            return true;
+        });
+        if (scrolls) {
+            throw new AssertionError("the result tree scrolls an opened folder to the top");
+        }
         return true;
     }
 

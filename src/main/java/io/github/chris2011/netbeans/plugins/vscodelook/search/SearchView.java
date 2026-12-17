@@ -109,6 +109,7 @@ public final class SearchView extends JPanel {
             tree.setRowHeight(22);
         }
         tree.setLargeModel(true); // with rows of one height nothing has to be measured: up to 10,000 of them
+        tree.setScrollsOnExpand(false); // an opened folder stays where it was clicked
         tree.addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
