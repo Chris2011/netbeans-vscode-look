@@ -6,6 +6,11 @@ package io.github.chris2011.netbeans.plugins.vscodelook.activitybar;
  */
 public interface ActivityHost {
 
+    /** The item is in this window's bar (NetBeans' windows that exist once may not be). */
+    default boolean offers(ActivityItem item) {
+        return true;
+    }
+
     /** The item's view or window is shown in this window. */
     boolean isActive(ActivityItem item);
 

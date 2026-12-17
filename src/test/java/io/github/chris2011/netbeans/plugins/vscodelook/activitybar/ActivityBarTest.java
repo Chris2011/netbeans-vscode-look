@@ -53,6 +53,68 @@ public class ActivityBarTest {
         });
     }
 
+    @Test
+    public void aBarOfAnotherWindowLeavesOutWhatItDoesNotOfferAndKeepsTheirPlaces() throws Exception {
+        Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            ActivityBar bar = new ActivityBar(new ActivityHost() {
+                @Override
+                public boolean offers(ActivityItem item) {
+                    return item.windowId == null;
+                }
+
+                @Override
+                public boolean isActive(ActivityItem item) {
+                    return false;
+                }
+
+                @Override
+                public void activate(ActivityItem item, Object source) {
+                }
+
+                @Override
+                public int badge(ActivityItem item) {
+                    return 0;
+                }
+
+                @Override
+                public boolean isShowing(String view) {
+                    return false;
+                }
+
+                @Override
+                public void show(String view) {
+                }
+
+                @Override
+                public void searchFor(String text) {
+                }
+
+                @Override
+                public void searchIn(String include) {
+                }
+
+                @Override
+                public io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalPanel terminal() {
+                    return null;
+                }
+
+                @Override
+                public void select(org.openide.nodes.Node[] nodes) {
+                }
+            });
+            try {
+                assertTrue(bar.topNames().toString(), bar.topNames().contains("Explorer") && !bar.topNames().contains("Navigator"));
+                List<String> all = new ArrayList<>();
+                ActivityBar.ordered(ActivityBar.items(), io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.itemOrder())
+                        .forEach(i -> all.add(i.icon));
+                assertEquals("nothing dragged: the order of all items", all, bar.topOrder());
+            } finally {
+                bar.dispose();
+            }
+        });
+    }
+
     private static void collectTabs(Container c, List<JComponent> out) {
         for (Component child : c.getComponents()) {
             if (child instanceof JComponent && ((JComponent) child).getToolTipText() != null) {

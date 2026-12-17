@@ -85,7 +85,7 @@ public final class ActivityBar extends JPanel {
             }
             for (ActivityBar bar : bars) {
                 bar.top.removeAll();
-                fill(bar.top, ordered(items(), Settings.itemOrder()));
+                bar.fill(bar.top, ordered(items(), Settings.itemOrder()));
                 bar.top.revalidate();
                 bar.top.repaint();
             }
@@ -211,19 +211,40 @@ public final class ActivityBar extends JPanel {
         return sorted;
     }
 
-    private static void fill(JPanel column, List<ActivityItem> items) {
+    private void fill(JPanel column, List<ActivityItem> items) {
         for (ActivityItem item : items) {
-            column.add(new ActivityTab(item));
+            if (host == null || host.offers(item)) {
+                column.add(new ActivityTab(item));
+            }
         }
     }
 
-    /** Current order of the top items (icon names), as shown. */
+    /**
+     * Order of all top items (icon names) after a drag in this bar: as shown, items this bar does not offer where they
+     * were.
+     */
     public List<String> topOrder() {
-        List<String> order = new ArrayList<>();
+        List<String> shown = new ArrayList<>();
         for (Component c : top.getComponents()) {
-            order.add(((ActivityTab) c).item.icon);
+            shown.add(((ActivityTab) c).item.icon);
+        }
+        List<String> order = new ArrayList<>(shown);
+        List<ActivityItem> all = ordered(items(), Settings.itemOrder());
+        for (int i = 0; i < all.size(); i++) {
+            if (!shown.contains(all.get(i).icon)) {
+                order.add(Math.min(i, order.size()), all.get(i).icon);
+            }
         }
         return order;
+    }
+
+    /** Names of the top items as shown (E2E). */
+    public List<String> topNames() {
+        List<String> names = new ArrayList<>();
+        for (Component c : top.getComponents()) {
+            names.add(((ActivityTab) c).item.name);
+        }
+        return names;
     }
 
     /** Drag &amp; drop: moves {@code tab} to the slot under {@code y} (in top-column coordinates). */
