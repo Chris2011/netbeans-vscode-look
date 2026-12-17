@@ -628,6 +628,14 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   Suche, die nicht abbricht (Java-Index während NetBeans scannt, aus Shift Shift oder Ctrl+I), hielt die Kommandos auf.
   Suchen laufen jetzt nebeneinander, die nächste unterbricht die letzte (`PaletteQueueTest`).
 - [x] **„Add to Workspace“** statt „Add to This Window“.
+- [x] **Options-Suche springt zum Treffer**: zeigt die erste Seite, die selbst passt (nicht nur ihre Kategorie), öffnet
+  dort den Tab mit dem Treffer, scrollt hin und markiert alle Beschriftungen, Checkboxen, Buttons und Rahmentitel mit
+  allen Suchwörtern (`PageMarks`, ein `JLayer` über der Seite). Suche startet nach 250 ms Tipp-Pause.
+- [x] **Behoben: IDE fror beim Öffnen von Dokumenten ein** (bis 43 s, z. B. Markdown, Editor leer): Das Fenster eines
+  Dokuments wurde über NetBeans' Projekt-Abfrage auf dem EDT bestimmt, die wartet, solange Projekte laden. Jetzt nur über
+  die Pfade der Projektordner. E2E nimmt EDT-Proben beim Öffnen und schlägt fehl, wenn unser Code den EDT hält.
+  Die joni-Exception bei Markdown kommt aus der Grammatik von TextMate Languages (`(?<=_\1)`: Rückverweis im
+  Lookbehind, kann joni nicht) und ist davon unabhängig.
 - [ ] **Grenzen ohne Kernmodule** (NetBeans' `core.windows`, `gsf.testrunner.ui`, Navigator):
   - Minimiert man das Hauptfenster, blendet NetBeans alle schwebenden Fenster aus (`ViewHierarchy.changeStateOfSeparateViews`),
     also auch Projekt-Fenster.
