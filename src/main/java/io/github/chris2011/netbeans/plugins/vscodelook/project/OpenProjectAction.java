@@ -34,7 +34,7 @@ import org.openide.windows.WindowManager;
     "CTL_OpenProject=&Open Project...",
     "TTL_OpenProject=Open Project",
     "BTN_ThisWindow=This Window",
-    "BTN_AddToThisWindow=Add to This Window",
+    "BTN_AddToThisWindow=Add to Workspace",
     "BTN_NewWindow=New Window",
     "# {0} - folder",
     "MSG_NotAProject=Not a NetBeans project: {0}"
