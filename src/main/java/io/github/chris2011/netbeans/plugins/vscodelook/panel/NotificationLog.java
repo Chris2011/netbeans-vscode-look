@@ -1,7 +1,7 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.panel;
 
 import java.awt.event.ActionListener;
-import java.time.LocalTime;
+import java.util.Calendar;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import javax.swing.Icon;
@@ -30,14 +30,31 @@ public final class NotificationLog extends NotificationDisplayer {
         final Icon icon;
         final String text;
         final ActionListener action;
-        final LocalTime time = LocalTime.now();
+        final Priority priority;
+        final Category category;
+        final Calendar created = Calendar.getInstance();
+        private volatile boolean read;
         private Notification original;
 
-        Entry(String title, Icon icon, String text, ActionListener action) {
+        Entry(String title, Icon icon, String text, ActionListener action, Priority priority, Category category) {
             this.title = title == null ? "" : title;
             this.icon = icon;
             this.text = text == null ? "" : text;
             this.action = action;
+            this.priority = priority == null ? Priority.NORMAL : priority;
+            this.category = category == null ? Category.INFO : category;
+        }
+
+        /** Seen in the Notifications of a window (shown in bold until then). */
+        public boolean isRead() {
+            return read;
+        }
+
+        public void markAsRead(boolean read) {
+            if (this.read != read) {
+                this.read = read;
+                CHANGES.fireChange();
+            }
         }
 
         @Override
@@ -64,6 +81,16 @@ public final class NotificationLog extends NotificationDisplayer {
         CHANGES.removeChangeListener(l);
     }
 
+    /** The category of that name; Info when there is none. */
+    private static Category category(String name) {
+        for (Category c : Category.getCategories()) {
+            if (c.getName().equals(name)) {
+                return c;
+            }
+        }
+        return Category.INFO;
+    }
+
     /** NetBeans' displayer behind this one; null when there is none (tests). */
     private static NotificationDisplayer next() {
         for (NotificationDisplayer d : Lookup.getDefault().lookupAll(NotificationDisplayer.class)) {
@@ -87,7 +114,7 @@ public final class NotificationLog extends NotificationDisplayer {
     @Override
     public Notification notify(String title, Icon icon, String detailsText, ActionListener detailsAction, Priority priority) {
         NotificationDisplayer d = next();
-        return add(new Entry(title, icon, detailsText, detailsAction),
+        return add(new Entry(title, icon, detailsText, detailsAction, priority, null),
                 d == null ? null : d.notify(title, icon, detailsText, detailsAction, priority));
     }
 
@@ -95,7 +122,7 @@ public final class NotificationLog extends NotificationDisplayer {
     public Notification notify(String title, Icon icon, String detailsText, ActionListener detailsAction, Priority priority,
             Category category) {
         NotificationDisplayer d = next();
-        return add(new Entry(title, icon, detailsText, detailsAction),
+        return add(new Entry(title, icon, detailsText, detailsAction, priority, category),
                 d == null ? null : d.notify(title, icon, detailsText, detailsAction, priority, category));
     }
 
@@ -103,7 +130,7 @@ public final class NotificationLog extends NotificationDisplayer {
     public Notification notify(String title, Icon icon, String detailsText, ActionListener detailsAction, Priority priority,
             String categoryName) {
         NotificationDisplayer d = next();
-        return add(new Entry(title, icon, detailsText, detailsAction),
+        return add(new Entry(title, icon, detailsText, detailsAction, priority, category(categoryName)),
                 d == null ? null : d.notify(title, icon, detailsText, detailsAction, priority, categoryName));
     }
 
@@ -112,7 +139,7 @@ public final class NotificationLog extends NotificationDisplayer {
     @Override
     public Notification notify(String title, Icon icon, JComponent balloonDetails, JComponent popupDetails, Priority priority) {
         NotificationDisplayer d = next();
-        return add(new Entry(title, icon, null, null),
+        return add(new Entry(title, icon, null, null, priority, null),
                 d == null ? null : d.notify(title, icon, balloonDetails, popupDetails, priority));
     }
 
@@ -120,7 +147,7 @@ public final class NotificationLog extends NotificationDisplayer {
     public Notification notify(String title, Icon icon, JComponent balloonDetails, JComponent popupDetails, Priority priority,
             Category category) {
         NotificationDisplayer d = next();
-        return add(new Entry(title, icon, null, null),
+        return add(new Entry(title, icon, null, null, priority, category),
                 d == null ? null : d.notify(title, icon, balloonDetails, popupDetails, priority, category));
     }
 
@@ -128,7 +155,7 @@ public final class NotificationLog extends NotificationDisplayer {
     public Notification notify(String title, Icon icon, JComponent balloonDetails, JComponent popupDetails, Priority priority,
             String categoryName) {
         NotificationDisplayer d = next();
-        return add(new Entry(title, icon, null, null),
+        return add(new Entry(title, icon, null, null, priority, category(categoryName)),
                 d == null ? null : d.notify(title, icon, balloonDetails, popupDetails, priority, categoryName));
     }
 }

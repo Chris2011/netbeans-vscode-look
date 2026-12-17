@@ -150,6 +150,9 @@ dependencies {
     compileOnly "org.netbeans.api:org-netbeans-api-progress:${moduleNetbeansVersion}"
     // ViewFactory (debugger views for the Run and Debug view), from the local installation like the SVG loader
     compileOnly fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-netbeans-spi-debugger-ui.jar"])
+    // ETable (Notifications of a project window, like NetBeans' own), also for the tests that make the window's panels
+    compileOnly fileTree(dir: netbeansInstallDir, includes: ["platform/modules/org-netbeans-swing-outline.jar"])
+    testImplementation fileTree(dir: netbeansInstallDir, includes: ["platform/modules/org-netbeans-swing-outline.jar"])
     compileOnly "org.netbeans.api:org-netbeans-modules-editor-lib2:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-netbeans-modules-java-source-base:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-netbeans-modules-java-sourceui:${moduleNetbeansVersion}"
