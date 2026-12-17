@@ -25,7 +25,22 @@ import org.openide.windows.WindowManager;
  */
 public final class BurgerMenu extends JMenu {
 
+    /** A window of its own (project window): menus made from the layer ({@link LayerMenus}), nothing borrowed. */
+    private final boolean own;
+
     public BurgerMenu() {
+        this(false);
+    }
+
+    /** The burger of a project window: always shown (it has no other menus), with menus of its own. */
+    public static BurgerMenu ofOwnMenus() {
+        BurgerMenu b = new BurgerMenu(true);
+        b.setVisible(true);
+        return b;
+    }
+
+    private BurgerMenu(boolean own) {
+        this.own = own;
         setIcon(ActivityIcons.text("menu", 20));
         setToolTipText("Application Menu");
         setVisible(Settings.burgerMenu());
@@ -50,10 +65,7 @@ public final class BurgerMenu extends JMenu {
     /** Menus borrowed from the menu bar while this button is open. */
     private final java.util.List<JMenu> borrowed = new java.util.ArrayList<>();
 
-    /**
-     * The menu bar whose menus this button shows: the main window's (also for the burger of a project window, which
-     * has no NetBeans menus of its own), else the bar it sits in (tests).
-     */
+    /** The menu bar whose menus this button shows: the main window's, else the bar it sits in (tests). */
     private JMenuBar source() {
         JMenuBar main = Mode.mainMenuBar();
         return main != null ? main : getParent() instanceof JMenuBar ? (JMenuBar) getParent() : null;
@@ -61,6 +73,11 @@ public final class BurgerMenu extends JMenu {
 
     /** Moves the menu bar's menus (NetBeans' lazy menus) into this button. */
     public void fill() {
+        if (own) {
+            removeAll();
+            LayerMenus.create().forEach(this::add);
+            return;
+        }
         restore();
         JMenuBar bar = source();
         if (bar == null) {
