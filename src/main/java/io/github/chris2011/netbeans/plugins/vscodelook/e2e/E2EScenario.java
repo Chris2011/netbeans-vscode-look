@@ -112,6 +112,7 @@ public final class E2EScenario {
             step("open project: asks this window, add or new window", lifecycleSteps::asksWhereToOpen);
             step("open project in a new window of the same instance: own window, its documents go there", lifecycleSteps::openInProjectWindow);
             step("open project: added to this window", lifecycleSteps::addToThisWindow);
+            step("new window (Ctrl+Shift+Alt+N): start page, projects open there", lifecycleSteps::newEmptyWindow);
             step("window commands: Ctrl+1, 2, 3, 5 open our sections with room", sideBarSteps::windowShortcuts);
             step("window commands: Select in Projects and Files", sideBarSteps::selectIn);
             step("window commands: right click on the free area shows the Projects menu", sideBarSteps::freeAreaMenu);

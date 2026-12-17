@@ -86,7 +86,10 @@ final class ProjectLayout extends JPanel {
     private final JSplitPane horizontal = split(JSplitPane.HORIZONTAL_SPLIT);
     private final CardLayout cards = new CardLayout();
     private final JPanel editors = new JPanel(cards);
+    /** The editor area without files: the shortcuts, or the start page in a window without projects. */
+    private final JPanel empty = new JPanel(new java.awt.GridBagLayout());
     private boolean files;
+    private boolean start;
     /** Where a dragged tab would go. */
     private Rectangle drop;
     /** Told when an area is shown or hidden (the buttons in the title bar). */
@@ -122,7 +125,6 @@ final class ProjectLayout extends JPanel {
             }
         });
 
-        JPanel empty = new JPanel(new java.awt.GridBagLayout());
         empty.setBackground(Colors.color("Nb.EmptyEditorArea.background", "#1F1F1F", "#FFFFFF"));
         empty.add(EmptyEditor.hints());
         JPanel card = new JPanel(new BorderLayout());
@@ -175,6 +177,18 @@ final class ProjectLayout extends JPanel {
 
     boolean showsFiles() {
         return files;
+    }
+
+    /** Without files: the start page (window without projects) or the shortcuts. */
+    void showStart(boolean startPage) {
+        if (startPage == start && empty.getComponentCount() > 0) {
+            return;
+        }
+        start = startPage;
+        empty.removeAll();
+        empty.add(startPage ? new StartPage() : EmptyEditor.hints());
+        empty.revalidate();
+        empty.repaint();
     }
 
     // ---- areas ---------------------------------------------------------------------------------------
@@ -285,7 +299,7 @@ final class ProjectLayout extends JPanel {
 
     /** Areas with their tabs (E2E): "empty editor; BOTTOM Output, Terminal; RIGHT Notifications". */
     String report() {
-        StringBuilder sb = new StringBuilder(files ? "files" : "empty editor");
+        StringBuilder sb = new StringBuilder(files ? "files" : start ? "start page" : "empty editor");
         areas.forEach((p, a) -> {
             List<String> titles = new ArrayList<>();
             for (int i = 0; i < a.tabs.getTabCount(); i++) {
