@@ -80,7 +80,12 @@ public final class ViewSteps extends E2ESupport {
             for (java.util.Map.Entry<Thread, StackTraceElement[]> t : Thread.getAllStackTraces().entrySet()) {
                 if (t.getKey().getName().startsWith("AWT-EventQueue") && t.getValue().length > 0) {
                     samples++;
-                    StackTraceElement[] st = t.getValue();
+                    StackTraceElement[] all = t.getValue();
+                    int loop = 0; // only what runs for the current event: below a nested event loop (a modal dialog) it waits
+                    while (loop < all.length && !all[loop].getClassName().equals("java.awt.EventDispatchThread")) {
+                        loop++;
+                    }
+                    StackTraceElement[] st = java.util.Arrays.copyOf(all, loop);
                     String top = "";
                     for (int i = 0; i < Math.min(st.length, 40) && top.isEmpty(); i++) {
                         String c = st[i].getClassName();
@@ -91,7 +96,7 @@ public final class ViewSteps extends E2ESupport {
                             top = c + "." + st[i].getMethodName();
                         }
                     }
-                    tops.merge(top, 1, Integer::sum);
+                    tops.merge(top.isEmpty() ? "(waiting for events)" : top, 1, Integer::sum);
                     for (StackTraceElement e : st) {
                         if (e.getClassName().startsWith("io.github.chris2011.netbeans.plugins.vscodelook")
                                 && !e.getClassName().contains(".e2e.") && !e.getClassName().endsWith("SubMenuReturn")) {
@@ -127,6 +132,14 @@ public final class ViewSteps extends E2ESupport {
             return null;
         });
         int oursHeld = ours.values().stream().mapToInt(Integer::intValue).sum();
+        onEdt(() -> { // a dialog the file brought up (NetBeans' exception report) would block the next steps
+            for (java.awt.Window w : java.awt.Window.getWindows()) {
+                if (w instanceof java.awt.Dialog && w.isShowing() && ((java.awt.Dialog) w).isModal()) {
+                    w.dispatchEvent(new java.awt.event.WindowEvent(w, java.awt.event.WindowEvent.WINDOW_CLOSING));
+                }
+            }
+            return null;
+        });
         if (oursHeld > Math.max(3, samples / 10)) { // NetBeans' own waits (multitabs, project lock) are not ours to judge
             throw new AssertionError("our code held the EDT in " + oursHeld + " of " + samples + " samples; longest wait "
                     + worst + " ms; " + held);
