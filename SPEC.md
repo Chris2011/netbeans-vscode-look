@@ -489,7 +489,7 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
 - [x] **Rechtsklick auf die freie Fläche**: in Projects und Files das Menü von NetBeans' Projects-Fenster
   (`ProjectsTabActions`: New/Open Project, Recent, Groups, ...), in Favorites das von NetBeans' Favorites. „Collapse All“
   wirkt auf unseren Baum.
-- [x] **Projekt hinzufügen**: „Open Project“ fragt jetzt This Window / Add to This Window / New Window (auch als
+- [x] **Projekt hinzufügen**: „Open Project“ fragt jetzt This Window / Add to Workspace / New Window (auch als
   Einstellung). Hinzufügen gibt es nur im Hauptfenster; ein Projekt-Fenster gehört zu genau einem Projekt.
 - [ ] „Synchronize Editor with Views“ wirkt nur auf NetBeans' eigene Fenster, nicht auf unsere Bäume.
 
@@ -613,6 +613,21 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 - [x] **Bäume flacher**: `Tree.leftChildIndent = 2` (10 statt 13 px je Ebene). `rightChildIndent` (Pfeilmitte bis Icon)
   bleibt 6, sonst läge der Pfeil auf dem Icon. Theme `VERSION = "14"`.
 - [x] **Suche**: ein aufgeklappter Ordner bleibt, wo er ist (`setScrollsOnExpand(false)`), statt nach oben zu rücken.
+- [x] **Menüleiste 1:1 wie im Hauptfenster**: die Einträge von `Menu/` in derselben Reihenfolge, je Fenster neu
+  gebaut (Burger, Menüs, Suchfeld, Knöpfe anderer Plugins), mit derselben Einstellung für das kompakte Menü; ändert man
+  sie, folgt das Fenster. E2E vergleicht Menünamen und die Einträge von File mit dem Hauptfenster.
+- [x] **Fenster aus dem Projekt-Fenster docken dort an** (z. B. GitLogBeans): Ein NetBeans-Fenster mit Öffnen-Aktion
+  (`TopComponent.openAction`, Layer-Attribut `component` als `newvalue`) bekommt je Projekt-Fenster eine eigene Instanz
+  mit der ID „preferredID@Fenster“ (Menü, Palette, Tastenkürzel); NetBeans' Instanz bleibt im Hauptfenster. Fenster, die
+  ein Plugin für den Anlass neu macht (Diff, Log, …), docken im Projekt-Fenster an. Fenster, die es nur einmal gibt
+  (Fabrikmethode statt `newvalue`), bleiben im Hauptfenster.
+- [x] **Notifications wie im Hauptfenster** (`NotificationsView`): Tabelle mit Priority, Message, Date Created, Category
+  (ungelesen fett, neueste oben), Details rechts, Quick Filter und Kategorie-Filter links, NetBeans' Kontextmenü.
+  `MenuToggleButton` aus Apache NetBeans übernommen (Apache License 2.0).
+- [x] **Ctrl+Shift+P zeigte manchmal keine Kommandos.** Ursache: Die Palette suchte nacheinander auf einem Thread; eine
+  Suche, die nicht abbricht (Java-Index während NetBeans scannt, aus Shift Shift oder Ctrl+I), hielt die Kommandos auf.
+  Suchen laufen jetzt nebeneinander, die nächste unterbricht die letzte (`PaletteQueueTest`).
+- [x] **„Add to Workspace“** statt „Add to This Window“.
 - [ ] **Grenzen ohne Kernmodule** (NetBeans' `core.windows`, `gsf.testrunner.ui`, Navigator):
   - Minimiert man das Hauptfenster, blendet NetBeans alle schwebenden Fenster aus (`ViewHierarchy.changeStateOfSeparateViews`),
     also auch Projekt-Fenster.
