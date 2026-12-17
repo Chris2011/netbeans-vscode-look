@@ -11,20 +11,17 @@ import javax.swing.JMenuItem;
 import javax.swing.event.MenuEvent;
 import javax.swing.event.MenuListener;
 import org.netbeans.api.project.Project;
-import org.netbeans.modules.project.ui.api.RecentProjects;
-import org.netbeans.modules.project.ui.api.UnloadedProjectInformation;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.awt.ActionID;
 import org.openide.awt.ActionRegistration;
 import org.openide.util.NbBundle.Messages;
-import org.openide.util.Utilities;
 import org.openide.util.actions.Presenter;
 
 /**
  * File › Open Recent Project with the same question as Open Project: this window or a new window (SPEC.md 3).
- * Replaces NetBeans' entry through the layer (same file names, the original is hidden); the list comes from the
- * public {@link RecentProjects} API.
+ * Replaces NetBeans' entry through the layer (same file names, the original is hidden); the list is this plugin's own
+ * ({@link RecentList}).
  */
 @ActionID(category = "Project", id = "io.github.chris2011.netbeans.plugins.vscodelook.OpenRecentProjectAction")
 @ActionRegistration(displayName = "#CTL_OpenRecentProject", lazy = false)
@@ -54,7 +51,7 @@ public final class OpenRecentProjectAction extends AbstractAction implements Pre
         menu.addMenuListener(new MenuListener() {
             @Override
             public void menuSelected(MenuEvent e) {
-                fill(menu, RecentProjects.getDefault().getRecentProjectInformation());
+                fill(menu, RecentList.entries());
             }
 
             @Override
@@ -74,7 +71,7 @@ public final class OpenRecentProjectAction extends AbstractAction implements Pre
     }
 
     /** One item per recent project; a click opens it like Open Project (asking this/new window). */
-    static void fill(JMenu menu, List<UnloadedProjectInformation> recent) {
+    static void fill(JMenu menu, List<RecentList.Entry> recent) {
         menu.removeAll();
         if (recent.isEmpty()) {
             JMenuItem none = new JMenuItem(Bundle.LBL_NoRecentProjects());
@@ -82,16 +79,17 @@ public final class OpenRecentProjectAction extends AbstractAction implements Pre
             menu.add(none);
             return;
         }
-        for (UnloadedProjectInformation info : recent) {
-            JMenuItem item = new JMenuItem(info.getDisplayName(), info.getIcon());
+        for (RecentList.Entry info : recent) {
+            JMenuItem item = new JMenuItem(info.name);
+            item.setToolTipText(info.dir.getPath());
             item.addActionListener(e -> open(info));
             menu.add(item);
         }
     }
 
-    static void open(UnloadedProjectInformation info) {
+    static void open(RecentList.Entry info) {
         try {
-            File dir = Utilities.toFile(info.getURL().toURI());
+            File dir = info.dir;
             Project project = OpenProjectAction.findProject(dir);
             if (project == null) {
                 DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
@@ -100,7 +98,7 @@ public final class OpenRecentProjectAction extends AbstractAction implements Pre
             }
             OpenProjectAction.open(project, dir);
         } catch (Exception ex) {
-            LOG.log(Level.WARNING, "Could not open recent project " + info.getURL(), ex);
+            LOG.log(Level.WARNING, "Could not open recent project " + info.dir, ex);
         }
     }
 }
