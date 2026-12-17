@@ -151,14 +151,10 @@ final class ProjectFrame implements ActivityHost {
             ActivityBar.LOG.warning("Project window has no free BorderLayout.WEST slot; no activity bar there");
             return false;
         }
-        // menu bar: burger (menus of its own) and the search box; the palette opens over this window
-        JMenuBar menus = new JMenuBar();
-        BurgerMenu burger = BurgerMenu.ofOwnMenus();
-        menus.add(burger);
-        ProjectToolBar.menuBarExtras().forEach(menus::add);
-        menus.add(new PaletteSearchBox());
-        layoutButtons(menus);
-        rpc.getRootPane().setJMenuBar(menus);
+        // menu bar as the main window's, made anew; the palette opens over this window
+        buildMenuBar();
+        io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().addPreferenceChangeListener(burgerOption);
+        rpc.getRootPane().setJMenuBar(menuBar);
         rpc.getRootPane().putClientProperty("JRootPane.titleBarShowTitle", false); // as in the main window
         JComponent tools = ProjectToolBar.create(scope);
         if (tools != null && ((BorderLayout) content.getLayout()).getLayoutComponent(BorderLayout.NORTH) == null) {
@@ -250,6 +246,22 @@ final class ProjectFrame implements ActivityHost {
         return true;
     }
 
+    private final JMenuBar menuBar = new JMenuBar();
+    /** The compact-menu option changed: this window follows the main window. */
+    private final java.util.prefs.PreferenceChangeListener burgerOption = e -> {
+        if (io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.BURGER_MENU.equals(e.getKey())) {
+            SwingUtilities.invokeLater(this::buildMenuBar);
+        }
+    };
+
+    private void buildMenuBar() {
+        menuBar.removeAll();
+        ProjectToolBar.fillMenuBar(menuBar, def -> ProjectWindows.ownOpenAction(def, mode));
+        layoutButtons(menuBar);
+        menuBar.revalidate();
+        menuBar.repaint();
+    }
+
     /** Right of the search box, as in VS Code: show or hide the side bar, the panel and the right panel. */
     private void layoutButtons(JMenuBar menus) {
         sideButton = toggle("layout-left", "Toggle Side Bar", () -> {
@@ -304,6 +316,11 @@ final class ProjectFrame implements ActivityHost {
 
     private void disposeFrame() {
         disposed = true;
+        try {
+            io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().removePreferenceChangeListener(burgerOption);
+        } catch (IllegalArgumentException ex) {
+            // not added: the frame was never set up
+        }
         FRAMES.remove(window);
         bar.dispose();
         status.dispose();
@@ -378,7 +395,25 @@ final class ProjectFrame implements ActivityHost {
                 }
             }
         }
-        return "menus=" + names + " borrowed=" + borrowed + " file=" + file;
+        // the main window's menus, in the same order, and its File menu (NetBeans builds a menu when its popup is asked)
+        java.util.List<String> mainNames = new java.util.ArrayList<>();
+        java.util.List<String> mainFile = java.util.List.of();
+        for (java.awt.Component c : mains) {
+            if (c instanceof javax.swing.JMenu && !(c instanceof BurgerMenu)) {
+                javax.swing.JMenu m = (javax.swing.JMenu) c;
+                mainNames.add(m.getText());
+                if ("File".equals(m.getText())) {
+                    m.getPopupMenu();
+                    for (javax.swing.event.MenuListener l : m.getMenuListeners()) {
+                        l.menuSelected(new javax.swing.event.MenuEvent(m));
+                    }
+                    mainFile = io.github.chris2011.netbeans.plugins.vscodelook.menu.LayerMenus.texts(m);
+                }
+            }
+        }
+        return "menus=" + names + " borrowed=" + borrowed + " file=" + file
+                + (names.equals(mainNames) ? " sameMenus" : " main menus=" + mainNames)
+                + (file.equals(mainFile) ? " sameFile" : " main file=" + mainFile);
     }
 
     // ---- side bar of this window -------------------------------------------------------------------

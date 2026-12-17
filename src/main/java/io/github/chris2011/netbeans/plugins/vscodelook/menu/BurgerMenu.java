@@ -27,20 +27,20 @@ public final class BurgerMenu extends JMenu {
 
     /** A window of its own (project window): menus made from the layer ({@link LayerMenus}), nothing borrowed. */
     private final boolean own;
+    private final LayerMenus.OwnActions override;
 
     public BurgerMenu() {
-        this(false);
+        this(false, null);
     }
 
-    /** The burger of a project window: always shown (it has no other menus), with menus of its own. */
-    public static BurgerMenu ofOwnMenus() {
-        BurgerMenu b = new BurgerMenu(true);
-        b.setVisible(true);
-        return b;
+    /** The burger of a project window, with menus of its own; {@code override} gives the window's own actions. */
+    public static BurgerMenu ofOwnMenus(LayerMenus.OwnActions override) {
+        return new BurgerMenu(true, override);
     }
 
-    private BurgerMenu(boolean own) {
+    private BurgerMenu(boolean own, LayerMenus.OwnActions override) {
         this.own = own;
+        this.override = override;
         setIcon(ActivityIcons.text("menu", 20));
         setToolTipText("Application Menu");
         setVisible(Settings.burgerMenu());
@@ -75,7 +75,7 @@ public final class BurgerMenu extends JMenu {
     public void fill() {
         if (own) {
             removeAll();
-            LayerMenus.create().forEach(this::add);
+            LayerMenus.create(override).forEach(this::add);
             return;
         }
         restore();

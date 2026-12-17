@@ -38,29 +38,37 @@ public final class LayerMenus {
     private LayerMenus() {
     }
 
+    /**
+     * The window's own action for an entry, or null for the entry's own: gets the file that defines the action (the
+     * original of a shadow).
+     */
+    public interface OwnActions extends java.util.function.Function<FileObject, Action> {
+    }
+
     /** The menus of the menu bar (File, Edit, ...); the bar's other entries (buttons, search box) are not menus. */
-    public static List<JMenu> create() {
+    public static List<JMenu> create(OwnActions own) {
         List<JMenu> out = new ArrayList<>();
         FileObject root = FileUtil.getConfigFile("Menu");
         for (FileObject fo : children(root)) {
             if (fo.isFolder()) {
-                out.add(menu(fo));
+                out.add(menu(fo, own));
             }
         }
         return out;
     }
 
-    private static List<FileObject> children(FileObject folder) {
+    public static List<FileObject> children(FileObject folder) {
         return folder == null ? List.of() : FileUtil.getOrder(Arrays.asList(folder.getChildren()), false);
     }
 
-    static JMenu menu(FileObject folder) {
+    /** One menu of the bar (a folder of {@code Menu/}), filled when it opens. */
+    public static JMenu menu(FileObject folder, OwnActions own) {
         JMenu m = new JMenu();
         Mnemonics.setLocalizedText(m, DataFolder.findFolder(folder).getNodeDelegate().getDisplayName());
         m.addMenuListener(new MenuListener() {
             @Override
             public void menuSelected(MenuEvent e) {
-                fill(m.getPopupMenu(), folder);
+                fill(m.getPopupMenu(), folder, own);
             }
 
             @Override
@@ -75,15 +83,15 @@ public final class LayerMenus {
     }
 
     /** The entries of {@code folder}, without separators at the ends or twice in a row. */
-    static void fill(JPopupMenu popup, FileObject folder) {
+    static void fill(JPopupMenu popup, FileObject folder, OwnActions own) {
         popup.removeAll();
         for (FileObject fo : children(folder)) {
             if (fo.isFolder()) {
-                popup.add(menu(fo));
+                popup.add(menu(fo, own));
                 continue;
             }
             try {
-                entries(fo).forEach(popup::add);
+                entries(fo, own).forEach(popup::add);
             } catch (Exception | LinkageError ex) { // one broken entry must not cost the menu its others
                 LOG.log(Level.FINE, "Menu entry not usable: " + fo.getPath(), ex);
             }
@@ -91,8 +99,16 @@ public final class LayerMenus {
         tidy(popup);
     }
 
-    private static List<Component> entries(FileObject fo) throws Exception {
+    private static List<Component> entries(FileObject fo, OwnActions own) throws Exception {
         DataObject d = DataObject.find(fo);
+        FileObject definition = d instanceof DataShadow ? ((DataShadow) d).getOriginal().getPrimaryFile() : fo;
+        Action mine = own == null ? null : own.apply(definition);
+        if (mine != null) {
+            AcceleratorBinding.setAccelerator(mine, definition);
+            JMenuItem item = new JMenuItem();
+            Actions.connect(item, mine, false);
+            return List.of(item);
+        }
         InstanceCookie ic = d.getLookup().lookup(InstanceCookie.class);
         Class<?> type = ic == null ? null : ic.instanceClass();
         if (type == null) {
@@ -101,22 +117,51 @@ public final class LayerMenus {
         if (JSeparator.class.isAssignableFrom(type)) {
             return List.of(new JPopupMenu.Separator());
         }
-        Object o = ic.instanceCreate();
-        FileObject definition = d instanceof DataShadow ? ((DataShadow) d).getOriginal().getPrimaryFile() : fo;
+        Object o = own == null ? ic.instanceCreate() : instanceOf(own, definition, ic);
         if (o instanceof Action) {
             AcceleratorBinding.setAccelerator((Action) o, definition); // the shortcut of the keymap, as in NetBeans' menus
         }
         Component item = o instanceof Presenter.Menu ? ((Presenter.Menu) o).getMenuPresenter()
                 : o instanceof Component ? (Component) o : null;
-        if (item instanceof DynamicMenuContent) {
-            return List.of(((DynamicMenuContent) item).getMenuPresenters());
+        List<Component> presenters = item instanceof DynamicMenuContent
+                ? List.of(((DynamicMenuContent) item).getMenuPresenters()) : item == null ? List.of() : List.of(item);
+        List<Component> out = new ArrayList<>();
+        for (Component c : presenters) {
+            if (c.getParent() == null) {
+                out.add(c);
+            } else if (o instanceof Action && !(c instanceof JMenu)) { // another menu's item (shared): anew
+                JMenuItem fresh = new JMenuItem();
+                Actions.connect(fresh, (Action) o, false);
+                out.add(fresh);
+            } // never taken away from another menu
         }
-        if ((item == null || item.getParent() != null) && o instanceof Action) { // the main window's own item: anew
+        if (presenters.isEmpty() && item == null && o instanceof Action) {
             JMenuItem fresh = new JMenuItem();
             Actions.connect(fresh, (Action) o, false);
-            item = fresh;
+            out.add(fresh);
         }
-        return item == null || item.getParent() != null ? List.of() : List.of(item);
+        return out;
+    }
+
+    /** Actions made for a window's menus, kept while its menus are (the layer makes some anew on every call). */
+    private static final java.util.Map<OwnActions, java.util.Map<String, Object>> MADE = new java.util.WeakHashMap<>();
+
+    /**
+     * The entry's object for a window's own menus: one made anew by the layer ({@code instanceCreate}), so its menu
+     * items are this window's (NetBeans' own items of an action, e.g. Open Recent File, are one component); the shared
+     * instance where the layer does not make new ones.
+     */
+    private static Object instanceOf(OwnActions own, FileObject definition, InstanceCookie ic) throws Exception {
+        java.util.Map<String, Object> made = MADE.computeIfAbsent(own, k -> new java.util.HashMap<>());
+        Object o = made.get(definition.getPath());
+        if (o == null) {
+            o = definition.getAttribute("instanceCreate");
+            if (o == null) {
+                o = ic.instanceCreate();
+            }
+            made.put(definition.getPath(), o);
+        }
+        return o;
     }
 
     private static void tidy(JPopupMenu popup) {

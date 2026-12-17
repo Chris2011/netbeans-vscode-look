@@ -13,6 +13,8 @@ import javax.swing.Action;
 import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
 import javax.swing.JPanel;
 import javax.swing.JSeparator;
 import javax.swing.JToolBar;
@@ -90,29 +92,54 @@ final class ProjectToolBar {
     }
 
     /**
-     * What other plugins put into the menu bar itself (e.g. a run button): made anew from the {@code Menu/} folder of
-     * the layer. NetBeans' menus are in the burger menu; burger and search box are added by the window.
+     * The menu bar of a project window, 1:1 as the main window's: the entries of the layer's {@code Menu/} folder in
+     * their order, each made anew (menus, the burger, the search box, what other plugins put there, e.g. a run button),
+     * with the compact-menu option as there: the burger with all menus, or the menus themselves.
      */
-    static List<Component> menuBarExtras() {
-        List<Component> out = new ArrayList<>();
-        FileObject menu = FileUtil.getConfigFile("Menu");
-        for (FileObject fo : FileUtil.getOrder(Arrays.asList(menu == null ? new FileObject[0] : menu.getChildren()), false)) {
+    static void fillMenuBar(JMenuBar bar, io.github.chris2011.netbeans.plugins.vscodelook.menu.LayerMenus.OwnActions own) {
+        boolean compact = io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.burgerMenu();
+        BurgerMenu burger = BurgerMenu.ofOwnMenus(own);
+        burger.setVisible(compact);
+        boolean placed = false;
+        for (FileObject fo : io.github.chris2011.netbeans.plugins.vscodelook.menu.LayerMenus.children(FileUtil.getConfigFile("Menu"))) {
+            if (fo.isFolder()) {
+                JMenu m = io.github.chris2011.netbeans.plugins.vscodelook.menu.LayerMenus.menu(fo, own);
+                m.setVisible(!compact);
+                bar.add(m);
+                continue;
+            }
             try {
-                DataObject d = fo.isFolder() ? null : DataObject.find(fo);
+                DataObject d = DataObject.find(fo);
                 FileObject original = d instanceof DataShadow ? ((DataShadow) d).getOriginal().getPrimaryFile() : fo;
-                Object o = d == null ? null : original.getAttribute("instanceCreate"); // a new one on every call
+                InstanceCookie ic = d.getLookup().lookup(InstanceCookie.class);
+                Class<?> type = ic == null ? null : ic.instanceClass();
+                if (type != null && BurgerMenu.class.isAssignableFrom(type)) {
+                    bar.add(burger);
+                    placed = true;
+                    continue;
+                }
+                if (type != null && PaletteSearchBox.class.isAssignableFrom(type)) {
+                    bar.add(new PaletteSearchBox());
+                    continue;
+                }
+                Object o = original.getAttribute("instanceCreate"); // a new one on every call
                 Component c = o instanceof Presenter.Toolbar ? ((Presenter.Toolbar) o).getToolbarPresenter()
                         : o instanceof Presenter.Menu ? ((Presenter.Menu) o).getMenuPresenter()
                         : o instanceof Component ? (Component) o : null;
-                if (c != null && c.getParent() == null && !(c instanceof Box.Filler) && !(c instanceof BurgerMenu)
-                        && !(c instanceof PaletteSearchBox)) {
-                    out.add(c);
+                if (c instanceof Box.Filler) { // NetBeans' spacer before the quick search; next to the burger nothing
+                    if (!compact) {
+                        bar.add(Box.createHorizontalGlue());
+                    }
+                } else if (c != null && c.getParent() == null) {
+                    bar.add(c);
                 }
             } catch (Exception | LinkageError ex) {
                 LOG.log(Level.FINE, "Menu bar entry not usable: " + fo.getPath(), ex);
             }
         }
-        return out;
+        if (!placed) {
+            bar.add(burger, 0);
+        }
     }
 
     private static Component button(Action a) {
