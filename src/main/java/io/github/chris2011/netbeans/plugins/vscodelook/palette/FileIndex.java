@@ -127,7 +127,7 @@ public final class FileIndex {
     }
 
     /** The current snapshot; starts a rebuild in the background when stale (callers keep using the old one). */
-    public Snapshot get() {
+    public synchronized Snapshot get() {
         if (stale && (building == null || building.isFinished())) {
             stale = false;
             building = RP.post(this::build);

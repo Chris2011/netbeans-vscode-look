@@ -72,10 +72,16 @@ public final class CommandIndex {
     private CommandIndex() {
     }
 
+    /** Built once; a search that asks while the warm-up builds it waits for that instead of building it again. */
     public static List<Command> commands() {
         List<Command> c = commands;
         if (c == null) {
-            c = commands = readCommands(FileUtil.getConfigRoot(), true);
+            synchronized (CommandIndex.class) {
+                c = commands;
+                if (c == null) {
+                    c = commands = readCommands(FileUtil.getConfigRoot(), true);
+                }
+            }
         }
         return c;
     }
@@ -83,7 +89,12 @@ public final class CommandIndex {
     public static List<Option> options() {
         List<Option> o = options;
         if (o == null) {
-            o = options = readOptions(FileUtil.getConfigRoot());
+            synchronized (Option.class) {
+                o = options;
+                if (o == null) {
+                    o = options = readOptions(FileUtil.getConfigRoot());
+                }
+            }
         }
         return o;
     }

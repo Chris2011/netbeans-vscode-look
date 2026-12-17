@@ -36,13 +36,15 @@ import org.openide.windows.WindowManager;
 /**
  * The command palette / Search Everywhere popup (SPEC.md 2b): centered at the top of the main window, an input with
  * prefixes, results in sections with highlighted matches, several actions per result. Searching runs off the EDT,
- * each keystroke cancels the previous search.
+ * each keystroke cancels the previous search. Searches run side by side: one that does not stop (the Java index while
+ * NetBeans scans) must not hold up the next, e.g. the commands of Ctrl+Shift+P.
  */
 public final class Palette {
 
     public enum Mode { FILES, COMMANDS, EVERYWHERE }
 
-    public static final RequestProcessor RP = new RequestProcessor(Palette.class.getName(), 1, true);
+    public static final RequestProcessor RP = new RequestProcessor(Palette.class.getName(), 4, true);
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(Palette.class.getName());
     public static final int MAX_ROWS = 14;
     public static final Deque<PaletteItem> RECENT = new ArrayDeque<>();
 
@@ -66,6 +68,8 @@ public final class Palette {
     private final Component previousFocus;
     private final ProjectScope scope;
     private volatile int generation;
+    /** The running search; cancelled (its thread interrupted) by the next one. */
+    private RequestProcessor.Task searching;
     /** Not null while the actions of one result are listed. */
     private PaletteItem actionsOf;
 
@@ -189,6 +193,7 @@ public final class Palette {
         }
         current = new Palette(mode, owner);
         current.show(owner);
+        current.setRows(List.of("Searching…"));
         current.field.setText(mode == Mode.COMMANDS ? "> " : "");
         current.field.setCaretPosition(current.field.getText().length());
         current.search();
@@ -232,6 +237,9 @@ public final class Palette {
 
     public void close() {
         generation++;
+        if (searching != null) {
+            searching.cancel();
+        }
         dialog.dispose();
         if (current == this) {
             current = null;
@@ -274,7 +282,10 @@ public final class Palette {
                 head.clear();
             }
         }
-        RP.post(() -> {
+        if (searching != null) {
+            searching.cancel(); // interrupts it if it runs: it may not look at the generation
+        }
+        searching = RP.post(() -> {
             List<Object> rows = new ArrayList<>(head);
             for (PaletteItem.Provider p : chosen) {
                 if (gen != generation) {
@@ -284,6 +295,9 @@ public final class Palette {
                 try {
                     items = p.search(query, limit, () -> gen != generation);
                 } catch (RuntimeException | LinkageError ex) {
+                    if (gen == generation) {
+                        LOG.log(java.util.logging.Level.INFO, "Palette provider failed: " + p.group(), ex);
+                    }
                     items = List.of(); // one broken provider must not break the palette
                 }
                 if (!items.isEmpty()) {
