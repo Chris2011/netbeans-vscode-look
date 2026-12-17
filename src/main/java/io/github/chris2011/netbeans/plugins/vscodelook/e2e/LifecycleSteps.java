@@ -87,7 +87,7 @@ public final class LifecycleSteps extends E2ESupport {
             }
             return "";
         }), s -> !s.isEmpty());
-        for (String b : new String[] {"This Window", "Add to This Window", "New Window", "Remember my choice"}) {
+        for (String b : new String[] {"This Window", "Add to Workspace", "New Window", "Remember my choice"}) {
             if (!buttons.contains(b + ";")) {
                 throw new AssertionError("dialog: " + buttons);
             }
@@ -131,7 +131,7 @@ public final class LifecycleSteps extends E2ESupport {
         return waitFor(() -> Arrays.equals(projects.getOpenProjects(), new Project[] {b}));
     }
 
-    /** "Add to This Window": the project opens next to the open one. */
+    /** "Add to Workspace": the project opens next to the open one. */
     public Boolean addToThisWindow() throws Exception {
         String dirs = System.getProperty(E2EScenario.PROP + ".projects");
         if (dirs == null) {
@@ -152,8 +152,13 @@ public final class LifecycleSteps extends E2ESupport {
         }
         boolean added = waitFor(() -> projects.getOpenProjects().length == before + 1
                 && Arrays.asList(ProjectScope.MAIN.projects()).contains(a));
+        String state = "open " + Arrays.toString(projects.getOpenProjects()) + ", main " + Arrays.toString(ProjectScope.MAIN.projects())
+                + ", windows " + ProjectWindows.windows() + ", active " + onEdt(ProjectWindows::activeWindow) + ", before " + before;
         projects.close(new Project[] {a});
-        return added && waitFor(() -> projects.getOpenProjects().length == before);
+        if (!added || !waitFor(() -> projects.getOpenProjects().length == before)) {
+            throw new AssertionError(state);
+        }
+        return true;
     }
 
     public Boolean uninstallRestores() throws Exception {
@@ -347,10 +352,31 @@ public final class LifecycleSteps extends E2ESupport {
         boolean items = frame.contains("Debugging") && !frame.contains("Test Results") && !frame.contains("Navigator");
         // menus of its own, made from the layer, with File > New Window
         String menus = window ? onEdt(() -> ProjectWindows.menuReport(mode)) : "no window";
-        if (!menus.contains("menus=[File, Edit") || !menus.contains("borrowed=false") || !menus.contains("New Window")) {
+        if (!menus.contains("menus=[File, Edit") || !menus.contains("borrowed=false") || !menus.contains("New Window")
+                || !menus.contains("sameMenus") || !menus.contains("sameFile")) {
             throw new AssertionError("menus: " + menus);
         }
+        // a NetBeans window opened from here: an instance of its own, docked here; NetBeans' one stays
+        String own = window ? onEdt(() -> ProjectWindows.ownWindowProbe(mode)) : "no window";
+        if (!own.contains("in own window") || !own.contains("@" + mode) || !own.contains("not moved")) {
+            throw new AssertionError("own window: " + own);
+        }
         String layout = window ? projectLayout(mode) : "no window";
+        // a window made anew while the project window is in use (a diff, a log, ...) docks there
+        TopComponent probe = onEdt(() -> {
+            TopComponent t = new TopComponent();
+            t.setName("E2E probe");
+            t.open();
+            return t;
+        });
+        String probeMode = waitForValue(() -> onEdt(() -> {
+            org.openide.windows.Mode m = org.openide.windows.WindowManager.getDefault().findMode(probe);
+            return m == null ? "-" : m.getName();
+        }), mode::equals);
+        onEdt(() -> probe.close());
+        if (!probeMode.equals(mode)) {
+            throw new AssertionError("a new window opened from the project window is in " + probeMode);
+        }
         // a document of a, opened from anywhere, goes into a's window
         org.openide.filesystems.FileObject pom = org.openide.filesystems.FileUtil.toFileObject(new File(dirA, "pom.xml"));
         onEdt(() -> {

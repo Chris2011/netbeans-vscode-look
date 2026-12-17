@@ -305,6 +305,137 @@ public final class ProjectWindows {
         return true;
     }
 
+    // ---- NetBeans' windows opened from a project window: an instance of its own --------------------------
+
+    /** Client property of a window's own instance of a NetBeans window: its id, "preferredID@mode". */
+    static final String OWN_ID = "vscodelook.ownId";
+    /** preferredID to the action file opening it ({@code TopComponent.openAction}); read once. */
+    private static volatile Map<String, FileObject> openActions;
+
+    /** A layer action that opens a window by its preferredID, with a {@code component} to make it. */
+    static boolean isOpenAction(FileObject def) {
+        return def != null && def.getAttribute("preferredID") instanceof String
+                && java.util.Collections.list(def.getAttributes()).contains("component");
+    }
+
+    private static Map<String, FileObject> openActions() {
+        Map<String, FileObject> m = openActions;
+        if (m == null) {
+            Map<String, FileObject> found = new java.util.HashMap<>();
+            java.util.Enumeration<? extends FileObject> all = FileUtil.getConfigFile("Actions") == null
+                    ? java.util.Collections.emptyEnumeration() : FileUtil.getConfigFile("Actions").getData(true);
+            while (all.hasMoreElements()) {
+                FileObject fo = all.nextElement();
+                if (isOpenAction(fo)) {
+                    found.putIfAbsent((String) fo.getAttribute("preferredID"), fo);
+                }
+            }
+            m = openActions = found;
+        }
+        return m;
+    }
+
+    /**
+     * The project window's own action for a layer action that opens a window: it opens an instance of that window in
+     * this project window ({@link #openOwn}); null for other actions.
+     */
+    static javax.swing.Action ownOpenAction(FileObject def, Mode mode) {
+        if (!isOpenAction(def)) {
+            return null;
+        }
+        javax.swing.Action a = new javax.swing.AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                if (!openOwn(def, mode)) { // the window exists once: NetBeans' action opens it in the main window
+                    javax.swing.Action nb = FileUtil.getConfigObject(def.getPath(), javax.swing.Action.class);
+                    if (nb != null) {
+                        nb.actionPerformed(e);
+                    }
+                }
+            }
+        };
+        a.putValue(javax.swing.Action.NAME, def.getAttribute("displayName"));
+        Object icon = def.getAttribute("iconBase");
+        if (icon instanceof String) {
+            a.putValue("iconBase", icon);
+        }
+        return a;
+    }
+
+    /**
+     * Opens the project window's own instance of the window {@code def} opens (id "preferredID@mode"): made by the
+     * layer's {@code component} (a new one on every call where it is a {@code newvalue}), docked in this window. False
+     * when the window exists once (its factory gives NetBeans' instance): that one is not moved.
+     */
+    static boolean openOwn(FileObject def, Mode mode) {
+        String id = (String) def.getAttribute("preferredID");
+        TopComponent tc = ownInstance(id, mode);
+        if (tc == null) {
+            Object made = def.getAttribute("component");
+            if (!(made instanceof TopComponent) || ((TopComponent) made).isOpened()
+                    || made == WindowManager.getDefault().findTopComponent(id)) {
+                return false;
+            }
+            tc = (TopComponent) made;
+            tc.putClientProperty(OWN_ID, id + "@" + mode.getName());
+            mode.dockInto(tc);
+        }
+        tc.open();
+        tc.requestActive();
+        return true;
+    }
+
+    /** In a project window, opens its own instance of the window the layer action {@code path} opens; false otherwise. */
+    public static boolean openOwnInActiveWindow(String path) {
+        ProjectFrame f = ProjectFrame.of(java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow());
+        FileObject def = FileUtil.getConfigFile(path);
+        return f != null && isOpenAction(def) && openOwn(def, f.mode);
+    }
+
+    /** The window's instance of {@code id}: marked, or one NetBeans restored there ("id", "id_2", ...). */
+    private static TopComponent ownInstance(String id, Mode mode) {
+        String key = id + "@" + mode.getName();
+        for (TopComponent tc : WindowManager.getDefault().getOpenedTopComponents(mode)) {
+            Object mark = tc.getClientProperty(OWN_ID);
+            String tid = WindowManager.getDefault().findTopComponentID(tc);
+            if (key.equals(mark) || mark == null && tid != null && tid.replaceFirst("_\\d+$", "").equals(id)) {
+                tc.putClientProperty(OWN_ID, key);
+                return tc;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * A window just opened while a project window was in use, not a document: a NetBeans window with an open action
+     * gets an instance of its own there instead; one made anew for the occasion (a diff, a log, ...) is docked there.
+     * NetBeans' windows that exist once stay where they are.
+     */
+    private static void adopt(TopComponent tc, ProjectFrame frame) {
+        if (tc instanceof EmptyEditor || tc.getClientProperty(OWN_ID) != null
+                || tc.getLookup().lookup(DataObject.class) != null
+                || tc.getClass().getName().startsWith("io.github.chris2011.netbeans.plugins.vscodelook.")) {
+            return; // documents follow their project; this plugin's windows (side bar, terminal) are the main window's
+        }
+        Mode now = WindowManager.getDefault().findMode(tc);
+        String id = WindowManager.getDefault().findTopComponentID(tc);
+        if (id == null || isProjectMode(now) || OWN.containsKey(id)) {
+            return;
+        }
+        String base = id.replaceFirst("_\\d+$", "");
+        FileObject def = openActions().get(base);
+        if (def != null) {
+            if (openOwn(def, frame.mode)) {
+                tc.close();
+            }
+        } else if (FileUtil.getConfigFile("Windows2/Components/" + base + ".settings") == null) {
+            tc.putClientProperty(OWN_ID, id + "@" + frame.mode.getName());
+            frame.mode.dockInto(tc);
+            tc.open();
+            tc.requestActive();
+        }
+    }
+
     // ---- Output, Notifications, Terminal: each window has its own ------------------------------------
 
     /** NetBeans' windows a project window has itself (window id to view of {@link ProjectLayout}). */
@@ -387,6 +518,10 @@ public final class ProjectWindows {
                     tc.requestActive(); // back in the main window
                 }
                 follow(tc, active, opened);
+                ProjectFrame from = opened && loaded ? ProjectFrame.of(active) : null;
+                if (from != null) {
+                    adopt(tc, from);
+                }
                 Mode mode = WindowManager.getDefault().findMode(tc);
                 if (mode != null && WINDOWS.containsKey(mode.getName())) {
                     if (opened) {
@@ -670,6 +805,28 @@ public final class ProjectWindows {
     public static String menuReport(String modeName) {
         ProjectFrame f = frame(modeName);
         return f == null ? "no frame" : f.menuReport();
+    }
+
+    /**
+     * E2E: the first NetBeans window (by id) with an open action that gets an instance of its own in {@code modeName}:
+     * "id: in own window, own id, NetBeans' one not moved"; closed again.
+     */
+    public static String ownWindowProbe(String modeName) {
+        Mode mode = WindowManager.getDefault().findMode(modeName);
+        for (String id : new java.util.TreeSet<>(openActions().keySet())) {
+            if (openOwn(openActions().get(id), mode)) {
+                TopComponent tc = ownInstance(id, mode);
+                TopComponent nb = WindowManager.getDefault().findTopComponent(id);
+                String r = id + ": " + (tc != null && WindowManager.getDefault().findMode(tc) == mode ? "in own window" : "elsewhere")
+                        + ", own id " + (tc == null ? "-" : tc.getClientProperty(OWN_ID))
+                        + ", NetBeans' one " + (nb != tc && (nb == null || WindowManager.getDefault().findMode(nb) != mode) ? "not moved" : "moved");
+                if (tc != null) {
+                    tc.close();
+                }
+                return r;
+            }
+        }
+        return "no window with an open action of its own";
     }
 
     /** E2E: the window the user is in (mode name), null for the main window. */

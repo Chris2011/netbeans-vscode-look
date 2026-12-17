@@ -66,6 +66,9 @@ public final class PaletteProviders {
     }
 
     public static void runAction(String path) {
+        if (io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows.openOwnInActiveWindow(path)) {
+            return; // a window opened from a project window: its own instance, there
+        }
         Action a = FileUtil.getConfigObject(path, Action.class);
         if (a instanceof ContextAwareAction) {
             a = ((ContextAwareAction) a).createContextAwareInstance(Utilities.actionsGlobalContext());
