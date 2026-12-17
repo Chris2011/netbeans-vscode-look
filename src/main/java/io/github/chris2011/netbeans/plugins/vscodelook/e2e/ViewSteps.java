@@ -52,6 +52,88 @@ public final class ViewSteps extends E2ESupport {
         return true;
     }
 
+    /**
+     * Opening a document while NetBeans still loads projects must not let our code hold the EDT: finding the window of a
+     * file asked NetBeans for its project, which waits for the loading (the IDE froze for up to 43 s on a Markdown
+     * file). The EDT is sampled meanwhile; a failure names the code that holds it.
+     */
+    public Boolean documentOpensWithoutFreezing() throws Exception {
+        String dirs = System.getProperty(E2EScenario.PROP + ".projects");
+        if (dirs == null) {
+            return null;
+        }
+        File md = new File(dirs.split(";")[0], "NOTES.md");
+        java.nio.file.Files.writeString(md.toPath(), "# Notes\n\n> quote with ~~struck~~ text\n> more quote\n\n"
+                + "- item ~~old~~ new\n- second\n\nPlain ~~strike~~ text.\n".repeat(3));
+        int before = io.github.chris2011.netbeans.plugins.vscodelook.panel.NotificationLog.entries().size();
+        org.openide.filesystems.FileObject fo = org.openide.filesystems.FileUtil.toFileObject(org.openide.filesystems.FileUtil.normalizeFile(md));
+        onEdt(() -> {
+            org.openide.loaders.DataObject.find(fo).getLookup().lookup(org.openide.cookies.OpenCookie.class).open();
+            return null;
+        });
+        // samples of the EDT while it is busy: which code holds it
+        java.util.Map<String, Integer> ours = new java.util.HashMap<>();
+        java.util.Map<String, Integer> tops = new java.util.HashMap<>();
+        int samples = 0;
+        long sampleEnd = System.currentTimeMillis() + 15000;
+        while (System.currentTimeMillis() < sampleEnd) {
+            for (java.util.Map.Entry<Thread, StackTraceElement[]> t : Thread.getAllStackTraces().entrySet()) {
+                if (t.getKey().getName().startsWith("AWT-EventQueue") && t.getValue().length > 0) {
+                    samples++;
+                    StackTraceElement[] st = t.getValue();
+                    String top = "";
+                    for (int i = 0; i < Math.min(st.length, 40) && top.isEmpty(); i++) {
+                        String c = st[i].getClassName();
+                        if (!c.startsWith("java.") && !c.startsWith("javax.") && !c.startsWith("sun.") && !c.startsWith("jdk.")
+                                && !c.startsWith("org.netbeans.modules.projectapi") && !c.startsWith("org.netbeans.api.project")
+                                && !c.startsWith("org.openide.util.Mutex") && !c.startsWith("org.netbeans.spi.project")
+                                && !c.startsWith("org.netbeans.modules.project.")) {
+                            top = c + "." + st[i].getMethodName();
+                        }
+                    }
+                    tops.merge(top, 1, Integer::sum);
+                    for (StackTraceElement e : st) {
+                        if (e.getClassName().startsWith("io.github.chris2011.netbeans.plugins.vscodelook")
+                                && !e.getClassName().contains(".e2e.") && !e.getClassName().endsWith("SubMenuReturn")) {
+                            ours.merge(e.getClassName() + "." + e.getMethodName(), 1, Integer::sum);
+                            break;
+                        }
+                    }
+                }
+            }
+            Thread.sleep(100);
+        }
+        String held = samples + " samples; top " + tops.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(5).toList()
+                + "; ours " + ours.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(5).toList();
+        long worst = 0;
+        for (int i = 0; i < 20; i++) {
+            long t = System.nanoTime();
+            onEdt(() -> null);
+            worst = Math.max(worst, (System.nanoTime() - t) / 1_000_000);
+            Thread.sleep(100);
+        }
+        int after = io.github.chris2011.netbeans.plugins.vscodelook.panel.NotificationLog.entries().size();
+        String mime = fo.getMIMEType();
+        snapshot("markdown.png");
+        java.util.logging.Logger.getLogger(ViewSteps.class.getName()).info("document opened: mime " + mime
+                + ", notifications +" + (after - before) + ", longest EDT wait " + worst + " ms; EDT " + held);
+        onEdt(() -> {
+            for (org.openide.windows.TopComponent tc : org.openide.windows.TopComponent.getRegistry().getOpened()) {
+                org.openide.loaders.DataObject d = tc.getLookup().lookup(org.openide.loaders.DataObject.class);
+                if (d != null && d.getPrimaryFile().equals(fo)) {
+                    tc.close();
+                }
+            }
+            return null;
+        });
+        int oursHeld = ours.values().stream().mapToInt(Integer::intValue).sum();
+        if (oursHeld > Math.max(3, samples / 10)) { // NetBeans' own waits (multitabs, project lock) are not ours to judge
+            throw new AssertionError("our code held the EDT in " + oursHeld + " of " + samples + " samples; longest wait "
+                    + worst + " ms; " + held);
+        }
+        return true;
+    }
+
     public Boolean gitFlow() throws Exception {
         String dirs = System.getProperty(E2EScenario.PROP + ".projects");
         if (dirs == null) {

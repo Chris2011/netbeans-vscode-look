@@ -15,7 +15,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.swing.SwingUtilities;
-import org.netbeans.api.project.FileOwnerQuery;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ProjectUtils;
 import org.netbeans.api.project.ui.OpenProjects;
@@ -265,11 +264,34 @@ public final class ProjectWindows {
 
     // ---- documents follow their project -------------------------------------------------------------
 
-    /** The window of the project owning {@code file}, or null. */
+    /**
+     * The window of the project folder deepest above {@code file}: a project window's mode, "editor" (the main window)
+     * when that is an open project of the main window, else null. Only paths: asking NetBeans for the owner blocks the
+     * EDT while projects load (all of it froze when a document opened then).
+     */
     static Mode windowOf(FileObject file) {
-        Project owner = file == null ? null : FileOwnerQuery.getOwner(file);
-        String name = owner == null ? null : windowNameOf(dirOf(owner));
-        return name == null ? null : WindowManager.getDefault().findMode(name);
+        File f = file == null ? null : FileUtil.toFile(file);
+        if (f == null) {
+            return null;
+        }
+        String best = null;
+        int depth = -1;
+        for (Map.Entry<String, Set<File>> e : WINDOWS.entrySet()) {
+            for (File d : e.getValue()) {
+                if (ProjectScope.under(d, f) && d.getPath().length() > depth) {
+                    best = e.getKey();
+                    depth = d.getPath().length();
+                }
+            }
+        }
+        for (Project p : ProjectScope.MAIN.projects()) { // a module open in the main window beats its parent elsewhere
+            File d = dirOf(p);
+            if (d != null && ProjectScope.under(d, f) && d.getPath().length() > depth) {
+                best = "editor";
+                depth = d.getPath().length();
+            }
+        }
+        return best == null ? null : WindowManager.getDefault().findMode(best);
     }
 
     /** Every open document into the window of its project. */
@@ -290,13 +312,10 @@ public final class ProjectWindows {
             return false;
         }
         Mode target = windowOf(d.getPrimaryFile());
-        if (target == null && isProjectMode(now)) {
-            // NetBeans opens documents in the editor area used last: a file of a main window project goes back there
-            Project owner = FileOwnerQuery.getOwner(d.getPrimaryFile());
-            if (owner != null && Arrays.asList(ProjectScope.MAIN.projects()).contains(owner)) {
-                target = WindowManager.getDefault().findMode("editor");
-            }
+        if (target != null && !isProjectMode(target) && !isProjectMode(now)) {
+            return false; // a main window project's file anywhere in the main window stays there
         }
+        // NetBeans opens documents in the editor area used last: a file of a main window project goes back there
         if (target == null || target == now) {
             return false;
         }
