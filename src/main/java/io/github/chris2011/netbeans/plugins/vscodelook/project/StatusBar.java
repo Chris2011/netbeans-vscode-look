@@ -19,8 +19,9 @@ import org.openide.awt.StatusDisplayer;
 import org.openide.util.RequestProcessor;
 
 /**
- * Status bar of a project window (VS Code: bottom line of every window): the Git branch of the project on the left,
- * NetBeans' status text in the middle, line and column of the caret of the editor in this window on the right.
+ * Status bar of a project window (VS Code: bottom line of every window): the Git branch of the window's project on the
+ * left, NetBeans' status text in the middle, then the running task ({@link ProgressLine}) and line and column of the
+ * caret of the editor in this window on the right.
  */
 final class StatusBar extends JPanel {
 
@@ -30,6 +31,7 @@ final class StatusBar extends JPanel {
     private final JLabel branch = new JLabel();
     private final JLabel text = new JLabel();
     private final JLabel caret = new JLabel();
+    private final ProgressLine progress = new ProgressLine();
     private JTextComponent editor;
     private final CaretListener caretListener = e -> showCaret();
     private final ChangeListener statusListener = e -> SwingUtilities.invokeLater(
@@ -46,7 +48,11 @@ final class StatusBar extends JPanel {
         }
         add(branch, BorderLayout.WEST);
         add(text, BorderLayout.CENTER);
-        add(caret, BorderLayout.EAST);
+        JPanel east = new JPanel(new BorderLayout(16, 0));
+        east.setOpaque(false);
+        east.add(progress, BorderLayout.CENTER);
+        east.add(caret, BorderLayout.EAST);
+        add(east, BorderLayout.EAST);
         StatusDisplayer.getDefault().addChangeListener(statusListener);
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addPropertyChangeListener("permanentFocusOwner", focusListener);
         refreshBranch();
@@ -65,8 +71,14 @@ final class StatusBar extends JPanel {
 
     /** Reads the branch in the background (on window activation: a checkout elsewhere may have changed it). */
     void refreshBranch() {
+        org.netbeans.api.project.Project p = frame.scope.mainProject();
+        java.io.File dir = p == null ? null : org.openide.filesystems.FileUtil.toFile(p.getProjectDirectory());
+        if (dir == null) {
+            branch.setText("");
+            return;
+        }
         RP.post(() -> {
-            String b = GitChanges.branchOf(frame.dir);
+            String b = GitChanges.branchOf(dir);
             SwingUtilities.invokeLater(() -> branch.setText(b.isEmpty() ? "" : "⎇ " + b));
         });
     }

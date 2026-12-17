@@ -29,7 +29,8 @@ import org.openide.util.actions.Presenter;
 /**
  * The tool bars of a project window: those visible in the main window, built from the same {@code Toolbars/} folder
  * of the layer. A component can only be in one window, so buttons are made anew from the actions; entries that are
- * one shared component (memory bar, configuration box) stay in the main window.
+ * one shared component get one of this window: the configuration box ({@link ConfigBox}, for this window's project)
+ * and the memory bar ({@link MemoryMeter}); others are left out.
  */
 final class ProjectToolBar {
 
@@ -39,11 +40,11 @@ final class ProjectToolBar {
     }
 
     /** Null when the main window shows no tool bar. */
-    static JComponent create() {
+    static JComponent create(ProjectScope scope) {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
         for (Toolbar main : ToolbarPool.getDefault().getToolbars()) {
             FileObject folder = main.isShowing() ? FileUtil.getConfigFile("Toolbars/" + main.getName()) : null;
-            JToolBar bar = folder == null ? null : copy(folder);
+            JToolBar bar = folder == null ? null : copy(folder, scope);
             if (bar != null && bar.getComponentCount() > 0) {
                 row.add(bar);
             }
@@ -51,10 +52,15 @@ final class ProjectToolBar {
         return row.getComponentCount() == 0 ? null : row;
     }
 
-    private static JToolBar copy(FileObject folder) {
+    private static JToolBar copy(FileObject folder, ProjectScope scope) {
         JToolBar bar = new JToolBar();
         bar.setFloatable(false);
+        boolean shared = false;
         for (FileObject fo : FileUtil.getOrder(Arrays.asList(folder.getChildren()), false)) {
+            if (fo.getName().endsWith("ActiveConfigAction")) { // NetBeans' box is one component, for the main project
+                bar.add(new ConfigBox(scope));
+                continue;
+            }
             try {
                 InstanceCookie ic = fo.isFolder() ? null : DataObject.find(fo).getLookup().lookup(InstanceCookie.class);
                 Class<?> type = ic == null ? null : ic.instanceClass();
@@ -67,11 +73,18 @@ final class ProjectToolBar {
                     Component c = button((Action) ic.instanceCreate());
                     if (c != null) {
                         bar.add(c);
+                    } else {
+                        shared = true;
                     }
+                } else {
+                    shared = true; // a component of the main window's tool bar
                 }
             } catch (Exception | LinkageError ex) { // one broken entry must not cost the window its tool bar
                 LOG.log(Level.FINE, "Tool bar entry not usable: " + fo.getPath(), ex);
             }
+        }
+        if (shared && "Memory".equals(folder.getName())) {
+            bar.add(new MemoryMeter());
         }
         return bar;
     }
