@@ -545,7 +545,8 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
   `createMode(ModeConfig)` übergibt immer `false`), der leere Bereich wurde samt Fenster entfernt. Ein zugeordneter, nie
   geöffneter Platzhalter hält ihn.
 - [~] Debugging, Test Results, Search Results, Navigator usw. gibt es in NetBeans nur einmal und nur in Bereichen seines
-  Fenstersystems. Aus einem Projekt-Fenster öffnen sie weiter im angedockten zweiten Fenster darunter.
+  Fenstersystems. Aus einem Projekt-Fenster öffnen sie weiter im angedockten zweiten Fenster darunter. (Ersetzt in 2t:
+  kein zweites Fenster mehr, sie bleiben im Hauptfenster.)
 - [x] **Sort By: Last Touched** (Projects/Files): zuletzt bearbeitetes Projekt zuerst. Es zählt die neueste Datei im Projekt
   (ohne `build`, `target`, `node_modules`, … und ohne Repositories darin), dazu ungespeicherte Änderungen. Bei
   Gleichstand das innere Projekt zuerst.
@@ -579,6 +580,46 @@ Profil in `perf.jfr`). 19 Projekte; beim ersten Lauf war der Rechner etwa halb s
 - [x] **Projektknoten** melden ein neues Label nur, wenn es anders ist, und geben geänderte Projekt-Badges weiter.
 - [ ] Dateien öffnen (bis 0,5 s) und Editor-Tabs wechseln (bis 80 ms) blockieren noch; im Profil ist das NetBeans' Fenstersystem.
 
+## 2t. Runde: Eigenständige Fenster, neues leeres Fenster
+
+Ziel (Nutzer): Ein weiteres Fenster arbeitet wie das Hauptfenster, autark, ohne etwas vom Hauptfenster zu benutzen.
+Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodule nur, wenn das nicht reicht.
+
+- [x] **Kein Panel-Fenster mehr.** Das zweite, unten angedockte Fenster gehörte dem Hauptfenster (NetBeans macht schwebende
+  View-Bereiche zu Dialogen des Hauptfensters). Es ist weg; Fenster aus alten Sitzungen gehen beim Start ins Hauptfenster zurück.
+- [x] **Nichts wandert herüber.** NetBeans' Fenster, die es nur einmal gibt (Test Results, Navigator, Search Results, …),
+  bleiben im Hauptfenster; die Activity Bar eines Projekt-Fensters bietet sie nicht an. Window › Output im Projekt-Fenster
+  zeigt dessen eigenes Output; NetBeans' Output öffnet dafür nicht im Hauptfenster.
+- [x] **Run and Debug** (`DebugView`): eigene Ansicht mit Variables, Watch, Call Stack, Breakpoints, Threads, Sessions als
+  verschiebbare Abschnitte, je Fenster eigene Komponenten über die öffentliche `ViewFactory` des Debuggers. Im
+  Projekt-Fenster statt NetBeans' Debugging-Fenster.
+- [x] **Eigene Menüs** (`LayerMenus`): das Burger-Menü eines Projekt-Fensters baut NetBeans' Menüs neu aus dem Layer
+  (`Menu/`), mit Tastenkürzeln der Keymap; nichts wird aus der Menüleiste des Hauptfensters geliehen.
+- [x] **Eigene Toolbar-Teile**: Konfigurations-Auswahl für das Projekt des Fensters (`ConfigBox`,
+  `ProjectConfigurationProvider`) und Speicheranzeige (`MemoryMeter`).
+- [x] **Statusleiste**: laufende Aufgabe mit Fortschritt (`ProgressLine`, öffentliche Progress-SPI), Branch des Projekts.
+- [x] **Fenster mit beliebig vielen Projekten**: Ein Fenster hält null bis n Projekte (`projectWindows.<mode>` = Ordner,
+  durch `;` getrennt). „Dieses Fenster“, „Hinzufügen“ und „Neues Fenster“ gelten in jedem Fenster. Ein Projekt, das im
+  Fenster geschlossen wird, verlässt es; das Fenster bleibt (wie VS Codes Close Folder). Schließt man das Fenster, kommen
+  seine Projekte ins Hauptfenster.
+- [x] **File › New Window, Strg+Umschalt+Alt+N** (`NewWindowAction`): neues Fenster ohne Projekte mit Startseite
+  (`StartPage`): Start (New Project…, Open Project…), zuletzt geöffnete Projekte, Tastenkürzel. Ein Projekt, das man
+  von dort öffnet, öffnet ohne Rückfrage in diesem Fenster.
+- [x] **Was NetBeans selbst öffnet, bleibt im Fenster**: ein Projekt aus dem New-Project-Assistenten, benötigte Projekte usw.
+  kommen in das Projekt-Fenster, aus dem heraus sie geöffnet wurden.
+- [x] **Eigene Liste zuletzt geöffneter Projekte** (`RecentList`, settings.json `recentProjects`, höchstens 20) für Open
+  Recent Project und die Startseite. **Behoben:** NetBeans' `RecentProjects` ist nur für Friend-Module von `projectui`
+  freigegeben; Open Recent Project fand die Klasse zur Laufzeit nicht.
+- [x] **Bäume flacher**: `Tree.leftChildIndent = 2` (10 statt 13 px je Ebene). `rightChildIndent` (Pfeilmitte bis Icon)
+  bleibt 6, sonst läge der Pfeil auf dem Icon. Theme `VERSION = "14"`.
+- [x] **Suche**: ein aufgeklappter Ordner bleibt, wo er ist (`setScrollsOnExpand(false)`), statt nach oben zu rücken.
+- [ ] **Grenzen ohne Kernmodule** (NetBeans' `core.windows`, `gsf.testrunner.ui`, Navigator):
+  - Minimiert man das Hauptfenster, blendet NetBeans alle schwebenden Fenster aus (`ViewHierarchy.changeStateOfSeparateViews`),
+    also auch Projekt-Fenster.
+  - Schließen des Hauptfensters beendet NetBeans samt aller Fenster.
+  - Test Results und Navigator gibt es nur im Hauptfenster: die Test-Runner-UI ist nur für Friend-Module öffentlich, und
+    Navigator-Panels wie das von Java sind Singletons.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.
@@ -609,7 +650,7 @@ Profil in `perf.jfr`). 19 Projekte; beim ersten Lauf war der Rechner etwa halb s
 - [x] Activity Bar und Side Bar links: Explorer zeigt das eigene Projekt; Search, Source Control, Services, Plugins
   sind die Ansichten des Hauptfensters (wandern hinüber, solange sie dort gezeigt werden). Breite per Kante ziehbar.
 - [x] NetBeans-Fenster der Activity Bar (Debugging, Test Results, Navigator) öffnen als Tabs im Projekt-Fenster.
-- [x] **Panel-Fenster folgen als Tabs** (Entscheidung des Nutzers): Output, Notifications und alle anderen Fenster
+- [—] (Ersetzt in 2t: nichts wandert mehr herüber.) **Panel-Fenster folgen als Tabs** (Entscheidung des Nutzers): Output, Notifications und alle anderen Fenster
   des unteren Bereichs wandern als Tab ins Projekt-Fenster, wenn sie dort geöffnet/aktiviert werden, und zurück an
   ihren Platz, wenn sie aus dem Hauptfenster benutzt werden. Grund: diese Fenster gibt es in NetBeans nur einmal,
   und ein schwebendes NetBeans-Fenster hat nur einen Tab-Bereich (keine Teilung Editor/Panel).
