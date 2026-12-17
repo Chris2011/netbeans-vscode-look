@@ -109,17 +109,18 @@ public class OptionsWindowTest {
         TreeModel filtered = edt(() -> w.view.tree.getModel());
         assertEquals(1, filtered.getChildCount(filtered.getRoot()));
         assertEquals("Code Completion", filtered.getChild(filtered.getChild(filtered.getRoot(), 0), 0).toString());
+        assertEquals("the search shows the page it found", "Editor/CodeCompletion", edt(w::shownPath));
 
         calls.clear();
         edt(() -> {
             w.applyAll();
-            w.select("Editor/CodeCompletion");
+            w.select("Editor/Formatting");
             w.cancelAll();
             w.cancelAll();
             return null;
         });
         assertEquals("saved pages have nothing to cancel", List.of("apply General", "apply Editor/Formatting",
-                "update Editor/CodeCompletion", "cancel Editor/CodeCompletion"), calls);
+                "apply Editor/CodeCompletion"), calls);
     }
 
     private static <T> T edt(Callable<T> c) throws Exception {

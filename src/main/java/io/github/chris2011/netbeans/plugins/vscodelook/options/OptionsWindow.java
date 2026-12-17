@@ -51,6 +51,12 @@ public final class OptionsWindow {
     private final JButton ok = new JButton("OK");
     private final JButton apply = new JButton("Apply");
     private final PropertyChangeListener changes = e -> updateButtons();
+    /** What the search found on the shown page, marked over it. */
+    private final PageMarks marks = new PageMarks();
+    private javax.swing.JLayer<JComponent> marked;
+    private String query = "";
+    /** Typing settles before pages are opened for it (a page's controller is made when it is first shown). */
+    private final javax.swing.Timer typing = new javax.swing.Timer(250, e -> filter(view.searchField.getText()));
 
     /** The lookup every controller gets: all created controllers' lookups. */
     private static final class Master extends ProxyLookup {
@@ -93,20 +99,21 @@ public final class OptionsWindow {
                 show(p.pages.isEmpty() ? p : p.pages.get(0));
             }
         });
+        typing.setRepeats(false);
         view.searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
-                filter(view.searchField.getText());
+                typing.restart();
             }
 
             @Override
             public void removeUpdate(DocumentEvent e) {
-                filter(view.searchField.getText());
+                typing.restart();
             }
 
             @Override
             public void changedUpdate(DocumentEvent e) {
-                filter(view.searchField.getText());
+                typing.restart();
             }
         });
         filter("");
@@ -120,8 +127,12 @@ public final class OptionsWindow {
         return new ImageIcon(img);
     }
 
-    /** Tree of the categories and pages matching {@code query} (a matching category keeps all its pages). */
+    /**
+     * Tree of the categories and pages matching {@code query} (a matching category keeps all its pages); the first page
+     * that matches itself is shown, with what it shows of the query marked.
+     */
     void filter(String query) {
+        this.query = query;
         DefaultMutableTreeNode root = new DefaultMutableTreeNode("Options");
         for (AllOptions.Page c : categories) {
             DefaultMutableTreeNode cn = new DefaultMutableTreeNode(c);
@@ -141,10 +152,53 @@ public final class OptionsWindow {
                 view.tree.expandRow(i);
             }
         }
-        if (root.getChildCount() > 0 && view.tree.getSelectionPath() == null) {
-            TreeNode first = root.getChildAt(0);
-            view.tree.setSelectionPath(new TreePath(new Object[] {root, first}));
+        TreePath best = null;
+        for (java.util.Enumeration<?> e = root.depthFirstEnumeration(); e.hasMoreElements() && !query.isBlank();) {
+            DefaultMutableTreeNode n = (DefaultMutableTreeNode) e.nextElement();
+            if (n.isLeaf() && n.getUserObject() instanceof AllOptions.Page && ((AllOptions.Page) n.getUserObject()).matches(query)) {
+                best = new TreePath(n.getPath()); // the first page itself named so, rather than its category
+                break;
+            }
         }
+        if (best == null && root.getChildCount() > 0) {
+            TreeNode first = root.getChildAt(0);
+            best = new TreePath(new Object[] {root, first});
+        }
+        if (best != null) {
+            view.tree.setSelectionPath(best);
+            view.tree.scrollPathToVisible(best);
+            markShown();
+        }
+    }
+
+    /** Marks the query on the shown page, once it has laid out (a page fills itself when it is first shown). */
+    private void markShown() {
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            AllOptions.Page page = AllOptions.find(categories, shownPath);
+            if (marked != null && page != null && page.component != null) {
+                marks.mark(page.component, query);
+                marked.repaint();
+            }
+        });
+    }
+
+    /** Components marked on the shown page (tests, E2E). */
+    List<JComponent> markedComponents() {
+        return marks.marked();
+    }
+
+    /** E2E: searches as typed in the search field (without waiting for the typing to settle). */
+    public void search(String text) {
+        view.searchField.setText(text);
+        typing.stop();
+        filter(text);
+    }
+
+    /** E2E: texts of what is marked on the shown page. */
+    public List<String> markedTexts() {
+        List<String> out = new ArrayList<>();
+        marks.marked().forEach(c -> out.add(String.valueOf(PageMarks.text(c)).trim()));
+        return out;
     }
 
     /** Selects the page with this path ("Appearance/VSCodeLook", "Editor"). */
@@ -189,7 +243,9 @@ public final class OptionsWindow {
         JScrollPane scroll = new JScrollPane(page.component);
         scroll.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 0));
         scroll.getVerticalScrollBar().setUnitIncrement(16);
-        view.pageHolder.add(scroll);
+        marks.clear();
+        marked = new javax.swing.JLayer<>(scroll, marks);
+        view.pageHolder.add(marked);
         if (first) {
             try {
                 page.controller.update();
@@ -202,6 +258,7 @@ public final class OptionsWindow {
         view.pageHolder.revalidate();
         view.pageHolder.repaint();
         updateButtons();
+        markShown();
     }
 
     /** A broken page shows why; the next click tries again. */

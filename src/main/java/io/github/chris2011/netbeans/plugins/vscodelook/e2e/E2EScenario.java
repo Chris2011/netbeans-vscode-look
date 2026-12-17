@@ -98,6 +98,7 @@ public final class E2EScenario {
             step("options: links and buttons of NetBeans open the new dialog at their page", themeSteps::optionsRedirected);
             // last: opening every page activates features, and NetBeans closes and resets its options while it does
             step("options: every page opens without an exception", themeSteps::everyOptionsPage);
+            step("options: the search shows the page it found and marks the text there", themeSteps::optionsSearchMarks);
             step("open project entries point to OpenProjectAction", lifecycleSteps::layerOverride);
             step("NetBeans explorer windows replaced by the side bar", sideBarSteps::nbWindowsReplaced);
             step("activity bar click toggles the side bar view", sideBarSteps::toggle);

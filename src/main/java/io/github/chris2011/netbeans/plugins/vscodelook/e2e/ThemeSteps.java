@@ -272,6 +272,35 @@ public final class ThemeSteps extends E2ESupport {
         return true;
     }
 
+    /** The search of the options dialog shows the page it found and marks the text there ("indent": Formatting). */
+    public Boolean optionsSearchMarks() throws Exception {
+        javax.swing.JDialog[] dialog = new javax.swing.JDialog[1];
+        io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsWindow w = onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsWindow ow =
+                    new io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsWindow();
+            dialog[0] = new javax.swing.JDialog(org.openide.windows.WindowManager.getDefault().getMainWindow(), "Options", false);
+            dialog[0].setContentPane(ow.component());
+            dialog[0].setSize(1200, 800);
+            dialog[0].setVisible(true);
+            ow.search("indent");
+            return ow;
+        });
+        try {
+            String found = waitForValue(() -> onEdt(() -> w.shownPath() + " " + w.markedTexts()), r -> !r.endsWith("[]"));
+            snapshot(dialog[0], "options-search.png");
+            if (found.endsWith("[]") || !found.toLowerCase(java.util.Locale.ROOT).contains("indent")) {
+                throw new AssertionError("options search: " + found);
+            }
+            return true;
+        } finally {
+            onEdt(() -> {
+                w.cancelAll();
+                dialog[0].dispose();
+                return null;
+            });
+        }
+    }
+
     public Boolean optionsPicture() throws Exception {
         java.io.File dir = new java.io.File(System.getProperty(E2EScenario.PROP)).getParentFile();
         javax.swing.JDialog[] dialog = new javax.swing.JDialog[1];
