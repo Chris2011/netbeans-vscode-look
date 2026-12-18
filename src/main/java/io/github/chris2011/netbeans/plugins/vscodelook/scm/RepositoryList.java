@@ -41,7 +41,7 @@ public final class RepositoryList {
             cell.setBackground(selected ? list.getSelectionBackground() : list.getBackground());
             cell.setForeground(selected ? list.getSelectionForeground() : list.getForeground());
             return cell.clear(icon).add(s.root.getName(), null, true).add("  \u2387 " + s.branch, SearchView.mutedColor(), false)
-                    .end(n == 0 ? "" : String.valueOf(n), ScmView.color('M'));
+                    .end(s.note != null ? "\u2026" : n == 0 ? "" : String.valueOf(n), ScmView.color('M'));
         }
     }
 

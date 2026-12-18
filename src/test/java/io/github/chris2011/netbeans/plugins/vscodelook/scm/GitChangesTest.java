@@ -72,6 +72,41 @@ public class GitChangesTest {
         assertTrue(GitChanges.read(root).changes.isEmpty());
     }
 
+    /** What git prints becomes the same rows as NetBeans' library gives. */
+    @Test
+    public void statusOfTheInstalledGit() throws Exception {
+        File root = tmp.newFolder("status");
+        GitChanges.State s = GitStatusCommand.parse(root, "M  staged.txt\0 M src/b c.txt\0MM both.txt\0A  new.txt\0 D gone.txt\0"
+                + "?? \u00e4.txt\0?? nested/\0UU conflict.txt\0", "main");
+        assertEquals("both.txt=M new.txt=A staged.txt=M", letters(s.staged));
+        assertEquals("both.txt=M conflict.txt=C gone.txt=D src/b c.txt=M \u00e4.txt=U", letters(s.changes));
+        assertEquals("", letters(GitStatusCommand.parse(root, "", "main").changes));
+
+        GitClient client = GitRepository.getInstance(root).createClient();
+        try {
+            client.init(new ProgressMonitor.DefaultProgressMonitor());
+        } finally {
+            client.release();
+        }
+        File a = new File(root, "a.txt");
+        Files.writeString(a.toPath(), "one\n");
+        Files.writeString(new File(root, "gone.txt").toPath(), "x\n");
+        GitChanges.stage(root, List.of(a, new File(root, "gone.txt")));
+        GitChanges.commit(GitChanges.read(root), "first", false);
+        Files.writeString(a.toPath(), "two\n");
+        Files.delete(new File(root, "gone.txt").toPath());
+        new File(root, "sub").mkdir();
+        Files.writeString(new File(root, "sub/\u00fc.txt").toPath(), "x");
+        GitChanges.stage(root, List.of(a));
+        Files.writeString(a.toPath(), "three\n");
+        GitChanges.State git = GitStatusCommand.read(root);
+        org.junit.Assume.assumeTrue("git is installed", git != null);
+        GitChanges.State library = GitChanges.readWithLibrary(root);
+        assertEquals(letters(library.staged), letters(git.staged));
+        assertEquals(letters(library.changes), letters(git.changes));
+        assertEquals("a.txt=M gone.txt=D sub/\u00fc.txt=U", letters(git.changes));
+    }
+
     /** From HEAD: a branch without commits, a checkout, a checked out commit, a folder inside, a worktree. */
     @Test
     public void branchComesFromHead() throws Exception {

@@ -37,10 +37,12 @@ public final class GitChanges {
         final String branch;
         public final List<Entry> staged;
         public final List<Entry> changes;
+        /** Instead of the changes: they are still being read, or why they cannot be. Null: read. */
+        final String note;
 
         /** Nothing to show anew. */
         boolean sameAs(State o) {
-            return root.equals(o.root) && branch.equals(o.branch) && same(staged, o.staged) && same(changes, o.changes);
+            return root.equals(o.root) && java.util.Objects.equals(note, o.note) && branch.equals(o.branch) && same(staged, o.staged) && same(changes, o.changes);
         }
 
         private static boolean same(List<Entry> a, List<Entry> b) {
@@ -60,6 +62,16 @@ public final class GitChanges {
             this.branch = branch;
             this.staged = staged;
             this.changes = changes;
+            this.note = null;
+        }
+
+        /** A repository whose changes are not known (yet): it is in the list all the same. */
+        State(File root, String branch, String note) {
+            this.root = root;
+            this.branch = branch;
+            this.staged = List.of();
+            this.changes = List.of();
+            this.note = note;
         }
     }
 
@@ -123,7 +135,15 @@ public final class GitChanges {
         }
     }
 
+    static final Comparator<Entry> BY_PATH = Comparator.comparing(e -> e.path, String.CASE_INSENSITIVE_ORDER);
+
+    /** The changes of a repository: from the installed git, else from NetBeans' Git library. Not on the EDT. */
     public static State read(File root) throws GitException {
+        State s = GitStatusCommand.read(root);
+        return s != null ? s : readWithLibrary(root);
+    }
+
+    static State readWithLibrary(File root) throws GitException {
         return with(root, (client, monitor) -> {
             return classify(root, client.getStatus(new File[] {root}, monitor), branchOf(root));
         });
@@ -155,9 +175,8 @@ public final class GitChanges {
                 }
             }
         }
-        Comparator<Entry> byPath = Comparator.comparing(e -> e.path, String.CASE_INSENSITIVE_ORDER);
-        staged.sort(byPath);
-        changes.sort(byPath);
+        staged.sort(BY_PATH);
+        changes.sort(BY_PATH);
         return new State(root, branch, staged, changes);
     }
 

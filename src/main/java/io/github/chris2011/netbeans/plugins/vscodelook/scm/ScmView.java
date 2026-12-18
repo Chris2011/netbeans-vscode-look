@@ -68,49 +68,61 @@ public final class ScmView extends JPanel {
     public static void dispose(ProjectScope scope) {
         ScmView v = INSTANCES.remove(scope);
         if (v != null) {
-            v.read.cancel();
-            OpenProjects.getDefault().removePropertyChangeListener(v.onProjects);
-            ProjectScope.removeChangeListener(v.onWindows);
-            RP.post(() -> v.watched.forEach(root -> FileUtil.removeRecursiveListener(v.onChange, root)));
+            v.dispose();
         }
+    }
+
+    void dispose() {
+        disposed = true;
+        read.cancel();
+        OpenProjects.getDefault().removePropertyChangeListener(onProjects);
+        ProjectScope.removeChangeListener(onWindows);
+        FileUtil.removeFileChangeListener(onChange);
+        watch.close();
     }
 
     private final java.beans.PropertyChangeListener onProjects = e -> later();
     private final javax.swing.event.ChangeListener onWindows = e -> later();
     /** Waits for a pause in the changes; each further one postpones it. */
     private static final int PAUSE_MS = 800;
+    /** Finds the repositories and has those read that need it; never reads one itself, so it is always quick. */
     private final RequestProcessor.Task read = RP.create(this::read);
+    /** Several repositories at once: a large one (a minute for a NetBeans checkout) does not hold up the others. */
+    private static final RequestProcessor READERS = new RequestProcessor(ScmView.class.getName() + " status", 4);
     /** Repositories with changed files; the others are not read again. */
     private final Set<File> changed = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** Repositories waiting for a reader or being read. */
+    private final Set<File> reading = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private volatile boolean readAll;
-    /** The last state of each repository. Only used in {@link #RP}. */
-    private final java.util.Map<File, GitChanges.State> known = new java.util.HashMap<>();
+    /** The last state of each repository. */
+    private final java.util.Map<File, GitChanges.State> known = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The repositories of this window's projects, in their order. */
+    private volatile List<File> roots = List.of();
+    /** Not before this time again: a repository that takes long to read is not read all the time. */
+    private final java.util.Map<File, Long> notBefore = new java.util.concurrent.ConcurrentHashMap<>();
     private volatile long lastRead;
-    private final Set<File> watched = new LinkedHashSet<>();
+    private volatile boolean disposed;
+    private final RepositoryWatch watch = new RepositoryWatch(this::changed);
+    /** Files changed by NetBeans itself, where there is no watch. */
     private final FileChangeListener onChange = new FileChangeAdapter() {
         @Override
         public void fileChanged(FileEvent fe) {
-            later(fe);
+            changed(fe);
         }
 
         @Override
         public void fileDataCreated(FileEvent fe) {
-            later(fe);
-        }
-
-        @Override
-        public void fileFolderCreated(FileEvent fe) {
-            later(fe);
+            changed(fe);
         }
 
         @Override
         public void fileDeleted(FileEvent fe) {
-            later(fe);
+            changed(fe);
         }
 
         @Override
         public void fileRenamed(FileRenameEvent fe) {
-            later(fe);
+            changed(fe);
         }
     };
 
@@ -126,18 +138,28 @@ public final class ScmView extends JPanel {
     }
 
     private ScmView(ProjectScope scope) {
+        this(scope, () -> repositories(scope), GitChanges::read);
+    }
+
+    ScmView(ProjectScope scope, java.util.function.Supplier<Set<File>> repositories, Reader reader) {
         super(new BorderLayout());
         this.scope = scope;
+        this.repositories = repositories;
+        this.reader = reader;
         for (JPanel p : new JPanel[] {repositoriesPanel, changesPanel}) {
             p.addHierarchyListener(e -> {
                 if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && p.isShowing()
-                        && System.nanoTime() - lastRead > 10_000_000_000L) { // commits made elsewhere are not listened to
-                    refresh();
+                        && System.nanoTime() - lastRead > 10_000_000_000L) { // staged elsewhere: that is not listened to
+                    GitChanges.State current = current();
+                    if (current != null) {
+                        changed(current.root);
+                    }
                 }
             });
         }
         OpenProjects.getDefault().addPropertyChangeListener(onProjects);
         ProjectScope.addChangeListener(onWindows);
+        FileUtil.addFileChangeListener(onChange);
         refresh();
     }
 
@@ -146,63 +168,136 @@ public final class ScmView extends JPanel {
         read.schedule(PAUSE_MS);
     }
 
-    /** Changes inside .git are ignored: reading the status rewrites .git/index and would refresh forever. */
-    private void later(FileEvent fe) {
+    private void changed(File root) {
+        changed.add(root);
+        read.schedule(PAUSE_MS);
+    }
+
+    /** On whatever thread changes the file: only paths are compared. */
+    private void changed(FileEvent fe) {
         File f = FileUtil.toFile(fe.getFile());
-        File root = f == null || f.getName().equals(".git") || fe.getFile().getPath().contains("/.git/") ? null
-                : GitChanges.repositoryRoot(f.isDirectory() ? f : f.getParentFile());
-        if (root != null) {
-            changed.add(root);
-            read.schedule(PAUSE_MS);
+        File root = null;
+        for (File each : f == null ? List.<File>of() : roots) { // the innermost: repositories lie in others
+            if (f.toPath().startsWith(each.toPath()) && (root == null || each.getPath().length() > root.getPath().length())) {
+                root = each;
+            }
+        }
+        if (root != null && RepositoryWatch.matters(root.toPath().relativize(f.toPath()))) {
+            changed(root);
         }
     }
 
     /** Reads all repositories in the background. */
     void refresh() {
         readAll = true;
+        notBefore.clear();
         read.schedule(0);
     }
 
-    /** Reads the repositories that changed (or all) and shows them if something is different. Only in {@link #RP}. */
-    private void read() {
-        boolean all = readAll;
-        readAll = false;
-        Set<File> again = new java.util.HashSet<>(changed);
-        changed.removeAll(again);
-        Set<File> roots = new LinkedHashSet<>();
+    /** The repositories of a window's projects. */
+    private static Set<File> repositories(ProjectScope scope) {
+        Set<File> out = new LinkedHashSet<>();
         for (Project p : scope.projects()) {
             File dir = FileUtil.toFile(p.getProjectDirectory());
             File root = dir == null ? null : GitChanges.repositoryRoot(dir);
             if (root != null) {
-                roots.add(root);
+                out.add(root);
             }
         }
-        known.keySet().retainAll(roots);
-        List<GitChanges.State> states = new ArrayList<>();
-        int count = 0;
-        for (File root : roots) {
-            if (all || again.contains(root) || !known.containsKey(root)) {
-                try {
-                    known.put(root, GitChanges.read(root));
-                } catch (Exception ex) {
-                    // locked by another Git for a moment: the last state stays; never readable: not in the view
+        return out;
+    }
+
+    /** Reads one repository (tests replace it). */
+    interface Reader {
+        GitChanges.State read(File root) throws Exception;
+    }
+
+    private final java.util.function.Supplier<Set<File>> repositories;
+    private final Reader reader;
+
+    /** Lists the repositories at once and has the changed (or all) read. Only in {@link #RP}. */
+    private void read() {
+        if (disposed) {
+            return;
+        }
+        boolean all = readAll;
+        readAll = false;
+        Set<File> again = new java.util.HashSet<>(changed);
+        changed.removeAll(again);
+        Set<File> now = repositories.get();
+        known.keySet().retainAll(now);
+        List<File> toRead = new ArrayList<>();
+        for (File root : now) {
+            GitChanges.State s = known.computeIfAbsent(root,
+                    r -> new GitChanges.State(r, GitChanges.branchOf(r), "Reading the changes\u2026"));
+            if (all || again.contains(root) || s.note != null) {
+                toRead.add(root);
+            }
+        }
+        roots = List.copyOf(now);
+        lastRead = System.nanoTime();
+        publish();
+        GitChanges.State current = selected(states());
+        if (current != null && toRead.remove(current.root)) { // the one looked at comes first
+            toRead.add(0, current.root);
+        }
+        toRead.forEach(this::readLater);
+        watch.watch(now);
+    }
+
+    private void readLater(File root) {
+        if (!reading.add(root)) {
+            changed.add(root); // once more when it is done
+            return;
+        }
+        long wait = notBefore.getOrDefault(root, 0L) - System.currentTimeMillis();
+        READERS.post(() -> {
+            long start = System.currentTimeMillis();
+            GitChanges.State state;
+            try {
+                state = reader.read(root);
+            } catch (Exception | LinkageError ex) {
+                GitChanges.State last = known.get(root);
+                // locked by another Git for a moment: the last state stays
+                state = last != null && last.note == null ? last : new GitChanges.State(root, GitChanges.branchOf(root),
+                        "This repository cannot be read: " + ex.getMessage());
+                LOG.log(java.util.logging.Level.INFO, "Git status of " + root, ex);
+            }
+            long end = System.currentTimeMillis();
+            notBefore.put(root, end + 2 * (end - start));
+            known.replace(root, state); // not when its projects were closed meanwhile
+            reading.remove(root);
+            if (!disposed) {
+                publish();
+                if (changed.contains(root)) {
+                    read.schedule(PAUSE_MS);
                 }
             }
+        }, (int) Math.max(0, Math.min(wait, 60_000)));
+    }
+
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(ScmView.class.getName());
+
+    private List<GitChanges.State> states() {
+        List<GitChanges.State> states = new ArrayList<>();
+        for (File root : roots) {
             GitChanges.State s = known.get(root);
             if (s != null) {
                 states.add(s);
-                count += s.staged.size() + s.changes.size();
-            }
-            if (watched.add(root)) {
-                FileUtil.addRecursiveListener(onChange, root, f -> !GeneratedFolders.is(f.getName()), null);
             }
         }
-        lastRead = System.nanoTime();
+        return states;
+    }
+
+    /** Shows what is known now, if something is different. */
+    private void publish() {
+        int count = states().stream().mapToInt(s -> s.staged.size() + s.changes.size()).sum();
         if (count != changeCount) {
             changeCount = count;
             ActivityBar.refresh();
         }
         SwingUtilities.invokeLater(() -> {
+            List<GitChanges.State> states = states();
             if (!shownOnce || !same(states, shownStates)) {
                 show(states);
             }
@@ -314,11 +409,20 @@ public final class ScmView extends JPanel {
                 "Message (Ctrl+Enter to commit on '" + state.branch + "')");
         // staged and unstaged changes: one tree below the commit box (part of the commit area, no sections)
         JPanel holder = shownPanel.listsHolder;
+        shownPanel.commitBox.commitButton.setEnabled(state.note == null);
+        java.awt.Component before = holder.getComponentCount() > 0 ? holder.getComponent(0) : null;
+        holder.removeAll();
+        if (state.note != null) {
+            JLabel note = new JLabel("<html>" + state.note.replace("&", "&amp;").replace("<", "&lt;"));
+            note.setVerticalAlignment(JLabel.TOP);
+            note.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+            holder.add(note);
+            return shownPanel;
+        }
         javax.swing.JScrollPane tree = ChangeTree.create(this, state);
-        if (holder.getComponentCount() > 0) { // scrolled as before
-            java.awt.Point at = ((javax.swing.JScrollPane) holder.getComponent(0)).getViewport().getViewPosition();
+        if (before instanceof javax.swing.JScrollPane) { // scrolled as before
+            java.awt.Point at = ((javax.swing.JScrollPane) before).getViewport().getViewPosition();
             SwingUtilities.invokeLater(() -> tree.getViewport().setViewPosition(at));
-            holder.removeAll();
         }
         holder.add(tree);
         return shownPanel;
@@ -364,7 +468,8 @@ public final class ScmView extends JPanel {
         void run() throws Exception;
     }
 
-    void run(GitOp op) {
+    /** Does something in a repository in the background and reads it again. */
+    void run(File root, GitOp op) {
         RP.post(() -> {
             try {
                 op.run();
@@ -372,11 +477,16 @@ public final class ScmView extends JPanel {
                 DialogDisplayer.getDefault().notifyLater(new NotifyDescriptor.Message(
                         "Git: " + ex.getMessage(), NotifyDescriptor.ERROR_MESSAGE));
             }
-            refresh();
+            notBefore.remove(root); // the user waits for this one
+            changed.add(root);
+            read.schedule(0);
         });
     }
 
     private void commit(GitChanges.State state, JTextArea message) {
+        if (state.note != null) {
+            return; // its changes are not known yet
+        }
         String text = message.getText().trim();
         if (text.isEmpty()) {
             DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message("Enter a commit message."));
@@ -397,7 +507,7 @@ public final class ScmView extends JPanel {
         }
         boolean stageAll = all;
         message.setText("");
-        run(() -> GitChanges.commit(state, text, stageAll));
+        run(state.root, () -> GitChanges.commit(state, text, stageAll));
     }
 
     void discard(File root, GitChanges.Entry entry) {
@@ -406,7 +516,7 @@ public final class ScmView extends JPanel {
                 "Do you want to " + what + entry.path + "? This cannot be undone.",
                 "Discard Changes", NotifyDescriptor.OK_CANCEL_OPTION, NotifyDescriptor.WARNING_MESSAGE);
         if (DialogDisplayer.getDefault().notify(ask) == NotifyDescriptor.OK_OPTION) {
-            run(() -> GitChanges.discard(root, entry));
+            run(root, () -> GitChanges.discard(root, entry));
         }
     }
 

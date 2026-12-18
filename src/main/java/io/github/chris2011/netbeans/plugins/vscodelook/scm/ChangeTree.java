@@ -295,9 +295,9 @@ public final class ChangeTree {
         menu.add(ScmView.item("Open Changes", () -> ScmOpen.diff(state.root, entry)));
         menu.addSeparator();
         if (staged) {
-            menu.add(ScmView.item("Unstage Changes  −", () -> view.run(() -> GitChanges.unstage(state.root, List.of(entry.file)))));
+            menu.add(ScmView.item("Unstage Changes  −", () -> view.run(state.root, () -> GitChanges.unstage(state.root, List.of(entry.file)))));
         } else {
-            menu.add(ScmView.item("Stage Changes  +", () -> view.run(() -> GitChanges.stage(state.root, List.of(entry.file)))));
+            menu.add(ScmView.item("Stage Changes  +", () -> view.run(state.root, () -> GitChanges.stage(state.root, List.of(entry.file)))));
             menu.add(ScmView.item("Discard Changes  ↶", () -> view.discard(state.root, entry)));
         }
         return menu;
@@ -319,13 +319,13 @@ public final class ChangeTree {
     static void stage(ScmView view, GitChanges.State state, List<GitChanges.Entry> entries) {
         List<File> files = new ArrayList<>();
         entries.forEach(e -> files.add(e.file));
-        view.run(() -> GitChanges.stage(state.root, files));
+        view.run(state.root, () -> GitChanges.stage(state.root, files));
     }
 
     static void unstage(ScmView view, GitChanges.State state, List<GitChanges.Entry> entries) {
         List<File> files = new ArrayList<>();
         entries.forEach(e -> files.add(e.file));
-        view.run(() -> GitChanges.unstage(state.root, files));
+        view.run(state.root, () -> GitChanges.unstage(state.root, files));
     }
 
     /** Discards after asking: cannot be undone. */
@@ -337,7 +337,7 @@ public final class ChangeTree {
                 + (entries.size() == 1 ? " change" : " changes") + "? This cannot be undone.", "Discard Changes",
                 NotifyDescriptor.OK_CANCEL_OPTION, NotifyDescriptor.WARNING_MESSAGE);
         if (DialogDisplayer.getDefault().notify(ask) == NotifyDescriptor.OK_OPTION) {
-            view.run(() -> {
+            view.run(state.root, () -> {
                 for (GitChanges.Entry e : entries) {
                     GitChanges.discard(state.root, e);
                 }
