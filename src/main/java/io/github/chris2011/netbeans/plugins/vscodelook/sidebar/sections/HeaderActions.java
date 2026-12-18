@@ -116,7 +116,7 @@ public final class HeaderActions {
     }
 
     /** Puts entries into a menu or popup: actions, items, {@link #SEPARATOR}; null entries are left out. */
-    static void fill(java.awt.Container menu, List<Object> entries) {
+    public static void fill(java.awt.Container menu, List<Object> entries) {
         List<Component> items = new ArrayList<>();
         boolean separator = false;
         for (Object o : entries) {

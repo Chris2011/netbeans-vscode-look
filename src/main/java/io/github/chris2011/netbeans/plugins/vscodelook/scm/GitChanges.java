@@ -39,10 +39,21 @@ public final class GitChanges {
         public final List<Entry> changes;
         /** Instead of the changes: they are still being read, or why they cannot be. Null: read. */
         final String note;
+        /** The branch this one is pushed to ("origin/main"), null: none, or not known ({@link #tracking}). */
+        String upstream;
+        /** Commits only here, commits only there. */
+        int ahead;
+        int behind;
+        /** It is known whether there is an upstream branch. */
+        boolean tracking;
+        /** Page of the repository on GitHub, or null. */
+        String web;
 
         /** Nothing to show anew. */
         boolean sameAs(State o) {
-            return root.equals(o.root) && java.util.Objects.equals(note, o.note) && branch.equals(o.branch) && same(staged, o.staged) && same(changes, o.changes);
+            return root.equals(o.root) && java.util.Objects.equals(note, o.note)
+                    && java.util.Objects.equals(upstream, o.upstream) && ahead == o.ahead && behind == o.behind
+                    && tracking == o.tracking && java.util.Objects.equals(web, o.web) && branch.equals(o.branch) && same(staged, o.staged) && same(changes, o.changes);
         }
 
         private static boolean same(List<Entry> a, List<Entry> b) {
@@ -140,7 +151,37 @@ public final class GitChanges {
     /** The changes of a repository: from the installed git, else from NetBeans' Git library. Not on the EDT. */
     public static State read(File root) throws GitException {
         State s = GitStatusCommand.read(root);
-        return s != null ? s : readWithLibrary(root);
+        if (s == null) {
+            s = readWithLibrary(root);
+        }
+        s.web = webPage(root);
+        return s;
+    }
+
+    /** The GitHub page of the repository's remote (origin, else the first), or null. */
+    static String webPage(File root) {
+        try {
+            File config = new File(root, ".git/config");
+            return config.isFile() ? webPage(Files.readString(config.toPath())) : null;
+        } catch (IOException ex) {
+            return null;
+        }
+    }
+
+    private static final java.util.regex.Pattern REMOTE = java.util.regex.Pattern.compile(
+            "\\[remote \"([^\"]+)\"\\][^\\[]*?\\n\\s*url\\s*=\\s*(\\S+)");
+    private static final java.util.regex.Pattern GITHUB = java.util.regex.Pattern.compile(
+            "(?:https://(?:[^@/]+@)?github\\.com/|(?:ssh://)?git@github\\.com[:/])([\\w.-]+)/([\\w.-]+?)(?:\\.git)?/?");
+
+    static String webPage(String config) {
+        String page = null;
+        for (java.util.regex.Matcher m = REMOTE.matcher(config); m.find();) {
+            java.util.regex.Matcher g = GITHUB.matcher(m.group(2));
+            if (g.matches() && (page == null || m.group(1).equals("origin"))) {
+                page = "https://github.com/" + g.group(1) + "/" + g.group(2);
+            }
+        }
+        return page;
     }
 
     static State readWithLibrary(File root) throws GitException {

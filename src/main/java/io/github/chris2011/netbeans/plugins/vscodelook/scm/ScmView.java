@@ -483,6 +483,47 @@ public final class ScmView extends JPanel {
         });
     }
 
+    /** Reads one repository now. */
+    void refresh(File root) {
+        notBefore.remove(root);
+        changed.add(root);
+        read.schedule(0);
+    }
+
+    /** VS Code's Synchronize Changes: pull, then push; a branch that is only here is published. Asks first. */
+    void synchronize(GitChanges.State s) {
+        if (!GitStatusCommand.available()) {
+            DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message("This needs an installed Git."));
+            return;
+        }
+        boolean publish = s.upstream == null;
+        NotifyDescriptor.Confirmation ask = new NotifyDescriptor.Confirmation(publish
+                ? "The branch '" + s.branch + "' of " + s.root.getName() + " has no remote branch. Publish it to 'origin'?"
+                : "Pull and push commits of " + s.root.getName() + " from and to '" + s.upstream + "'?",
+                publish ? "Publish Branch" : "Synchronize Changes", NotifyDescriptor.OK_CANCEL_OPTION);
+        if (DialogDisplayer.getDefault().notify(ask) != NotifyDescriptor.OK_OPTION) {
+            return;
+        }
+        READERS.post(() -> {
+            org.netbeans.api.progress.ProgressHandle progress = org.netbeans.api.progress.ProgressHandle.createHandle(
+                    (publish ? "Publishing " : "Synchronizing ") + s.root.getName());
+            progress.start();
+            try {
+                if (publish) {
+                    GitStatusCommand.run(s.root, "push", "-u", "origin", s.branch);
+                } else {
+                    GitStatusCommand.run(s.root, "pull");
+                    GitStatusCommand.run(s.root, "push");
+                }
+            } catch (java.io.IOException ex) {
+                DialogDisplayer.getDefault().notifyLater(new NotifyDescriptor.Message(ex.getMessage(), NotifyDescriptor.ERROR_MESSAGE));
+            } finally {
+                progress.finish();
+                refresh(s.root);
+            }
+        });
+    }
+
     private void commit(GitChanges.State state, JTextArea message) {
         if (state.note != null) {
             return; // its changes are not known yet

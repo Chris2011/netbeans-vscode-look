@@ -29,7 +29,7 @@ final class GitStatusCommand {
         }
         // no locks: reading must not write the index; no fsmonitor: a repository's settings could name a program
         ProcessBuilder b = new ProcessBuilder(exe.getPath(), "--no-optional-locks", "-c", "core.fsmonitor=false", "status",
-                "--porcelain", "-z", "--untracked-files=all", "--no-renames").directory(root)
+                "--porcelain", "--branch", "-z", "--untracked-files=all", "--no-renames").directory(root)
                 .redirectError(ProcessBuilder.Redirect.DISCARD);
         b.environment().keySet().removeIf(k -> k.equals("GIT_DIR") || k.equals("GIT_WORK_TREE") || k.equals("GIT_INDEX_FILE"));
         try {
@@ -57,8 +57,13 @@ final class GitStatusCommand {
     static GitChanges.State parse(File root, String out, String branch) {
         List<GitChanges.Entry> staged = new ArrayList<>();
         List<GitChanges.Entry> changes = new ArrayList<>();
+        java.util.regex.Matcher head = null;
         for (String line : out.split("\0")) {
             if (line.length() < 4 || line.endsWith("/")) { // a repository in this one
+                continue;
+            }
+            if (line.startsWith("## ")) {
+                head = HEAD.matcher(line);
                 continue;
             }
             char x = line.charAt(0);
@@ -80,7 +85,45 @@ final class GitStatusCommand {
         }
         staged.sort(GitChanges.BY_PATH);
         changes.sort(GitChanges.BY_PATH);
-        return new GitChanges.State(root, branch, staged, changes);
+        GitChanges.State s = new GitChanges.State(root, branch, staged, changes);
+        s.tracking = true;
+        if (head != null && head.matches() && head.group(1) != null && head.group(4) == null) {
+            s.upstream = head.group(1);
+            s.ahead = head.group(2) == null ? 0 : Integer.parseInt(head.group(2));
+            s.behind = head.group(3) == null ? 0 : Integer.parseInt(head.group(3));
+        }
+        return s;
+    }
+
+    /** "## main...origin/main [ahead 10, behind 1]"; "[gone]": the upstream branch was deleted. */
+    private static final java.util.regex.Pattern HEAD = java.util.regex.Pattern.compile(
+            "## .*?(?:\\.\\.\\.(\\S+)(?: \\[(?:ahead (\\d+))?(?:, )?(?:behind (\\d+))?(gone)?\\])?)?");
+
+    /** True when {@link #run} works here. */
+    static boolean available() {
+        return git() != null;
+    }
+
+    /** Runs git in a repository, e.g. {@code push}; throws with what it printed when it fails. Not on the EDT. */
+    static void run(File root, String... args) throws IOException {
+        List<String> command = new ArrayList<>(List.of(git().getPath()));
+        command.addAll(List.of(args));
+        ProcessBuilder b = new ProcessBuilder(command).directory(root).redirectErrorStream(true);
+        b.environment().put("GIT_TERMINAL_PROMPT", "0"); // there is no terminal to ask in; a credential helper may ask
+        Process p = b.start();
+        p.getOutputStream().close();
+        p.onExit().orTimeout(LIMIT_MINUTES, TimeUnit.MINUTES).exceptionally(ex -> {
+            p.destroyForcibly();
+            return p;
+        });
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        try {
+            if (p.waitFor() != 0) {
+                throw new IOException("git " + String.join(" ", args) + "\n\n" + (out.length() > 1500 ? out.substring(out.length() - 1500) : out));
+            }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static synchronized File git() {

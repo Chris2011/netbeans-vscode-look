@@ -107,6 +107,27 @@ public class GitChangesTest {
         assertEquals("a.txt=M gone.txt=D sub/\u00fc.txt=U", letters(git.changes));
     }
 
+    @Test
+    public void upstreamAndGitHubPage() {
+        File root = new File("/repo");
+        GitChanges.State s = GitStatusCommand.parse(root, "## main...origin/main [ahead 10, behind 1]\0 M a\0M  b\0", "main");
+        assertEquals("origin/main 10 1", s.upstream + " " + s.ahead + " " + s.behind);
+        assertEquals("main*+", RepositoryRow.branchText(s));
+        assertEquals("1\u2193 10\u2191", RepositoryRow.syncText(s));
+        s = GitStatusCommand.parse(root, "## feature/a.b...origin/feature/a.b\0", "feature/a.b");
+        assertEquals("origin/feature/a.b", s.upstream);
+        assertEquals("", RepositoryRow.syncText(s));
+        s = GitStatusCommand.parse(root, "## dev...origin/dev [behind 3]\0", "dev");
+        assertEquals("0 3", s.ahead + " " + s.behind);
+        for (String none : new String[] {"## main\0", "## old...origin/old [gone]\0", "## No commits yet on main\0", "## HEAD (no branch)\0"}) {
+            s = GitStatusCommand.parse(root, none, "main");
+            assertTrue(none, s.upstream == null && s.tracking);
+        }
+        assertEquals("https://github.com/o/r.x", GitChanges.webPage("[core]\n\tbare = false\n[remote \"up\"]\n\turl = https://github.com/u/r.git\n"
+                + "[remote \"origin\"]\n\turl = git@github.com:o/r.x.git\n\tfetch = +refs\n[branch \"main\"]\n"));
+        assertEquals(null, GitChanges.webPage("[remote \"origin\"]\n\turl = https://gitlab.com/o/r.git\n"));
+    }
+
     /** From HEAD: a branch without commits, a checkout, a checked out commit, a folder inside, a worktree. */
     @Test
     public void branchComesFromHead() throws Exception {

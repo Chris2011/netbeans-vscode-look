@@ -108,7 +108,15 @@ public final class ScmHeaderActions {
     }
 
     private static List<Object> gitMenu(ScmView view) {
-        GitChanges.State state = view.current();
+        return gitMenu(view, view.current());
+    }
+
+    /** NetBeans' "Switch to Branch" for a repository; null without the Git module. */
+    static Action switchBranch(GitChanges.State state) {
+        return git("checkout-SwitchBranchAction", "Checkout to...", context(state.root));
+    }
+
+    static List<Object> gitMenu(ScmView view, GitChanges.State state) {
         Lookup c = context(state == null ? null : state.root);
         Object S = HeaderActions.SEPARATOR;
         List<Object> items = new ArrayList<>(java.util.Arrays.asList( // asList: missing actions are null
