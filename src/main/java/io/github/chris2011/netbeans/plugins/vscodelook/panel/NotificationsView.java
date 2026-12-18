@@ -44,8 +44,6 @@ import javax.swing.UIManager;
 import javax.swing.event.ChangeListener;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
-import javax.swing.table.TableColumn;
-import javax.swing.table.TableColumnModel;
 import org.netbeans.swing.etable.ETable;
 import org.netbeans.swing.etable.ETableColumn;
 import org.netbeans.swing.etable.ETableColumnModel;
@@ -86,7 +84,12 @@ public final class NotificationsView extends JPanel {
     private final ChangeListener changes = e -> SwingUtilities.invokeLater(this::refresh);
     private String text = "";
     private Category category;
-    private boolean sized;
+    private ETableColumn priority;
+    private ETableColumn message;
+    private ETableColumn date;
+    private ETableColumn cat;
+    /** Laid out for a narrow panel; null: not laid out yet. */
+    private Boolean narrow;
 
     /** {@code count} is told the number of notifications. */
     public NotificationsView(IntConsumer count) {
@@ -130,6 +133,12 @@ public final class NotificationsView extends JPanel {
         split.setRightComponent(detailsScroll);
 
         detailsTimer.setRepeats(false);
+        addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                arrange();
+            }
+        });
         setSearchVisible(false);
         NotificationLog.addChangeListener(changes);
         refresh();
@@ -149,11 +158,11 @@ public final class NotificationsView extends JPanel {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setFillsViewportHeight(true);
         ETableColumnModel columns = (ETableColumnModel) table.getColumnModel();
-        column(columns, PRIORITY, "Priority", new PriorityCell());
-        column(columns, MESSAGE, "Message", new Cell());
-        ETableColumn date = column(columns, DATE, "Date Created", new DateCell());
+        priority = column(columns, PRIORITY, "Priority", new PriorityCell());
+        message = column(columns, MESSAGE, "Message", new Cell());
+        date = column(columns, DATE, "Date Created", new DateCell());
         columns.setColumnSorted(date, false, 1); // newest first
-        column(columns, CATEGORY, "Category", new CategoryCell());
+        cat = column(columns, CATEGORY, "Category", new CategoryCell());
         table.getSelectionModel().addListSelectionListener(e -> detailsTimer.restart());
         table.addMouseListener(new MouseAdapter() {
             @Override
@@ -209,14 +218,6 @@ public final class NotificationsView extends JPanel {
     public void addNotify() {
         super.addNotify();
         datesTimer.restart();
-        SwingUtilities.invokeLater(() -> {
-            if (!sized) {
-                sized = true;
-                split.setDividerLocation(0.6);
-                split.validate();
-                sizeColumns();
-            }
-        });
     }
 
     @Override
@@ -225,22 +226,42 @@ public final class NotificationsView extends JPanel {
         super.removeNotify();
     }
 
+    /** Below this width the details go under the table, and the table keeps Message and Date Created. */
+    private static final int NARROW = 600;
+
+    /**
+     * NetBeans' layout where there is room for it (the panel at the bottom); in the narrow panel at the right the
+     * messages would shrink to "...": there the details, which name priority and category, are below the table.
+     */
+    void arrange() {
+        boolean now = getWidth() < NARROW;
+        if (getWidth() == 0 || narrow != null && narrow == now) {
+            return;
+        }
+        narrow = now;
+        ETableColumnModel columns = (ETableColumnModel) table.getColumnModel();
+        columns.setColumnHidden(priority, now);
+        columns.setColumnHidden(cat, now);
+        split.setOrientation(now ? JSplitPane.VERTICAL_SPLIT : JSplitPane.HORIZONTAL_SPLIT);
+        split.setResizeWeight(0.6);
+        validate();
+        split.setDividerLocation(0.6);
+        split.validate();
+        sizeColumns();
+    }
+
     /** As NetBeans: Priority as wide as its title, Date 15 and Category 7 characters, Message the rest. */
     private void sizeColumns() {
         FontMetrics fm = tableScroll.getFontMetrics(tableScroll.getFont().deriveFont(Font.BOLD));
         int ch = fm.charWidth('A');
         int inset = 10;
-        TableColumnModel cols = table.getColumnModel();
-        TableColumn priority = cols.getColumn(PRIORITY);
         priority.setPreferredWidth(fm.stringWidth(String.valueOf(priority.getHeaderValue())) + inset);
-        TableColumn date = cols.getColumn(DATE);
-        date.setPreferredWidth(15 * ch + inset);
-        TableColumn cat = cols.getColumn(CATEGORY);
+        date.setPreferredWidth((narrow ? 11 : 15) * ch + inset);
         cat.setPreferredWidth(7 * ch + inset);
         Insets in = tableScroll.getBorder() == null ? new Insets(0, 0, 0, 0) : tableScroll.getBorder().getBorderInsets(tableScroll);
-        int rest = tableScroll.getParent().getWidth() - in.left - in.right - 3 * cols.getColumnMargin()
-                - priority.getPreferredWidth() - date.getPreferredWidth() - cat.getPreferredWidth();
-        cols.getColumn(MESSAGE).setPreferredWidth(rest);
+        int rest = tableScroll.getParent().getWidth() - in.left - in.right - 3 * table.getColumnModel().getColumnMargin()
+                - date.getPreferredWidth() - (narrow ? 0 : priority.getPreferredWidth() + cat.getPreferredWidth());
+        message.setPreferredWidth(Math.max(60, rest));
     }
 
     /** Tells the number again (the listener was not ready while this was made). */
@@ -307,8 +328,9 @@ public final class NotificationsView extends JPanel {
                 new GridBagConstraints(0, 1, 1, 1, 0, 0, GridBagConstraints.WEST, GridBagConstraints.NONE, new Insets(5, 10, 3, 3), 0, 0));
         p.add(labelled("Category:", new JLabel(n.category.getDisplayName())),
                 new GridBagConstraints(1, 1, 2, 1, 0, 0, GridBagConstraints.WEST, GridBagConstraints.NONE, new Insets(5, 10, 3, 3), 0, 0));
-        if (!n.text.isEmpty()) {
-            p.add(detailsText(n), new GridBagConstraints(0, 2, 3, 1, 1, 0, GridBagConstraints.WEST, GridBagConstraints.BOTH, new Insets(10, 10, 3, 3), 0, 0));
+        JComponent details = !n.text.isEmpty() ? detailsText(n) : n.details() != null ? DetailsCopy.of(n.details()) : null;
+        if (details != null) {
+            p.add(details, new GridBagConstraints(0, 2, 3, 1, 1, 0, GridBagConstraints.WEST, GridBagConstraints.BOTH, new Insets(10, 10, 3, 3), 0, 0));
         }
         p.add(new JLabel(), new GridBagConstraints(2, 3, 1, 1, 1, 1, GridBagConstraints.CENTER, GridBagConstraints.NONE, new Insets(0, 0, 0, 0), 0, 0));
         p.add(new JLabel(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(n.created.getTime())),
@@ -582,6 +604,29 @@ public final class NotificationsView extends JPanel {
                     + n.category.getDisplayName() + (n.isRead() ? "" : "|bold"));
         }
         return out;
+    }
+
+    /** Selects the notification with this title and shows its details now; false when there is none (tests, E2E). */
+    public boolean select(String title) {
+        for (int r = 0; r < table.getRowCount(); r++) {
+            if (model.rows.get(table.convertRowIndexToModel(r)).title.equals(title)) {
+                table.getSelectionModel().setSelectionInterval(r, r);
+                detailsTimer.stop();
+                showDetails();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Width of the Message column (tests, E2E). */
+    public int messageWidth() {
+        return message.getWidth();
+    }
+
+    /** The details (tests, E2E). */
+    public JPanel details() {
+        return details;
     }
 
     /** Column titles (tests, E2E). */

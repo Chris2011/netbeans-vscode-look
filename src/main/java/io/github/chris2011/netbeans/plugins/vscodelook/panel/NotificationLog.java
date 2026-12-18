@@ -33,6 +33,8 @@ public final class NotificationLog extends NotificationDisplayer {
         final Priority priority;
         final Category category;
         final Calendar created = Calendar.getInstance();
+        /** The details when they are a component: NetBeans' own, shown here as a {@link DetailsCopy}. Or null. */
+        private JComponent details;
         private volatile boolean read;
         private Notification original;
 
@@ -43,6 +45,15 @@ public final class NotificationLog extends NotificationDisplayer {
             this.action = action;
             this.priority = priority == null ? Priority.NORMAL : priority;
             this.category = category == null ? Category.INFO : category;
+        }
+
+        private Entry details(JComponent component) {
+            this.details = component;
+            return this;
+        }
+
+        JComponent details() {
+            return details;
         }
 
         /** Seen in the Notifications of a window (shown in bold until then). */
@@ -134,12 +145,12 @@ public final class NotificationLog extends NotificationDisplayer {
                 d == null ? null : d.notify(title, icon, detailsText, detailsAction, priority, categoryName));
     }
 
-    // with components for the details: they can be in one place only, NetBeans' own; here the title
+    // with components for the details: they can be in one place only, NetBeans' own; the windows show copies
 
     @Override
     public Notification notify(String title, Icon icon, JComponent balloonDetails, JComponent popupDetails, Priority priority) {
         NotificationDisplayer d = next();
-        return add(new Entry(title, icon, null, null, priority, null),
+        return add(new Entry(title, icon, null, null, priority, null).details(popupDetails),
                 d == null ? null : d.notify(title, icon, balloonDetails, popupDetails, priority));
     }
 
@@ -147,7 +158,7 @@ public final class NotificationLog extends NotificationDisplayer {
     public Notification notify(String title, Icon icon, JComponent balloonDetails, JComponent popupDetails, Priority priority,
             Category category) {
         NotificationDisplayer d = next();
-        return add(new Entry(title, icon, null, null, priority, category),
+        return add(new Entry(title, icon, null, null, priority, category).details(popupDetails),
                 d == null ? null : d.notify(title, icon, balloonDetails, popupDetails, priority, category));
     }
 
@@ -155,7 +166,7 @@ public final class NotificationLog extends NotificationDisplayer {
     public Notification notify(String title, Icon icon, JComponent balloonDetails, JComponent popupDetails, Priority priority,
             String categoryName) {
         NotificationDisplayer d = next();
-        return add(new Entry(title, icon, null, null, priority, category(categoryName)),
+        return add(new Entry(title, icon, null, null, priority, category(categoryName)).details(popupDetails),
                 d == null ? null : d.notify(title, icon, balloonDetails, popupDetails, priority, categoryName));
     }
 }
