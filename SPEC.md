@@ -636,6 +636,13 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   die Pfade der Projektordner. E2E nimmt EDT-Proben beim Öffnen und schlägt fehl, wenn unser Code den EDT hält.
   Die joni-Exception bei Markdown kommt aus der Grammatik von TextMate Languages (`(?<=_\1)`: Rückverweis im
   Lookbehind, kann joni nicht) und ist davon unabhängig.
+- [x] **Notifications mit Bauteilen als Details** (z. B. „Show Details“ und der Exception-Text bei Unexpected Exception):
+  jedes Projekt-Fenster zeigt eine Kopie (`DetailsCopy`), deren Knöpfe die Originale auslösen. Im schmalen Panel
+  (unter 600 px) stehen die Details unter der Tabelle, und sie hat nur Message und Date Created.
+- [x] **Tabs und Bereiche wie im Hauptfenster**: X am aktiven Tab; geschlossene Tabs kommen über Window › Output, Strg+` oder
+  den Bereichs-Knopf in der Titelleiste zurück, Shells und Ausgaben laufen weiter. Der Strich minimiert einen Bereich in
+  die Leiste unten; ein Klick dort holt ihn mit diesem Tab zurück. Beides übersteht den Neustart.
+- [x] **Behoben:** Ein fürs Hauptfenster geöffnetes Projekt landete im Projekt-Fenster, wenn das beim Fertigladen aktiv war.
 - [ ] **Grenzen ohne Kernmodule** (NetBeans' `core.windows`, `gsf.testrunner.ui`, Navigator):
   - Minimiert man das Hauptfenster, blendet NetBeans alle schwebenden Fenster aus (`ViewHierarchy.changeStateOfSeparateViews`),
     also auch Projekt-Fenster.
