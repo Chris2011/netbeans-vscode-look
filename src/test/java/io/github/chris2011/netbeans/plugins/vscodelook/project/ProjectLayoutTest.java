@@ -15,7 +15,8 @@ import org.junit.Test;
 /** The areas of a project window: editors, panel below, panel at the right. */
 public class ProjectLayoutTest {
 
-    private static final String[] KEYS = {"output", "terminal", "notifications", "bottom.visible", "right.visible", "bottom.size", "right.size"};
+    private static final String[] KEYS = {"output", "terminal", "notifications", "bottom.visible", "right.visible", "bottom.size", "right.size",
+        "output.open", "terminal.open", "notifications.open", "bottom.minimized", "right.minimized"};
 
     @Before
     @After
@@ -49,6 +50,40 @@ public class ProjectLayoutTest {
             ProjectLayout next = new ProjectLayout(); // another window, or after a restart
             assertEquals("empty editor; (BOTTOM) ; RIGHT Output, Terminal, Notifications", next.report());
             next.dispose();
+        });
+    }
+
+    /** As in the main window: X closes a tab, the dash minimizes the area to a bar at the bottom. */
+    @Test
+    public void tabsCloseAndAreasMinimize() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            ProjectLayout l = new ProjectLayout();
+            l.close(ProjectLayout.OUTPUT);
+            assertEquals("empty editor; BOTTOM Terminal; RIGHT Notifications", l.report());
+            l.show(ProjectLayout.OUTPUT); // Window > Output, or a run writes to it
+            assertTrue(l.isShown(ProjectLayout.OUTPUT));
+            l.close(ProjectLayout.OUTPUT);
+            l.close(ProjectLayout.TERMINAL);
+            assertFalse("an area without tabs goes", l.isVisible(ProjectLayout.Place.BOTTOM));
+            l.toggle(ProjectLayout.Place.BOTTOM);
+            assertEquals("its button brings the tabs back", "empty editor; BOTTOM Output, Terminal; RIGHT Notifications", l.report());
+
+            l.minimize(ProjectLayout.Place.BOTTOM);
+            l.minimize(ProjectLayout.Place.RIGHT);
+            assertEquals(java.util.List.of("Output", "Terminal", "Notifications"), l.minimizedTabs());
+            l.pressMinimized("Terminal");
+            assertTrue("back with that tab", l.isShown(ProjectLayout.TERMINAL));
+            assertEquals(java.util.List.of("Notifications"), l.minimizedTabs());
+            l.dispose();
+
+            ProjectLayout next = new ProjectLayout(); // after a restart
+            assertEquals("empty editor; BOTTOM Output, Terminal; RIGHT minimized Notifications", next.report());
+            next.close(ProjectLayout.NOTIFICATIONS); // its number changes while it is closed
+            next.dispose();
+            ProjectLayout closed = new ProjectLayout();
+            assertEquals("empty editor; BOTTOM Output, Terminal; (RIGHT) ", closed.report());
+            assertTrue(closed.minimizedTabs().isEmpty());
+            closed.dispose();
         });
     }
 

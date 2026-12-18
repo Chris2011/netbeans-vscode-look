@@ -43,7 +43,8 @@ import javax.swing.SwingUtilities;
  * What is right of the side bar in a project window (SPEC.md 3), as in VS Code: the editors, below them the panel, at
  * the far right a second panel. Output, Terminal and Notifications are this window's own; a tab can be dragged (or
  * moved with its menu) to the other area. NetBeans' floating windows have one area only, the editors; the two others
- * are plain Swing. Without an open file the editor area shows hints instead of a tab.
+ * are plain Swing. As in the main window the selected tab has an X, and the dash of an area minimizes it to a bar at
+ * the bottom. Without an open file the editor area shows hints instead of a tab.
  */
 final class ProjectLayout extends JPanel {
 
@@ -54,13 +55,16 @@ final class ProjectLayout extends JPanel {
     static final String NOTIFICATIONS = "notifications";
     private static final String PREF = "projectLayout.";
 
-    /** A view that can be in either area. */
+    /** A view that can be in either area; its tab can be closed until it is shown again. */
     private static final class Tool {
         final String id;
         final String title;
         final Icon icon;
         final JComponent view;
         Place place;
+        boolean open;
+        /** Behind the title, e.g. the number of notifications. */
+        String suffix = "";
 
         Tool(String id, String title, String icon, JComponent view, Place first) {
             this.id = id;
@@ -74,6 +78,7 @@ final class ProjectLayout extends JPanel {
                 // unknown value: where it is at first
             }
             this.place = p;
+            this.open = Settings.prefs().getBoolean(PREF + id + ".open", true);
         }
     }
 
@@ -84,6 +89,9 @@ final class ProjectLayout extends JPanel {
     private final Map<Place, Area> areas = new EnumMap<>(Place.class);
     private final JSplitPane vertical = split(JSplitPane.VERTICAL_SPLIT);
     private final JSplitPane horizontal = split(JSplitPane.HORIZONTAL_SPLIT);
+    /** Areas minimized to the bar at the bottom. */
+    private final java.util.Set<Place> minimized = java.util.EnumSet.noneOf(Place.class);
+    private final MinimizedBar bar = new MinimizedBar();
     private final CardLayout cards = new CardLayout();
     private final JPanel editors = new JPanel(cards);
     /** The editor area without files: the shortcuts, or the start page in a window without projects. */
@@ -138,9 +146,14 @@ final class ProjectLayout extends JPanel {
         horizontal.setLeftComponent(vertical);
         horizontal.setRightComponent(areas.get(Place.RIGHT));
         add(horizontal);
+        add(bar, BorderLayout.SOUTH);
         for (Place p : Place.values()) {
-            setVisible(p, Settings.prefs().getBoolean(PREF + p.name().toLowerCase() + ".visible", true)
-                    && areas.get(p).tabs.getTabCount() > 0);
+            boolean tabs = areas.get(p).tabs.getTabCount() > 0;
+            if (tabs && Settings.prefs().getBoolean(PREF + p.name().toLowerCase() + ".minimized", false)) {
+                minimize(p);
+            } else {
+                setVisible(p, Settings.prefs().getBoolean(PREF + p.name().toLowerCase() + ".visible", true) && tabs);
+            }
         }
     }
 
@@ -155,7 +168,9 @@ final class ProjectLayout extends JPanel {
 
     private void add(Tool t) {
         tools.put(t.id, t);
-        areas.get(t.place).add(t);
+        if (t.open) {
+            areas.get(t.place).add(t);
+        }
     }
 
     // ---- editors -------------------------------------------------------------------------------------
@@ -197,11 +212,54 @@ final class ProjectLayout extends JPanel {
         return areas.get(p).isVisible();
     }
 
+    boolean isMinimized(Place p) {
+        return minimized.contains(p);
+    }
+
+    /** The button in the title bar: shows or hides the area; one whose tabs were all closed gets them back. */
     void toggle(Place p) {
+        if (!isVisible(p) && areas.get(p).tabs.getTabCount() == 0) {
+            tools.values().stream().filter(t -> t.place == p).forEach(this::open);
+        }
         setVisible(p, !isVisible(p));
     }
 
+    /** The dash: the area goes, its tabs are buttons in the bar at the bottom. */
+    void minimize(Place p) {
+        minimized.add(p);
+        apply(p, false);
+    }
+
     void setVisible(Place p, boolean visible) {
+        minimized.remove(p);
+        apply(p, visible);
+    }
+
+    private void open(Tool t) {
+        if (!t.open) {
+            t.open = true;
+            Settings.prefs().putBoolean(PREF + t.id + ".open", true);
+            areas.get(t.place).add(t);
+        }
+    }
+
+    /** The X of a tab; the view goes on (shells, outputs) and comes back when it is shown again. */
+    void close(String id) {
+        Tool t = tools.get(id);
+        if (!t.open) {
+            return;
+        }
+        t.open = false;
+        Settings.prefs().putBoolean(PREF + id + ".open", false);
+        Area a = areas.get(t.place);
+        a.tabs.remove(t.view);
+        if (a.tabs.getTabCount() == 0) {
+            setVisible(t.place, false);
+        }
+        bar.update();
+    }
+
+    private void apply(Place p, boolean visible) {
         Area a = areas.get(p);
         JSplitPane split = p == Place.BOTTOM ? vertical : horizontal;
         a.setVisible(visible);
@@ -210,6 +268,8 @@ final class ProjectLayout extends JPanel {
             split.resetToPreferredSizes(); // the area has the size the user gave it last
         }
         Settings.prefs().putBoolean(PREF + p.name().toLowerCase() + ".visible", visible);
+        Settings.prefs().putBoolean(PREF + p.name().toLowerCase() + ".minimized", minimized.contains(p));
+        bar.update();
         revalidate();
         repaint();
         changed.run();
@@ -218,6 +278,7 @@ final class ProjectLayout extends JPanel {
     /** Brings a view to the front, opening its area. */
     void show(String id) {
         Tool t = tools.get(id);
+        open(t);
         if (!isVisible(t.place)) {
             setVisible(t.place, true);
         }
@@ -235,7 +296,6 @@ final class ProjectLayout extends JPanel {
             return;
         }
         Area from = areas.get(t.place);
-        String title = from.tabs.getTitleAt(from.tabs.indexOfComponent(t.view));
         from.tabs.remove(t.view);
         if (from.tabs.getTabCount() == 0) {
             setVisible(t.place, false);
@@ -243,15 +303,18 @@ final class ProjectLayout extends JPanel {
         t.place = to;
         Settings.prefs().put(PREF + id, to.name());
         areas.get(to).add(t);
-        areas.get(to).tabs.setTitleAt(areas.get(to).tabs.indexOfComponent(t.view), title);
         show(id);
     }
 
     private void retitle(String id, String suffix) {
         Tool t = tools.get(id);
         if (t != null) { // not while the views are made
+            t.suffix = suffix;
             JTabbedPane tabs = areas.get(t.place).tabs;
-            tabs.setTitleAt(tabs.indexOfComponent(t.view), t.title + suffix);
+            if (t.open) {
+                tabs.setTitleAt(tabs.indexOfComponent(t.view), t.title + suffix);
+            }
+            bar.update();
         }
     }
 
@@ -305,12 +368,67 @@ final class ProjectLayout extends JPanel {
             for (int i = 0; i < a.tabs.getTabCount(); i++) {
                 titles.add(a.tabs.getTitleAt(i).replaceAll("  \\d+$", ""));
             }
-            sb.append("; ").append(isVisible(p) ? p : "(" + p + ")").append(' ').append(String.join(", ", titles));
+            sb.append("; ").append(isVisible(p) ? p : isMinimized(p) ? p + " minimized" : "(" + p + ")").append(' ').append(String.join(", ", titles));
         });
         return sb.toString();
     }
 
-    /** One area: tabs of views, X hides it. */
+    /**
+     * The bar at the bottom edge with the minimized areas, as NetBeans has one for its minimized windows: restore, then
+     * a button for each tab, which brings the area back with that tab.
+     */
+    private final class MinimizedBar extends JPanel {
+
+        MinimizedBar() {
+            super(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 2, 2));
+            setOpaque(false);
+            setVisible(false);
+        }
+
+        void update() {
+            removeAll();
+            for (Place p : minimized) {
+                JButton restore = TerminalPanel.button(null, "Restore Window Group", () -> ProjectLayout.this.setVisible(p, true));
+                restore.setIcon(ActivityIcons.text("restore", 16));
+                add(restore);
+                JTabbedPane tabs = areas.get(p).tabs;
+                for (int i = 0; i < tabs.getTabCount(); i++) {
+                    Tool t = areas.get(p).tool(i);
+                    JButton b = TerminalPanel.button(null, t.title, () -> ProjectLayout.this.show(t.id));
+                    b.setText(t.title + t.suffix);
+                    b.setIcon(t.icon);
+                    add(b);
+                }
+            }
+            setVisible(getComponentCount() > 0);
+            revalidate();
+            repaint();
+        }
+    }
+
+    /** Texts of the bar at the bottom (tests, E2E). */
+    List<String> minimizedTabs() {
+        List<String> out = new ArrayList<>();
+        for (Component c : bar.getComponents()) {
+            String text = ((JButton) c).getText();
+            if (text != null && !text.isEmpty()) {
+                out.add(text.replaceAll("  \\d+$", ""));
+            }
+        }
+        return out;
+    }
+
+    /** Presses a button of the bar at the bottom (tests). */
+    void pressMinimized(String title) {
+        for (Component c : bar.getComponents()) {
+            if (String.valueOf(((JButton) c).getText()).startsWith(title)) {
+                ((JButton) c).doClick(0);
+                return;
+            }
+        }
+    }
+
+    /** One area: tabs of views, each with an X; the dash minimizes it. */
     private final class Area extends JPanel {
         final Place place;
         final JTabbedPane tabs = new JTabbedPane();
@@ -327,8 +445,12 @@ final class ProjectLayout extends JPanel {
             tabs.putClientProperty("JTabbedPane.tabHeight", 32);
             tabs.putClientProperty("JTabbedPane.tabType", "underlined"); // like NetBeans' window titles in this theme
             tabs.putClientProperty("JTabbedPane.showTabSeparators", false);
-            JButton hide = TerminalPanel.button(null, "Hide", () -> ProjectLayout.this.setVisible(place, false));
-            hide.setIcon(ActivityIcons.text("close", 16));
+            tabs.putClientProperty("JTabbedPane.tabCloseToolTipText", "Close");
+            tabs.putClientProperty("JTabbedPane.tabCloseCallback",
+                    (java.util.function.BiConsumer<JTabbedPane, Integer>) (t, i) -> ProjectLayout.this.close(tool(i).id));
+            tabs.addChangeListener(e -> markSelected());
+            JButton hide = TerminalPanel.button(null, "Minimize Window Group", () -> ProjectLayout.this.minimize(place));
+            hide.setIcon(ActivityIcons.text("minimize", 16));
             JPanel end = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 2, 2));
             end.setOpaque(false);
             end.add(hide);
@@ -379,9 +501,12 @@ final class ProjectLayout extends JPanel {
                         JMenuItem to = new JMenuItem(other == Place.RIGHT ? "Move to the Right" : "Move to the Bottom");
                         to.addActionListener(a -> moveTool(t.id, other));
                         menu.add(to);
-                        JMenuItem close = new JMenuItem("Hide");
-                        close.addActionListener(a -> ProjectLayout.this.setVisible(place, false));
+                        JMenuItem close = new JMenuItem("Close");
+                        close.addActionListener(a -> ProjectLayout.this.close(t.id));
                         menu.add(close);
+                        JMenuItem minimize = new JMenuItem("Minimize Window Group");
+                        minimize.addActionListener(a -> ProjectLayout.this.minimize(place));
+                        menu.add(minimize);
                         menu.show(tabs, e.getX(), e.getY());
                     }
                 }
@@ -405,8 +530,16 @@ final class ProjectLayout extends JPanel {
             return tools.values().stream().filter(t -> t.view == c).findFirst().orElse(null);
         }
 
+        /** The selected tab has the X, as in the main window. */
+        private void markSelected() {
+            for (int i = 0; i < tabs.getTabCount(); i++) {
+                ((JComponent) tabs.getComponentAt(i)).putClientProperty("JTabbedPane.tabClosable", i == tabs.getSelectedIndex());
+            }
+        }
+
         void add(Tool t) {
-            tabs.addTab(t.title, t.icon, t.view);
+            tabs.addTab(t.title + t.suffix, t.icon, t.view);
+            markSelected();
             updateHint();
         }
 
