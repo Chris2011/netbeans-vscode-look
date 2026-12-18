@@ -93,6 +93,18 @@ public final class TerminalSteps extends E2ESupport {
         TerminalPanel.openIn(b);
         boolean opened = waitFor(() -> panel.sessions().size() == before + 1
                 && b.equals(panel.sessions().get(panel.sessions().size() - 1).cwd));
+        // named like its project, with the shell in use
+        String name = onEdt(() -> panel.labels().get(panel.labels().size() - 1));
+        onEdt(() -> {
+            panel.sessions().get(panel.sessions().size() - 1).send("powershell -NoLogo -NoProfile\r");
+            return null;
+        });
+        String inner = !TerminalProfiles.isWindows() ? name : waitForValue(() -> onEdt(() -> panel.labels().get(panel.labels().size() - 1)),
+                l -> l.endsWith("(Windows PowerShell)"));
+        snapshot("terminal-name.png");
+        if (!name.startsWith("b 1 (") || TerminalProfiles.isWindows() && !inner.equals("b 1 (Windows PowerShell)")) {
+            throw new AssertionError("terminal name: " + name + ", with PowerShell started in it: " + inner);
+        }
         boolean actions = FileUtil.getConfigFile("Loaders/folder/any/Actions/io-github-chris2011-netbeans-plugins-vscodelook-OpenFolderInTerminal.shadow") != null
                 && FileUtil.getConfigFile("Projects/Actions/io-github-chris2011-netbeans-plugins-vscodelook-OpenProjectInTerminal.shadow") != null;
         onEdt(() -> {

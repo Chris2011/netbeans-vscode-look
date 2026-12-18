@@ -67,6 +67,60 @@ public final class TerminalPanel extends JPanel {
     /** True while this code changes the list itself, so its selection events are not user choices. */
     private boolean adjusting;
 
+    /** The only terminal's name. */
+    private final JLabel name = new JLabel();
+    /** The shell in a terminal may change: another one started in it, or left again. */
+    private final javax.swing.Timer shells = new javax.swing.Timer(1500, e -> updateShells());
+    private final java.util.concurrent.atomic.AtomicBoolean looking = new java.util.concurrent.atomic.AtomicBoolean();
+
+    private void updateShells() {
+        List<TerminalSession> all = sessions();
+        if (all.isEmpty() || !looking.compareAndSet(false, true)) {
+            return;
+        }
+        RP.post(() -> {
+            boolean changed = false;
+            try {
+                for (TerminalSession s : all) {
+                    changed |= s.updateShell();
+                }
+            } finally {
+                looking.set(false);
+            }
+            if (changed) {
+                SwingUtilities.invokeLater(this::namesChanged);
+            }
+        });
+    }
+
+    private void namesChanged() {
+        list.repaint();
+        TerminalSession only = listModel.size() == 1 ? listModel.get(0) : null;
+        name.setVisible(only != null);
+        name.setText(only == null ? "" : only.label());
+    }
+
+    /** Names shown (tests, E2E). */
+    public List<String> labels() {
+        List<String> out = new ArrayList<>();
+        sessions().forEach(s -> out.add(s.label()));
+        return out;
+    }
+
+    private JPopupMenu menu(TerminalSession s) {
+        JPopupMenu menu = new JPopupMenu();
+        menu.add(item("Rename…", () -> askRename(s)));
+        javax.swing.JMenu shell = new javax.swing.JMenu("Switch Shell");
+        for (TerminalProfiles.Profile p : TerminalProfiles.all()) {
+            shell.add(item(p.name, () -> switchShell(s, p)));
+        }
+        shell.setToolTipText("Ends what runs in this terminal and starts the shell in the same folder");
+        menu.add(shell);
+        menu.add(item("Split Terminal", this::split));
+        menu.add(item("Kill Terminal", () -> kill(s)));
+        return menu;
+    }
+
     private JButton[] toolButtons;
 
     /** New, profile, split, kill (E2E). */
@@ -102,7 +156,7 @@ public final class TerminalPanel extends JPanel {
                 TerminalSession s = (TerminalSession) value;
                 TerminalGroup g = groupOf(s);
                 String prefix = g == null || g.sessions.size() < 2 ? "" : g.sessions.indexOf(s) == g.sessions.size() - 1 ? "└ " : "├ ";
-                JLabel label = (JLabel) super.getListCellRendererComponent(l, prefix + s.title, index, sel, focus);
+                JLabel label = (JLabel) super.getListCellRendererComponent(l, prefix + s.label(), index, sel, focus);
                 label.setIcon(ActivityIcons.text("terminal", 18));
                 label.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
                 return label;
@@ -137,13 +191,47 @@ public final class TerminalPanel extends JPanel {
                 if (!e.isPopupTrigger() || row < 0) {
                     return;
                 }
-                TerminalSession s = listModel.get(row);
                 list.setSelectedIndex(row);
-                JPopupMenu menu = new JPopupMenu();
-                menu.add(item("Rename…", () -> askRename(s)));
-                menu.add(item("Split Terminal", TerminalPanel.this::split));
-                menu.add(item("Kill Terminal", () -> kill(s)));
-                menu.show(list, e.getX(), e.getY());
+                menu(listModel.get(row)).show(list, e.getX(), e.getY());
+            }
+        });
+        // the only terminal has no list: its name is before the buttons, as in VS Code
+        name.setIcon(ActivityIcons.text("terminal", 18));
+        name.setToolTipText("Double click to rename, right click for the shell");
+        name.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 8));
+        name.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                    askRename(focused);
+                }
+            }
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                popup(e);
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                popup(e);
+            }
+
+            private void popup(MouseEvent e) {
+                if (e.isPopupTrigger() && focused != null) {
+                    menu(focused).show(name, e.getX(), e.getY());
+                }
+            }
+        });
+        view.tools.add(name, 0);
+        shells.setRepeats(true);
+        addHierarchyListener(e -> { // only while it is seen
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0) {
+                if (isShowing()) {
+                    shells.start();
+                } else {
+                    shells.stop();
+                }
             }
         });
         list.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_F2, 0), "rename");
@@ -274,7 +362,30 @@ public final class TerminalPanel extends JPanel {
         }
     }
 
+    /** Another shell in the place of {@code s}, in the same folder and with its name. */
+    void switchShell(TerminalSession s, TerminalProfiles.Profile profile) {
+        start(profile, s.cwd, groupOf(s), s);
+    }
+
+    /** The project {@code dir} belongs to (its folder or one above), else the folder's name. Call on the EDT. */
+    private static String nameOf(File dir) {
+        String best = null;
+        int depth = -1;
+        for (Project p : org.netbeans.api.project.ui.OpenProjects.getDefault().getOpenProjects()) {
+            File f = FileUtil.toFile(p.getProjectDirectory());
+            if (f != null && dir != null && dir.toPath().startsWith(f.toPath()) && f.getPath().length() > depth) {
+                depth = f.getPath().length();
+                best = org.netbeans.api.project.ProjectUtils.getInformation(p).getDisplayName();
+            }
+        }
+        return best;
+    }
+
     private void start(TerminalProfiles.Profile profile, File dir, TerminalGroup into) {
+        start(profile, dir, into, null);
+    }
+
+    private void start(TerminalProfiles.Profile profile, File dir, TerminalGroup into, TerminalSession instead) {
         TerminalProfiles.Profile p = profile;
         if (p.asksForHost()) {
             String host = JOptionPane.showInputDialog(this, "SSH host (user@host):", "Remote Shell", JOptionPane.QUESTION_MESSAGE);
@@ -286,10 +397,14 @@ public final class TerminalPanel extends JPanel {
         }
         TerminalProfiles.Profile chosen = p;
         open();
+        String title = instead != null ? instead.title : nameOf(dir);
         RP.post(() -> {
             try {
                 TerminalSession s = TerminalSession.factory.start(chosen, dir);
-                SwingUtilities.invokeLater(() -> add(s, into));
+                if (title != null) {
+                    s.title = title;
+                }
+                SwingUtilities.invokeLater(() -> add(s, into, instead));
             } catch (Exception | LinkageError ex) {
                 DialogDisplayer.getDefault().notifyLater(new NotifyDescriptor.Message(
                         "Cannot start " + chosen.name + ": " + ex.getMessage(), NotifyDescriptor.ERROR_MESSAGE));
@@ -297,12 +412,18 @@ public final class TerminalPanel extends JPanel {
         });
     }
 
-    private void add(TerminalSession s, TerminalGroup into) {
+    private void add(TerminalSession s, TerminalGroup into, TerminalSession instead) {
         TerminalGroup g = into != null && groups.contains(into) ? into : new TerminalGroup();
         if (!groups.contains(g)) {
             groups.add(g);
         }
-        g.sessions.add(s);
+        int at = g.sessions.indexOf(instead);
+        if (at < 0) {
+            g.sessions.add(s);
+        } else {
+            g.sessions.set(at, s);
+            instead.close();
+        }
         s.component.addFocusListener(new java.awt.event.FocusAdapter() {
             @Override
             public void focusGained(java.awt.event.FocusEvent e) {
@@ -321,7 +442,7 @@ public final class TerminalPanel extends JPanel {
     public void rename(TerminalSession s, String title) {
         if (s != null && title != null && !title.isBlank()) {
             s.title = title.trim();
-            list.repaint();
+            namesChanged();
         }
     }
 
@@ -409,6 +530,7 @@ public final class TerminalPanel extends JPanel {
         } finally {
             adjusting = false;
         }
+        namesChanged();
         boolean showList = listModel.size() > 1; // VS Code shows the list only with several terminals
         body.getRightComponent().setVisible(showList);
         body.setDividerSize(showList ? 4 : 0);

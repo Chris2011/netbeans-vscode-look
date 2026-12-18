@@ -17,6 +17,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import javax.swing.JComponent;
 import javax.swing.text.AttributeSet;
@@ -44,7 +45,12 @@ public final class TerminalSession {
     private final Runnable stop;
     private final java.util.function.Supplier<String> screen;
     private final java.util.function.Consumer<String> input;
+    /** What the user sees before the shell: the project or folder it was opened in, or the name given to it. */
     public String title;
+    /** The shell in use now: the profile's, or one started inside it ({@link #updateShell}). */
+    private volatile String shell;
+    /** Programs running in the terminal, the innermost last (file names). */
+    java.util.function.Supplier<List<String>> programs = List::of;
 
     TerminalSession(TerminalProfiles.Profile profile, File cwd, JComponent component, Runnable stop,
             java.util.function.Supplier<String> screen, java.util.function.Consumer<String> input) {
@@ -54,7 +60,57 @@ public final class TerminalSession {
         this.stop = stop;
         this.screen = screen;
         this.input = input;
-        this.title = profile.name;
+        this.title = cwd == null || cwd.getName().isEmpty() ? profile.name : cwd.getName();
+        this.shell = profile.name;
+    }
+
+    /** "vscode-look (PowerShell)". */
+    public String label() {
+        return title + " (" + shell + ")";
+    }
+
+    private static final Map<String, String> SHELLS = Map.ofEntries(Map.entry("cmd", "Command Prompt"),
+            Map.entry("powershell", "Windows PowerShell"), Map.entry("pwsh", "PowerShell"), Map.entry("bash", "bash"),
+            Map.entry("zsh", "zsh"), Map.entry("fish", "fish"), Map.entry("nu", "nu"), Map.entry("wsl", "WSL"),
+            Map.entry("ssh", "SSH"));
+
+    /** Looks which shell is in use (pwsh started in cmd, ...); true when it changed. Not on the EDT. */
+    boolean updateShell() {
+        String now = profile.name;
+        List<String> running;
+        try {
+            running = programs.get();
+        } catch (RuntimeException ex) { // the system does not tell, or the process is gone
+            return false;
+        }
+        String own = profile.command == null ? "" : program(profile.command.get(0));
+        for (String p : running.subList(Math.min(1, running.size()), running.size())) { // the first is the profile's own
+            String name = program(p);
+            if (SHELLS.containsKey(name) && !name.equals(own)) {
+                now = SHELLS.get(name);
+            } else if (name.equals(own)) {
+                now = profile.name; // Git Bash starts bash once more
+            }
+        }
+        boolean changed = !now.equals(shell);
+        shell = now;
+        return changed;
+    }
+
+    private static String program(String path) {
+        return path.substring(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
+                .toLowerCase(java.util.Locale.ROOT).replaceFirst("\\.exe$", "");
+    }
+
+    /** {@code process} and what runs in it, down the newest child of each. */
+    private static List<String> programs(ProcessHandle process) {
+        List<String> out = new java.util.ArrayList<>();
+        java.util.Comparator<ProcessHandle> newest = java.util.Comparator.comparing(
+                h -> h.info().startInstant().orElse(java.time.Instant.EPOCH));
+        for (ProcessHandle h = process; h != null && out.size() < 10; h = h.children().max(newest).orElse(null)) {
+            out.add(h.info().command().orElse(""));
+        }
+        return out;
     }
 
     /** Visible screen text (tests, E2E). */
@@ -111,6 +167,7 @@ public final class TerminalSession {
                 throw new java.io.UncheckedIOException(ex); // the shell has exited
             }
         });
+        session.programs = () -> ProcessHandle.of(process.pid()).map(TerminalSession::programs).orElse(List.of());
         session.state = () -> {
             try {
                 return "alive=" + process.isAlive() + " " + process.getClass().getSimpleName() + " size=" + process.getWinSize()
