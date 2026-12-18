@@ -287,6 +287,26 @@ public final class LifecycleSteps extends E2ESupport {
         if ("[]".equals(notes)) {
             return "no notification in the window";
         }
+        // the dash: both areas go to the bar at the bottom and come back from there
+        onEdt(() -> {
+            ProjectWindows.minimizePanel(mode, true);
+            return null;
+        });
+        Thread.sleep(500);
+        snapshot(window, "project-window-minimized.png");
+        String minimized = onEdt(() -> ProjectWindows.layoutReport(mode));
+        onEdt(() -> {
+            ProjectWindows.minimizePanel(mode, false);
+            return null;
+        });
+        String restored = onEdt(() -> ProjectWindows.layoutReport(mode));
+        if (!minimized.equals("empty editor; BOTTOM minimized Output, Terminal; RIGHT minimized Notifications") || !restored.equals(AREAS)) {
+            return "minimized: " + minimized + "; restored: " + restored;
+        }
+        String report = exceptionReport(window);
+        if (!report.isEmpty()) {
+            return report;
+        }
         // the terminal of this window, not the main window's
         onEdt(() -> {
             io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalPanel.toggle();
@@ -302,6 +322,35 @@ public final class LifecycleSteps extends E2ESupport {
             return null;
         });
         return shell ? "" : "no terminal in the project window";
+    }
+
+    /** NetBeans' report of an exception in this window's Notifications: its name, and Show Details opens the report. */
+    private static String exceptionReport(java.awt.Window window) throws Exception {
+        String title = "Unexpected Exception";
+        org.openide.util.Exceptions.printStackTrace(new NullPointerException()); // without a message NetBeans names the class
+        io.github.chris2011.netbeans.plugins.vscodelook.panel.NotificationsView view = onEdt(() -> find(
+                (java.awt.Container) window, io.github.chris2011.netbeans.plugins.vscodelook.panel.NotificationsView.class));
+        String texts = waitForValue(() -> onEdt(() -> view != null && view.select(title) ? texts(view.details()) : "none"),
+                t -> t.contains("Show Details"));
+        snapshot(window, "project-window-exception.png");
+        int message = onEdt(() -> view == null ? 0 : view.messageWidth());
+        if (!texts.contains("Show Details") || !texts.contains("NullPointerException") || message < 100) {
+            return "exception in the Notifications: " + texts + ", message column " + message;
+        }
+        java.util.Set<java.awt.Window> before = onEdt(E2EDialogs::showing);
+        javax.swing.SwingUtilities.invokeLater(() -> E2EDialogs.link(view.details(), "Show Details").doClick(0)); // may be modal
+        String opened = waitForValue(() -> onEdt(() -> E2EDialogs.closeNew(before)), t -> !t.isEmpty());
+        return opened.isEmpty() ? "Show Details opens nothing" : "";
+    }
+
+    private static String texts(java.awt.Container c) {
+        StringBuilder sb = new StringBuilder();
+        for (java.awt.Component child : c.getComponents()) {
+            sb.append(child instanceof javax.swing.JLabel ? ((javax.swing.JLabel) child).getText() + "|"
+                    : child instanceof javax.swing.AbstractButton ? ((javax.swing.AbstractButton) child).getText() + "|" : "");
+            sb.append(child instanceof java.awt.Container ? texts((java.awt.Container) child) : "");
+        }
+        return sb.toString();
     }
 
     private static int count(java.awt.Container c, Class<?> type) {
@@ -331,6 +380,7 @@ public final class LifecycleSteps extends E2ESupport {
         if (!waitFor(() -> Arrays.asList(projects.getOpenProjects()).contains(b))) {
             return false;
         }
+        projects.openProjects().get(120, java.util.concurrent.TimeUnit.SECONDS); // b may still load on a slow machine
         OpenProjectAction.prefs().put(OpenProjectAction.PREF_CHOICE, OpenProjectAction.Choice.NEW_WINDOW.name());
         try {
             onEdt(() -> {
@@ -482,6 +532,19 @@ public final class LifecycleSteps extends E2ESupport {
         snapshot(window, "new-window-start-page.png");
         if (!page.startsWith("start page") || !frame.contains("view=null")) {
             throw new AssertionError("new window: " + page + "; " + frame);
+        }
+        // a project opened for the main window goes there, though this window is in use when it has loaded
+        onEdt(() -> {
+            OpenProjectAction.add(ProjectScope.MAIN, a);
+            return null;
+        });
+        waitFor(() -> Arrays.asList(OpenProjects.getDefault().getOpenProjects()).contains(a));
+        Thread.sleep(3000); // the windows hear of it after that
+        String where = onEdt(() -> Arrays.toString(ProjectScope.MAIN.projects()) + " / " + ProjectWindows.windows().get(mode));
+        boolean stays = Arrays.asList(ProjectScope.MAIN.projects()).contains(a) && onEdt(() -> mode.equals(ProjectWindows.activeWindow()));
+        OpenProjects.getDefault().close(new Project[] {a});
+        if (!stays || !waitFor(() -> !Arrays.asList(OpenProjects.getDefault().getOpenProjects()).contains(a))) {
+            throw new AssertionError("a project for the main window, opened while the new window is in use: " + where);
         }
         // a project opened while it is the active window opens there, without the question
         onEdt(() -> {

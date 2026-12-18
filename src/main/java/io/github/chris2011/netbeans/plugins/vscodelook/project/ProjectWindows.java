@@ -142,6 +142,9 @@ public final class ProjectWindows {
             more.add(dir);
             setDirs(scope.mode, more);
         }
+        if (scope == ProjectScope.MAIN && !KNOWN.contains(dir)) {
+            FOR_MAIN.add(dir);
+        }
         projectsChanged();
         OpenProjects.getDefault().open(new Project[] {project}, false, true);
         relocateDocuments();
@@ -560,6 +563,8 @@ public final class ProjectWindows {
 
     /** Project folders open at the last look (to tell newly opened ones). EDT only. */
     private static final Set<File> KNOWN = new HashSet<>();
+    /** Project folders being opened for the main window: theirs, whatever window is in use when they have loaded. EDT only. */
+    private static final Set<File> FOR_MAIN = new HashSet<>();
 
     /**
      * Closed projects leave their window; a newly opened one becomes the newest recent project and, when NetBeans
@@ -582,7 +587,7 @@ public final class ProjectWindows {
             now.add(d);
             if (!KNOWN.contains(d)) {
                 RecentList.record(p);
-                if (active != null && windowNameOf(d) == null && WINDOWS.containsKey(active.mode.getName())) {
+                if (!FOR_MAIN.remove(d) && active != null && windowNameOf(d) == null && WINDOWS.containsKey(active.mode.getName())) {
                     Set<File> more = new LinkedHashSet<>(WINDOWS.get(active.mode.getName()));
                     more.add(d);
                     setDirs(active.mode.getName(), more);
@@ -872,6 +877,18 @@ public final class ProjectWindows {
         return sb.append("; remembered ").append(WINDOWS.containsKey(modeName)).append("; frame ").append(f != null)
                 .append(f == null ? "" : " closing " + f.closing + " same mode " + (f.mode == mode) + " visible " + f.window.isVisible())
                 .toString();
+    }
+
+    /** E2E: minimizes the panel at the bottom, or brings it back. */
+    public static void minimizePanel(String modeName, boolean minimize) {
+        ProjectLayout l = frame(modeName).layout;
+        if (minimize) {
+            l.minimize(ProjectLayout.Place.BOTTOM);
+            l.minimize(ProjectLayout.Place.RIGHT);
+        } else {
+            l.pressMinimized("Output");
+            l.pressMinimized("Notifications");
+        }
     }
 
     /** E2E: the output tabs of a project window. */
