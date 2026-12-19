@@ -64,7 +64,7 @@ public final class NodeTree extends JPanel implements ExplorerManager.Provider, 
         sourceRoot = e -> {
             if (ExplorerManager.PROP_ROOT_CONTEXT.equals(e.getPropertyName())) {
                 javax.swing.SwingUtilities.invokeLater(() -> manager.setRootContext(
-                        new org.openide.nodes.FilterNode(source.getRootContext())));
+                        io.github.chris2011.netbeans.plugins.vscodelook.explorer.ExplorerViews.opening(source.getRootContext())));
             }
         };
         source.addPropertyChangeListener(org.openide.util.WeakListeners.propertyChange(sourceRoot, source));

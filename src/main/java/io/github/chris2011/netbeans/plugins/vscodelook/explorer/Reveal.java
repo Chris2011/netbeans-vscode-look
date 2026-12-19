@@ -7,6 +7,8 @@ import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionLayout;
+import io.github.chris2011.netbeans.plugins.vscodelook.structure.FileNesting;
+import io.github.chris2011.netbeans.plugins.vscodelook.structure.StructureNodes;
 import java.awt.event.ActionListener;
 import java.io.File;
 import java.util.ArrayList;
@@ -158,6 +160,21 @@ public final class Reveal {
      * otherwise, and for files a logical view does not show, down the folders. Null: not in this tree.
      */
     static Node find(Node root, FileObject file, boolean logical) {
+        Node found = direct(root, file, logical);
+        FileObject in = found != null ? null : FileNesting.parentOf(file);
+        Node parent = in == null ? null : find(root, in, logical);
+        if (parent != null) { // shown below the file it belongs to
+            for (Node n : StructureNodes.nested(parent)) {
+                DataObject d = n.getLookup().lookup(DataObject.class);
+                if (d != null && d.getPrimaryFile().equals(file)) {
+                    return n;
+                }
+            }
+        }
+        return found;
+    }
+
+    private static Node direct(Node root, FileObject file, boolean logical) {
         if (logical) {
             Project owner = FileOwnerQuery.getOwner(file);
             List<Node> projects = new ArrayList<>();

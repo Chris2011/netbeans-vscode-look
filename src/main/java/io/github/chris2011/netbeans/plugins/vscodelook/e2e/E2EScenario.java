@@ -153,6 +153,8 @@ public final class E2EScenario {
             step("sections: reorder in Explorer, move to Source Control and back, drop targets resolve", sideBarSteps::sectionsMove);
             step("sections: Source Control's Changes moves into the Explorer and back", sideBarSteps::scmSectionMoves);
             step("search view finds text in the open project", viewSteps::searchFinds);
+            step("explorer: files open and show their classes and functions", new StructureSteps()::filesOpen);
+            step("explorer: files that belong together are in one another", new StructureSteps()::filesNest);
             step("title bar: layout buttons hide and bring back the areas of the main window", viewModeSteps::layoutButtons);
             step("viewing modes: editor only, distraction-free, full screen, zen, presentation", viewModeSteps::modes);
             step("viewing modes: the same in a project window", viewModeSteps::projectWindowModes);

@@ -36,6 +36,20 @@ configurations {
 
 ext.bundledExtDir = 'ext/vscodelook'
 
+// tree-sitter's own library as modules/lib/<arch>/... (each system has its own file name): NetBeans finds it there for the module. From inside its jar
+// the binding would copy it into the temp folder with each start of the IDE.
+ext.treeSitterLibrary = {
+    from({ zipTree(configurations.bundled.files.find { it.name.startsWith('ktreesitter-jvm') }) }) {
+        include 'lib/**'
+        includeEmptyDirs = false
+        eachFile {
+            def path = it.relativePath.segments as List // ..., lib, os, arch, name
+            def arch = path[-2] == 'x64' ? 'amd64' : path[-2]
+            it.relativePath = new RelativePath(true, *(path.subList(0, path.size() - 3) + [arch, path[-1]]))
+        }
+    }
+}
+
 nbm {
     moduleAuthor = 'Chris2011'
     moduleName = 'VS Code Look'
@@ -101,6 +115,7 @@ tasks.named('packageNbm').configure {
     from(configurations.bundled) {
         into "netbeans/modules/${bundledExtDir}"
     }
+    into('netbeans/modules', treeSitterLibrary)
 }
 
 
@@ -108,6 +123,10 @@ dependencies {
     bundled 'org.jetbrains.pty4j:pty4j:0.13.10'
     bundled 'org.jetbrains.jediterm:jediterm-core:3.76'
     bundled 'org.jetbrains.jediterm:jediterm-ui:3.76'
+    // classes and functions of files in the explorer: tree-sitter's official binding for JDK 17; grammars: see grammars/
+    bundled 'io.github.tree-sitter:ktreesitter-jvm:0.27.0'
+    compileOnly fileTree(dir: netbeansInstallDir, includes: ["platform/modules/ext/jna-*.jar", "ide/modules/org-netbeans-api-lsp.jar"])
+    testImplementation fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-netbeans-api-lsp.jar"])
     // JNA as in the IDE (org.netbeans.libs.jna); a file dependency, so the exclude of 'bundled' does not drop it
     testRuntimeOnly fileTree(dir: netbeansInstallDir, includes: ["platform/modules/ext/jna-*.jar"])
 
@@ -212,6 +231,7 @@ tasks.register('demo') {
         def jarFile = jar.archiveFile.get().asFile
         project.copy { from jarFile; into new File(userdir, 'modules') }
         project.copy { from configurations.bundled; into new File(userdir, "modules/${bundledExtDir}") }
+        project.copy { into new File(userdir, 'modules'); with copySpec(treeSitterLibrary) }
         new File(userdir, "config/Modules").mkdirs()
         new File(userdir, 'var').mkdirs()
         new File(userdir, 'var/imported').text = '' // no "Import settings from a previous version?" dialog
@@ -310,6 +330,7 @@ tasks.register('e2e') {
         }
         project.copy { from jarFile; into new File(userdir, 'modules') }
         project.copy { from configurations.bundled; into new File(userdir, "modules/${bundledExtDir}") }
+        project.copy { into new File(userdir, 'modules'); with copySpec(treeSitterLibrary) }
         new File(userdir, "config/Modules/${moduleCodeNameDashed}.xml").text = """\
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE module PUBLIC "-//NetBeans//DTD Module Status 1.0//EN" "http://www.netbeans.org/dtds/module-status-1_0.dtd">

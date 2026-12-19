@@ -3,6 +3,7 @@ package io.github.chris2011.netbeans.plugins.vscodelook.explorer;
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Windows;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NodeTree;
+import io.github.chris2011.netbeans.plugins.vscodelook.structure.StructureNodes;
 
 import java.awt.Image;
 import java.beans.PropertyChangeListener;
@@ -85,14 +86,19 @@ public final class ExplorerViews {
     private static Node favoritesRoot() {
         TopComponent original = Windows.finder.apply("favorites");
         if (original instanceof ExplorerManager.Provider) {
-            return new FilterNode(((ExplorerManager.Provider) original).getExplorerManager().getRootContext());
+            return opening(((ExplorerManager.Provider) original).getExplorerManager().getRootContext());
         }
         try {
             FileObject folder = FileUtil.createFolder(FileUtil.getConfigRoot(), "Favorites");
-            return new FilterNode(DataFolder.findFolder(folder).getNodeDelegate());
+            return opening(DataFolder.findFolder(folder).getNodeDelegate());
         } catch (IOException ex) {
             return new AbstractNode(Children.LEAF);
         }
+    }
+
+    /** The same tree, its files open and show what is in them. */
+    public static Node opening(Node root) {
+        return new FilterNode(root, StructureNodes.of(root));
     }
 
     private static final class OpenProjectsFactory extends ChildFactory<Project> {
@@ -196,14 +202,14 @@ public final class ExplorerViews {
     }
 
     /** Folders that are projects themselves (modules) get their project icon, as in NetBeans' Files window. */
-    private static final class ProjectIcons extends FilterNode.Children {
+    private static final class ProjectIcons extends StructureNodes.Files {
         ProjectIcons(Node original) {
             super(original);
         }
 
         @Override
-        protected Node copyNode(Node node) {
-            return new FilterNode(node, node.isLeaf() ? Children.LEAF : new ProjectIcons(node)) {
+        protected Node folder(Node node) {
+            return new FilterNode(node, new ProjectIcons(node)) {
                 @Override
                 public Image getIcon(int type) {
                     return icon(super.getIcon(type), type);

@@ -38,6 +38,13 @@ public final class SettingsRegistry {
                 "Show several side bar views stacked instead of one at a time.");
         add(new SettingDef("sideBar", "activityBar", "activityBar.shown", SettingDef.Type.BOOLEAN, "true", "Activity Bar",
                 "The icons at the left edge of every window.", null));
+        add(new SettingDef("explorer", "fileStructure", "explorer.fileStructure", SettingDef.Type.BOOLEAN, "true", "Classes and Functions in Files",
+                "Files open in the tree and show their classes, methods, keys and the like.", null));
+        add(new SettingDef("explorer", "fileNesting", "explorer.fileNesting", SettingDef.Type.BOOLEAN, "true", "File Nesting",
+                "Files that belong to another one are shown in it: package-lock.json in package.json, the CSS in its SCSS file.", null));
+        add(new SettingDef("explorer", "fileNestingRules", io.github.chris2011.netbeans.plugins.vscodelook.structure.FileNesting.RULES,
+                SettingDef.Type.TEXT, io.github.chris2011.netbeans.plugins.vscodelook.structure.FileNesting.DEFAULT_RULES, "File Nesting Rules",
+                "\"file: files in it\", separated by \";\". * is any text; $1 is what * was in the first file.", null));
         choice("explorer", "sortProjects", "explorer.projects.sort", "name", "Sort Projects By", "Order of the projects in the Explorer.",
                 "name", "Name", "touched", "Last Touched", "type", "Project Type", "path", "Path", "open", "Open Order");
         choice("sourceControl", "sortRepositories", "scm.repositories.sort", "discovery", "Sort Repositories By",

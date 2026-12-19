@@ -27,7 +27,6 @@ import org.openide.filesystems.FileSystem;
 import org.openide.filesystems.FileUIUtils;
 import org.openide.filesystems.FileUtil;
 import org.openide.filesystems.ImageDecorator;
-import org.openide.nodes.Children;
 import org.openide.nodes.FilterNode;
 import org.openide.nodes.Node;
 import org.openide.util.Lookup;
@@ -112,15 +111,19 @@ final class VcsNameNode extends FilterNode {
 
     /** The project's logical view. */
     VcsNameNode(Node logical, Project project) {
-        this(logical, null, project, false);
+        this(logical, contents(logical), project, false);
+    }
+
+    private static org.openide.nodes.Children contents(Node logical) {
+        return logical.isLeaf() ? null : io.github.chris2011.netbeans.plugins.vscodelook.structure.StructureNodes.of(logical);
     }
 
     /** The project's folder, shown with the project's name. */
-    static VcsNameNode files(Node folder, Children children, Project project) {
+    static VcsNameNode files(Node folder, org.openide.nodes.Children children, Project project) {
         return new VcsNameNode(folder, children, project, true);
     }
 
-    private VcsNameNode(Node original, Children children, Project project, boolean physical) {
+    private VcsNameNode(Node original, org.openide.nodes.Children children, Project project, boolean physical) {
         super(original, children);
         this.project = project;
         this.physical = physical;
