@@ -252,6 +252,18 @@
             </file>
         </folder>
     </folder>
+    <folder name="Editors">
+        <!-- the file in small at the right of every editor; next to it NetBeans' error stripe (7000) -->
+        <folder name="SideBar">
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-EditorOutline.instance">
+                <attr name="instanceClass" stringvalue="io.github.chris2011.netbeans.plugins.vscodelook.outline.EditorOutline$Factory"/>
+                <attr name="instanceOf" stringvalue="org.netbeans.spi.editor.SideBarFactory"/>
+                <attr name="location" stringvalue="East"/>
+                <attr name="scrollable" boolvalue="false"/>
+                <attr name="position" intvalue="6900"/>
+            </file>
+        </folder>
+    </folder>
     <folder name="Shortcuts">
         <!-- NetBeans' keys of Show Only Editor and Full Screen, now for the window in use -->
         <file name="DS-ENTER.shadow">
