@@ -36,7 +36,12 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 - **Command palette**, **burger menu** instead of the menu bar, integrated **terminal**.
 - **Project windows**: open a project in its own window with activity bar, side bar, editors, a panel below and one at
   the right, each window with its own Output, Terminal and Notifications.
+- **Viewing modes** like IntelliJ's: full screen, distraction-free, zen, presentation and compact; buttons in the title bar
+  hide the side bar, the panel, the right panel, or everything but the editor.
+- **Editor outline**: the file in small at the right of every editor, with a lens under the mouse.
 - **Options** as a tree of all NetBeans option pages.
+
+Every part can be switched in *Tools › Options › Appearance › VS Code Look*.
 
 Uninstalling or deactivating the plugin restores the original NetBeans look.
 

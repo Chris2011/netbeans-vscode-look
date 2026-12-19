@@ -650,6 +650,39 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   - Test Results und Navigator gibt es nur im Hauptfenster: die Test-Runner-UI ist nur für Friend-Module öffentlich, und
     Navigator-Panels wie das von Java sind Singletons.
 
+## 2u. Runde: Viele Repositories, Anzeige-Modi, Editor-Outline, alles einstellbar
+
+- [x] **Behoben: keine Repositories in Source Control.** Ein Thread las alle Repositories nacheinander mit NetBeans'
+  Git-Bibliothek (über 9 Minuten je großem Checkout) und hörte auf jeden Ordner. Jetzt stehen alle sofort in der Liste
+  („Reading the changes…“), das installierte `git` liest den Status, vier Repositories gleichzeitig; gemessen: elf
+  Repositories in 13,8 s. Ohne `git` oder mit ausgeschalteter Option liest weiter die Bibliothek.
+- [x] **Repository-Zeilen wie VS Code** (`RepositoryRow`): Icon (Haken: ausgewählt), Name, Branch mit `*` (geändert) oder `+`
+  (gestaged), Sync mit `0↓ 10↑` oder Veröffentlichen, Pull-Request-Seite, `…`-Menü.
+- [x] **Terminal-Name** „Projekt (Shell)“. Der Teil in Klammern folgt der Shell, auch wenn im Terminal eine andere startet.
+- [x] **Umschalter links, unten, rechts, nur Editor** in der Titelleiste jedes Fensters (`LayoutButtons`), auch unter View ›
+  Appearance. Im Hauptfenster werden unten und rechts minimiert: die Namen bleiben am Rand stehen, wie bei NetBeans.
+- [x] **Anzeige-Modi wie IntelliJ** (`viewmode`), View › Appearance oder Rechtsklick auf den Nur-Editor-Knopf:
+
+  | IntelliJ | NetBeans 31 | hier |
+  | --- | --- | --- |
+  | Full Screen | Full Screen (Alt+Umschalt+Enter), nur Hauptfenster | NetBeans' Modus, dazu Projekt-Fenster |
+  | Distraction-free | Show Only Editor (Strg+Umschalt+Enter), nicht zentriert, nur Hauptfenster | neu: zentrierter Text |
+  | Presentation | – | neu: Vollbild, nur Editor, große Schrift |
+  | Zen | – | neu: Distraction-free im Vollbild |
+  | Compact | – | neu: Option |
+
+  Nur Editor bleibt als eigener Modus. Beim Beenden kommt zurück, was vorher offen war. Die Editor-Tabs bleiben im
+  Projekt-Fenster sichtbar; im Hauptfenster blendet NetBeans sie aus.
+- [x] **Compact Mode** (`CompactMode`): Zeilen, Toolbar-Icons und Activity Bar sofort, Tabs, Menüs und Felder ab dem nächsten
+  Start. Nicht alles sofort, weil `updateComponentTreeUI` NetBeans' Editoren Zeilennummern und Rahmen nimmt.
+- [x] **Editor-Outline** (`outline`): die Datei klein in Syntaxfarben rechts in jedem Editor, sichtbarer Teil markiert, Klick
+  und Ziehen scrollen. Unter der Maus vergrößert eine Lupe (`Fisheye`) die Zeilen lesbar. Farben kommen aus dem Lexer;
+  semantische Farben (z. B. Klassennamen) fehlen. Grenze: 30.000 Zeilen, 160 Spalten.
+- [x] **Alles einstellbar** (Options und settings.json): neue Kategorien Explorer, Source Control, View, Editor Outline. Neu:
+  Activity Bar, Layout Buttons, Large Tool Bar Icons, Keep Submenus Open, Rounded Panes (nächster Start), Compact Mode,
+  Textbreite und Schriftgröße der Modi, Outline (an, Lupe, Farben, Breite), Sortierung von Projekten und Repositories,
+  Changes as Tree, Installed Git, Shell in the Name.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.
