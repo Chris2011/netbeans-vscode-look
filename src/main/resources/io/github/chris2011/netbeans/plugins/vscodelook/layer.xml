@@ -27,6 +27,68 @@
       against modules this one does not depend on (favorites).
     -->
     <folder name="Actions">
+        <folder name="View">
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-LEFT.instance">
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModeAction.create"/>
+                <attr name="instanceOf" stringvalue="javax.swing.Action"/>
+                <attr name="displayName" stringvalue="Toggle Side Bar"/>
+                <attr name="what" stringvalue="LEFT"/>
+            </file>
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-BOTTOM.instance">
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModeAction.create"/>
+                <attr name="instanceOf" stringvalue="javax.swing.Action"/>
+                <attr name="displayName" stringvalue="Toggle Panel"/>
+                <attr name="what" stringvalue="BOTTOM"/>
+            </file>
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-RIGHT.instance">
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModeAction.create"/>
+                <attr name="instanceOf" stringvalue="javax.swing.Action"/>
+                <attr name="displayName" stringvalue="Toggle Right Panel"/>
+                <attr name="what" stringvalue="RIGHT"/>
+            </file>
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-EDITOR-ONLY.instance">
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModeAction.create"/>
+                <attr name="instanceOf" stringvalue="javax.swing.Action"/>
+                <attr name="displayName" stringvalue="Editor Only"/>
+                <attr name="what" stringvalue="EDITOR_ONLY"/>
+            </file>
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-DISTRACTION-FREE.instance">
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModeAction.create"/>
+                <attr name="instanceOf" stringvalue="javax.swing.Action"/>
+                <attr name="displayName" stringvalue="Distraction-Free Mode"/>
+                <attr name="what" stringvalue="DISTRACTION_FREE"/>
+            </file>
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-FULL-SCREEN.instance">
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModeAction.create"/>
+                <attr name="instanceOf" stringvalue="javax.swing.Action"/>
+                <attr name="displayName" stringvalue="Full Screen"/>
+                <attr name="what" stringvalue="FULL_SCREEN"/>
+            </file>
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-ZEN.instance">
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModeAction.create"/>
+                <attr name="instanceOf" stringvalue="javax.swing.Action"/>
+                <attr name="displayName" stringvalue="Zen Mode"/>
+                <attr name="what" stringvalue="ZEN"/>
+            </file>
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-PRESENTATION.instance">
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModeAction.create"/>
+                <attr name="instanceOf" stringvalue="javax.swing.Action"/>
+                <attr name="displayName" stringvalue="Presentation Mode"/>
+                <attr name="what" stringvalue="PRESENTATION"/>
+            </file>
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-compactMode.instance">
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModeAction.create"/>
+                <attr name="instanceOf" stringvalue="javax.swing.Action"/>
+                <attr name="displayName" stringvalue="Compact Mode"/>
+                <attr name="what" stringvalue="compactMode"/>
+            </file>
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-outline-shown.instance">
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModeAction.create"/>
+                <attr name="instanceOf" stringvalue="javax.swing.Action"/>
+                <attr name="displayName" stringvalue="Editor Outline"/>
+                <attr name="what" stringvalue="outline.shown"/>
+            </file>
+        </folder>
         <folder name="Project">
             <file name="org-netbeans-modules-project-ui-logical-tab-action.instance">
                 <attr name="delegate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.explorer.Reveal.projects"/>
@@ -100,7 +162,69 @@
             <attr name="instanceClass" stringvalue="io.github.chris2011.netbeans.plugins.vscodelook.palette.PaletteSearchBox"/>
             <attr name="position" intvalue="99999"/>
         </file>
+        <file name="io-github-chris2011-netbeans-plugins-vscodelook-LayoutButtons.instance">
+            <attr name="instanceClass" stringvalue="io.github.chris2011.netbeans.plugins.vscodelook.viewmode.LayoutButtons"/>
+            <attr name="position" intvalue="100000"/>
+        </file>
         <file name="org-netbeans-modules-quicksearch-QuickSearchAction.shadow_hidden"/>
+        <!-- View > Appearance, as in IntelliJ IDEA: areas, viewing modes, options of the look. NetBeans' Show Only Editor
+             and Full Screen are among the modes (there for every window, not only the main one) -->
+        <folder name="View">
+            <file name="ShowEditorOnlyAction.shadow_hidden"/>
+            <file name="ToggleFullScreenAction.shadow_hidden"/>
+            <folder name="VSCodeLookAppearance">
+                <attr name="displayName" stringvalue="Appearance"/>
+                <attr name="position" intvalue="1198"/>
+                <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-LEFT.shadow">
+                    <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-LEFT.instance"/>
+                    <attr name="position" intvalue="100"/>
+                </file>
+                <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-BOTTOM.shadow">
+                    <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-BOTTOM.instance"/>
+                    <attr name="position" intvalue="110"/>
+                </file>
+                <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-RIGHT.shadow">
+                    <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-RIGHT.instance"/>
+                    <attr name="position" intvalue="120"/>
+                </file>
+                <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-EDITOR-ONLY.shadow">
+                    <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-EDITOR-ONLY.instance"/>
+                    <attr name="position" intvalue="200"/>
+                </file>
+                <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-DISTRACTION-FREE.shadow">
+                    <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-DISTRACTION-FREE.instance"/>
+                    <attr name="position" intvalue="210"/>
+                </file>
+                <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-FULL-SCREEN.shadow">
+                    <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-FULL-SCREEN.instance"/>
+                    <attr name="position" intvalue="220"/>
+                </file>
+                <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-ZEN.shadow">
+                    <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-ZEN.instance"/>
+                    <attr name="position" intvalue="230"/>
+                </file>
+                <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-PRESENTATION.shadow">
+                    <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-PRESENTATION.instance"/>
+                    <attr name="position" intvalue="240"/>
+                </file>
+                <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-compactMode.shadow">
+                    <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-compactMode.instance"/>
+                    <attr name="position" intvalue="300"/>
+                </file>
+                <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-outline-shown.shadow">
+                    <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-outline-shown.instance"/>
+                    <attr name="position" intvalue="310"/>
+                </file>
+                <file name="vscodelook-view-separator1.instance">
+                    <attr name="instanceClass" stringvalue="javax.swing.JSeparator"/>
+                    <attr name="position" intvalue="150"/>
+                </file>
+                <file name="vscodelook-view-separator2.instance">
+                    <attr name="instanceClass" stringvalue="javax.swing.JSeparator"/>
+                    <attr name="position" intvalue="250"/>
+                </file>
+            </folder>
+        </folder>
         <folder name="Tools">
             <!-- Tools > Options: the dialog with the tree of all pages; same name as NetBeans' entry, so it replaces it -->
             <file name="org-netbeans-modules-options-OptionsWindowAction.shadow">
@@ -129,6 +253,13 @@
         </folder>
     </folder>
     <folder name="Shortcuts">
+        <!-- NetBeans' keys of Show Only Editor and Full Screen, now for the window in use -->
+        <file name="DS-ENTER.shadow">
+            <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-EDITOR-ONLY.instance"/>
+        </file>
+        <file name="OS-ENTER.shadow">
+            <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-FULL-SCREEN.instance"/>
+        </file>
         <file name="D-I.shadow">
             <attr name="originalFile" stringvalue="Actions/Edit/io-github-chris2011-netbeans-plugins-vscodelook-SearchEverywhere.instance"/>
         </file>

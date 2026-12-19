@@ -14,6 +14,9 @@ import io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginsView;
 import io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmView;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.ViewStack;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionLayout;
+import io.github.chris2011.netbeans.plugins.vscodelook.viewmode.LayoutButtons;
+import io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModes;
+import io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewWindow;
 import java.awt.BorderLayout;
 import java.awt.Container;
 import java.awt.Cursor;
@@ -53,9 +56,6 @@ final class ProjectFrame implements ActivityHost {
     private final StatusBar status;
     final ProjectLayout layout;
     private boolean disposed;
-    private final Map<ProjectLayout.Place, javax.swing.JToggleButton> layoutButtons
-            = new java.util.EnumMap<>(ProjectLayout.Place.class);
-    private javax.swing.JToggleButton sideButton;
 
     final Mode mode;
     final Window window;
@@ -156,7 +156,7 @@ final class ProjectFrame implements ActivityHost {
         io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().addPreferenceChangeListener(burgerOption);
         rpc.getRootPane().setJMenuBar(menuBar);
         rpc.getRootPane().putClientProperty("JRootPane.titleBarShowTitle", false); // as in the main window
-        JComponent tools = ProjectToolBar.create(scope);
+        tools = ProjectToolBar.create(scope);
         if (tools != null && ((BorderLayout) content.getLayout()).getLayoutComponent(BorderLayout.NORTH) == null) {
             content.add(tools, BorderLayout.NORTH);
         }
@@ -257,48 +257,103 @@ final class ProjectFrame implements ActivityHost {
     private void buildMenuBar() {
         menuBar.removeAll();
         ProjectToolBar.fillMenuBar(menuBar, def -> ProjectWindows.ownOpenAction(def, mode));
-        layoutButtons(menuBar);
+        menuBar.add(new LayoutButtons(view));
+        layout.changed = ViewModes::fireChange;
+        layout.leaveEditorOnly = this::leaveEditorOnly;
         menuBar.revalidate();
         menuBar.repaint();
     }
 
-    /** Right of the search box, as in VS Code: show or hide the side bar, the panel and the right panel. */
-    private void layoutButtons(JMenuBar menus) {
-        sideButton = toggle("layout-left", "Toggle Side Bar", () -> {
-            if (views.isEmpty()) {
+    /** The layout buttons and viewing modes of this window. */
+    final ViewWindow view = new ViewWindow() {
+        private boolean editorOnly;
+        private java.awt.Rectangle before;
+        private int stateBefore;
+
+        @Override
+        public Window window() {
+            return window;
+        }
+
+        @Override
+        public boolean setEditorOnly(boolean on) {
+            editorOnly = on;
+            west.setVisible(!on);
+            status.setVisible(!on);
+            if (tools != null) {
+                tools.setVisible(!on);
+            }
+            layout.setEditorOnly(on);
+            return true;
+        }
+
+        @Override
+        public boolean isEditorOnly() {
+            return editorOnly;
+        }
+
+        /** Over the whole screen; a screen of its own (exclusive) would keep dialogs and menus behind it. */
+        @Override
+        public void setFullScreen(boolean on) {
+            java.awt.Frame f = (java.awt.Frame) window;
+            if (on) {
+                stateBefore = f.getExtendedState();
+                f.setExtendedState(java.awt.Frame.NORMAL);
+                before = f.getBounds();
+                f.setBounds(f.getGraphicsConfiguration().getBounds());
+                f.toFront();
+            } else if (before != null) {
+                f.setBounds(before);
+                f.setExtendedState(stateBefore);
+                before = null;
+            }
+        }
+
+        @Override
+        public boolean isFullScreen() {
+            return before != null;
+        }
+
+        @Override
+        public JComponent editorHolder() {
+            return layout.editorArea();
+        }
+
+        @Override
+        public void toggle(Area area) {
+            if (editorOnly) {
+                leaveEditorOnly();
+                return;
+            }
+            if (area != Area.LEFT) {
+                layout.toggle(place(area));
+            } else if (views.isEmpty()) {
                 show("explorer");
             } else {
                 side.setVisible(!side.isVisible());
                 west.revalidate();
                 ActivityBar.refresh();
             }
-        });
-        menus.add(sideButton);
-        for (ProjectLayout.Place p : ProjectLayout.Place.values()) {
-            javax.swing.JToggleButton b = toggle(p == ProjectLayout.Place.BOTTOM ? "layout-bottom" : "layout-right",
-                    p == ProjectLayout.Place.BOTTOM ? "Toggle Panel" : "Toggle Right Panel", () -> layout.toggle(p));
-            layoutButtons.put(p, b);
-            menus.add(b);
+            ViewModes.fireChange();
         }
-        layout.changed = this::updateLayoutButtons;
-        updateLayoutButtons();
-    }
 
-    private javax.swing.JToggleButton toggle(String icon, String tip, Runnable r) {
-        javax.swing.JToggleButton b = new javax.swing.JToggleButton(ActivityIcons.text(icon, 18));
-        b.setToolTipText(tip);
-        b.setFocusable(false);
-        b.putClientProperty("JButton.buttonType", "toolBarButton");
-        b.addActionListener(e -> {
-            r.run();
-            updateLayoutButtons();
-        });
-        return b;
-    }
+        @Override
+        public boolean isVisible(Area area) {
+            return !editorOnly && (area == Area.LEFT ? side.isVisible() : layout.isVisible(place(area)));
+        }
 
-    private void updateLayoutButtons() {
-        layoutButtons.forEach((p, b) -> b.setSelected(layout.isVisible(p)));
-        sideButton.setSelected(side.isVisible());
+        private ProjectLayout.Place place(Area area) {
+            return area == Area.BOTTOM ? ProjectLayout.Place.BOTTOM : ProjectLayout.Place.RIGHT;
+        }
+    };
+    private JComponent tools;
+
+    /** Something else is to be shown: at once, the rest of the mode goes with it. */
+    private void leaveEditorOnly() {
+        if (view.isEditorOnly()) {
+            view.setEditorOnly(false);
+            ViewModes.set(view, null);
+        }
     }
 
     @Override
@@ -428,7 +483,7 @@ final class ProjectFrame implements ActivityHost {
         side.setVisible(!views.isEmpty());
         west.revalidate();
         west.repaint();
-        updateLayoutButtons();
+        ViewModes.fireChange();
         ActivityBar.refresh();
     }
 
@@ -490,6 +545,7 @@ final class ProjectFrame implements ActivityHost {
 
     @Override
     public void show(String view) {
+        leaveEditorOnly();
         if (!views.shows(view) && views.show(view)) {
             shownChanged();
         }

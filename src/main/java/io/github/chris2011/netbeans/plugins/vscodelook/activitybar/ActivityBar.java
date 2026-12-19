@@ -45,6 +45,25 @@ public final class ActivityBar extends JPanel {
     /** Width of the bar and size of one item (not WIDTH: JComponent inherits ImageObserver.WIDTH = 1). */
     public static final int BAR_SIZE = 48;
 
+    /** The same in the compact mode. */
+    public static int itemSize() {
+        return io.github.chris2011.netbeans.plugins.vscodelook.viewmode.CompactMode.isOn() ? 38 : BAR_SIZE;
+    }
+
+    /** The compact mode was switched: new icons in every bar. */
+    public static void sizeChanged() {
+        itemsChanged();
+        List<ActivityBar> bars = new ArrayList<>(OTHERS);
+        if (installed != null) {
+            bars.add(installed);
+        }
+        for (ActivityBar bar : bars) {
+            bar.bottom.removeAll();
+            bar.fill(bar.bottom, BOTTOM);
+            bar.revalidate();
+        }
+    }
+
     public static final List<ActivityItem> TOP = List.of(
             new ActivityItem("Explorer", "projects", "explorer", null, null,
                     () -> unsaved(ProjectScope.MAIN)),
@@ -163,6 +182,14 @@ public final class ActivityBar extends JPanel {
         });
     }
 
+    /** Option: the bar is shown. */
+    public static final String SHOWN = "activityBar.shown";
+    private final java.util.prefs.PreferenceChangeListener shownOption = e -> {
+        if (SHOWN.equals(e.getKey())) {
+            SwingUtilities.invokeLater(() -> setVisible(Settings.prefs().getBoolean(SHOWN, true)));
+        }
+    };
+
     private final PropertyChangeListener windowListener = e -> refresh();
     private final ChangeListener modifiedListener = e -> refresh();
     /**
@@ -188,6 +215,8 @@ public final class ActivityBar extends JPanel {
         fill(bottom, BOTTOM);
         TopComponent.getRegistry().addPropertyChangeListener(windowListener);
         DataObject.getRegistry().addChangeListener(modifiedListener);
+        Settings.prefs().addPreferenceChangeListener(shownOption);
+        setVisible(Settings.prefs().getBoolean(SHOWN, true));
     }
 
     /** A bar of another window is no longer needed. */
@@ -199,6 +228,11 @@ public final class ActivityBar extends JPanel {
     private void removeListeners() {
         TopComponent.getRegistry().removePropertyChangeListener(windowListener);
         DataObject.getRegistry().removeChangeListener(modifiedListener);
+        try {
+            Settings.prefs().removePreferenceChangeListener(shownOption);
+        } catch (IllegalArgumentException ex) {
+            // was not listening
+        }
     }
 
     /** Items in the saved order; items the saved order does not know (new in an update) go to the end. */
@@ -249,7 +283,7 @@ public final class ActivityBar extends JPanel {
 
     /** Drag &amp; drop: moves {@code tab} to the slot under {@code y} (in top-column coordinates). */
     void moveTo(ActivityTab tab, int y) {
-        int index = Math.max(0, Math.min(top.getComponentCount() - 1, y / BAR_SIZE));
+        int index = Math.max(0, Math.min(top.getComponentCount() - 1, y / itemSize()));
         if (top.getComponentZOrder(tab) != index) {
             top.remove(tab);
             top.add(tab, index);
@@ -267,7 +301,7 @@ public final class ActivityBar extends JPanel {
 
     @Override
     public Dimension getPreferredSize() {
-        return new Dimension(BAR_SIZE, super.getPreferredSize().height);
+        return new Dimension(itemSize(), super.getPreferredSize().height);
     }
 
     /** Active marker of a tab: asks the window the tab's bar belongs to. */

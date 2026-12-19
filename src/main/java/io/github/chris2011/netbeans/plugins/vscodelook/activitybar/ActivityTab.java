@@ -25,10 +25,10 @@ public final class ActivityTab extends JComponent {
 
     public ActivityTab(ActivityItem item) {
         this.item = item;
-        this.icon = ActivityIcons.get(item.icon, 24);
+        this.icon = ActivityIcons.get(item.icon, ActivityBar.itemSize() / 2);
         setToolTipText(item.name);
         setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
-        Dimension size = new Dimension(BAR_SIZE, BAR_SIZE);
+        Dimension size = new Dimension(ActivityBar.itemSize(), ActivityBar.itemSize());
         setPreferredSize(size);
         setMaximumSize(size);
         setMinimumSize(size);

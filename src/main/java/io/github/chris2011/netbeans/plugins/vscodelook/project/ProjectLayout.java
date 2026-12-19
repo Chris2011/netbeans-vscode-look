@@ -82,7 +82,7 @@ final class ProjectLayout extends JPanel {
         }
     }
 
-    final OutputView output = new OutputView(() -> show(OUTPUT));
+    final OutputView output = new OutputView(this::showOutput);
     final TerminalPanel terminal = new TerminalPanel();
     private final NotificationsView notifications;
     private final Map<String, Tool> tools = new LinkedHashMap<>();
@@ -91,6 +91,11 @@ final class ProjectLayout extends JPanel {
     private final JSplitPane horizontal = split(JSplitPane.HORIZONTAL_SPLIT);
     /** Areas minimized to the bar at the bottom. */
     private final java.util.Set<Place> minimized = java.util.EnumSet.noneOf(Place.class);
+    /** Areas that are open, also while only the editor is shown. */
+    private final java.util.Set<Place> opened = java.util.EnumSet.noneOf(Place.class);
+    private boolean editorOnly;
+    /** Asked for a view while only the editor is shown. */
+    Runnable leaveEditorOnly = () -> { };
     private final MinimizedBar bar = new MinimizedBar();
     private final CardLayout cards = new CardLayout();
     private final JPanel editors = new JPanel(cards);
@@ -260,13 +265,12 @@ final class ProjectLayout extends JPanel {
     }
 
     private void apply(Place p, boolean visible) {
-        Area a = areas.get(p);
-        JSplitPane split = p == Place.BOTTOM ? vertical : horizontal;
-        a.setVisible(visible);
-        split.setDividerSize(visible ? 4 : 0);
         if (visible) {
-            split.resetToPreferredSizes(); // the area has the size the user gave it last
+            opened.add(p);
+        } else {
+            opened.remove(p);
         }
+        render(p);
         Settings.prefs().putBoolean(PREF + p.name().toLowerCase() + ".visible", visible);
         Settings.prefs().putBoolean(PREF + p.name().toLowerCase() + ".minimized", minimized.contains(p));
         bar.update();
@@ -275,8 +279,43 @@ final class ProjectLayout extends JPanel {
         changed.run();
     }
 
+    private void render(Place p) {
+        JSplitPane split = p == Place.BOTTOM ? vertical : horizontal;
+        boolean visible = opened.contains(p) && !editorOnly;
+        areas.get(p).setVisible(visible);
+        split.setDividerSize(visible ? 4 : 0);
+        if (visible) {
+            split.resetToPreferredSizes(); // the area has the size the user gave it last
+        }
+    }
+
+    /** Only the editors; off: the areas as they were. */
+    void setEditorOnly(boolean on) {
+        editorOnly = on;
+        for (Place p : Place.values()) {
+            render(p);
+        }
+        bar.update();
+        revalidate();
+        repaint();
+    }
+
+    JComponent editorArea() {
+        return editors;
+    }
+
+    /** A run writes: its output comes to the front, but does not end "only the editor". */
+    private void showOutput() {
+        if (!editorOnly) {
+            show(OUTPUT);
+        }
+    }
+
     /** Brings a view to the front, opening its area. */
     void show(String id) {
+        if (editorOnly) {
+            leaveEditorOnly.run();
+        }
         Tool t = tools.get(id);
         open(t);
         if (!isVisible(t.place)) {
@@ -400,7 +439,7 @@ final class ProjectLayout extends JPanel {
                     add(b);
                 }
             }
-            setVisible(getComponentCount() > 0);
+            setVisible(getComponentCount() > 0 && !editorOnly);
             revalidate();
             repaint();
         }

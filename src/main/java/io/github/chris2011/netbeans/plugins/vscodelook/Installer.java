@@ -39,6 +39,7 @@ public final class Installer extends ModuleInstall {
         startNanos = System.nanoTime();
         ThemeInstaller.installOnce();
         RoundedPanes.install(); // before the window system builds its panes
+        step("compact mode", io.github.chris2011.netbeans.plugins.vscodelook.viewmode.CompactMode::install, new StringBuilder());
         io.github.chris2011.netbeans.plugins.vscodelook.settings.SettingsRegistry.terminalProfiles = TerminalProfiles::names;
         WindowManager.getDefault().addWindowSystemListener(EARLY);
         LOG.info(() -> "VS Code Look module started in " + (System.nanoTime() - startNanos) / 1_000_000 + " ms");
@@ -94,6 +95,7 @@ public final class Installer extends ModuleInstall {
         step("project windows", io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows::listen, times);
         step("last touched projects", io.github.chris2011.netbeans.plugins.vscodelook.explorer.LastTouched::install, times);
         step("tool bar icons", io.github.chris2011.netbeans.plugins.vscodelook.titlebar.ToolbarIcons::install, times);
+        step("viewing modes", io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModes::install, times);
         step("submenu way back", io.github.chris2011.netbeans.plugins.vscodelook.menu.SubMenuReturn::install, times);
         LOG.info(() -> "VS Code Look ready (" + when + ") " + (System.nanoTime() - startNanos) / 1_000_000
                 + " ms after module start:" + times);
@@ -133,6 +135,8 @@ public final class Installer extends ModuleInstall {
             io.github.chris2011.netbeans.plugins.vscodelook.explorer.LastTouched.uninstall();
             Windows.reset();
             WindowTitle.uninstall();
+            io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModes.uninstall();
+            io.github.chris2011.netbeans.plugins.vscodelook.viewmode.CompactMode.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.titlebar.ToolbarIcons.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.menu.SubMenuReturn.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionHeader.uninstallHover();

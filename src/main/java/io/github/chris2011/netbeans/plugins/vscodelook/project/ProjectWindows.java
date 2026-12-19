@@ -797,6 +797,12 @@ public final class ProjectWindows {
         return null;
     }
 
+    /** The layout and viewing modes of the project window {@code w} is or belongs to, or null. */
+    public static io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewWindow viewOf(Window w) {
+        ProjectFrame f = ProjectFrame.of(w);
+        return f == null ? null : f.view;
+    }
+
     /** A project window, not one of its dialogs (palette keys). */
     public static boolean isProjectWindow(Window w) {
         ProjectFrame f = ProjectFrame.of(w);
