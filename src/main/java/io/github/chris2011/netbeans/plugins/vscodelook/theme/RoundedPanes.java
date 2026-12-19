@@ -34,11 +34,21 @@ public final class RoundedPanes {
         "TabbedContainer.view.contentBorder", "TabbedContainer.editor.contentBorder", "TabbedContainer.sliding.contentBorder",
         "TabbedContainer.view.tabsBorder", "TabbedContainer.editor.tabsBorder", "TabbedContainer.sliding.tabsBorder"};
 
+    /** Option (next start): panes are cards. */
+    public static final String OPTION = "roundedPanes";
+
     private RoundedPanes() {
+    }
+
+    private static boolean isOn() {
+        return io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().getBoolean(OPTION, true);
     }
 
     /** Before the window system builds its panes (module start), or followed by {@link #refresh()}. */
     public static void install() {
+        if (!isOn()) {
+            return;
+        }
         for (String key : OUTER) {
             UIManager.put(key, new CardBorder());
         }
@@ -66,6 +76,9 @@ public final class RoundedPanes {
     /** After the window system is up. */
     public static void installEditors() {
         TopComponent.getRegistry().removePropertyChangeListener(EDITORS);
+        if (!isOn()) {
+            return;
+        }
         TopComponent.getRegistry().addPropertyChangeListener(EDITORS);
         decorateEditors(true);
     }

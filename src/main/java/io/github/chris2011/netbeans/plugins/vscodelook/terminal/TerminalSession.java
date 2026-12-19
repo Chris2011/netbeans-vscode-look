@@ -64,9 +64,13 @@ public final class TerminalSession {
         this.shell = profile.name;
     }
 
+    /** Option: the shell is named behind the project. */
+    static final String SHELL_IN_NAME = "terminal.shellInName";
+
     /** "vscode-look (PowerShell)". */
     public String label() {
-        return title + " (" + shell + ")";
+        return io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().getBoolean(SHELL_IN_NAME, true)
+                ? title + " (" + shell + ")" : title;
     }
 
     private static final Map<String, String> SHELLS = Map.ofEntries(Map.entry("cmd", "Command Prompt"),

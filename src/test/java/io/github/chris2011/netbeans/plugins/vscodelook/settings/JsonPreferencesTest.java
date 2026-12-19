@@ -31,7 +31,7 @@ public class JsonPreferencesTest {
         v.put("terminal.defaultProfile", "PowerShell");
         v.put("expanded.explorer.files", "false");
         String json = JsonPreferences.format(v);
-        assertTrue(json, json.contains("\"sideBar\": {\n    \"multipleViews\": true\n  }"));
+        assertTrue(json, json.contains("\"sideBar\": {\n    \"multipleViews\": true,"));
         assertTrue(json, json.contains("\"terminal\": {\n    \"defaultProfile\": \"PowerShell\""));
         assertTrue(json, json.contains("\"state\": {\n    \"expanded.explorer.files\": \"false\"\n  }"));
         Map<String, String> back = JsonPreferences.parse(json);

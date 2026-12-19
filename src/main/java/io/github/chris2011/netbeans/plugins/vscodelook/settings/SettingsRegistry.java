@@ -25,19 +25,55 @@ public final class SettingsRegistry {
 
     static {
         CATEGORIES.put("sideBar", "Side Bar");
+        CATEGORIES.put("explorer", "Explorer");
         CATEGORIES.put("titleBar", "Title Bar");
+        CATEGORIES.put("sourceControl", "Source Control");
         CATEGORIES.put("keyboard", "Keyboard");
         CATEGORIES.put("projects", "Projects");
         CATEGORIES.put("terminal", "Terminal");
+        CATEGORIES.put("view", "View");
+        CATEGORIES.put("outline", "Editor Outline");
 
         bool("sideBar", Settings.MULTIPLE_VIEWS, false, "Several Views at Once",
                 "Show several side bar views stacked instead of one at a time.");
+        add(new SettingDef("sideBar", "activityBar", "activityBar.shown", SettingDef.Type.BOOLEAN, "true", "Activity Bar",
+                "The icons at the left edge of every window.", null));
+        choice("explorer", "sortProjects", "explorer.projects.sort", "name", "Sort Projects By", "Order of the projects in the Explorer.",
+                "name", "Name", "touched", "Last Touched", "type", "Project Type", "path", "Path", "open", "Open Order");
+        choice("sourceControl", "sortRepositories", "scm.repositories.sort", "discovery", "Sort Repositories By",
+                "Order of the repositories.", "discovery", "Discovery Time", "name", "Name", "path", "Path");
+        add(new SettingDef("sourceControl", "viewAsTree", "scm.changes.viewAsTree", SettingDef.Type.BOOLEAN, "true", "Changes as Tree",
+                "Changed files in their folders; off: in one list.", null));
+        add(new SettingDef("sourceControl", "installedGit", "scm.installedGit", SettingDef.Type.BOOLEAN, "true", "Installed Git",
+                "Changes are read with the installed git: much faster in large repositories. Off: NetBeans' Git library.", null));
         bool("titleBar", Settings.BURGER_MENU, true, "Compact Menu",
                 "All menus behind one ☰ button at the left of the title bar.");
         bool("keyboard", Settings.KEYS_VSCODE, true, "Palette Keys",
                 "Ctrl+P (files), Ctrl+Shift+P (commands) and Ctrl+I (everywhere) open the palette.");
         bool("keyboard", Settings.KEYS_SHIFT_SHIFT, true, "Shift Shift",
                 "Pressing Shift twice opens Search Everywhere.");
+        bool("titleBar", "layoutButtons", true, "Layout Buttons",
+                "Side bar, panel, right panel and editor only, at the right of the title bar.");
+        add(new SettingDef("titleBar", "largeIcons", "toolbarIcons.large", SettingDef.Type.BOOLEAN, "true", "Large Tool Bar Icons",
+                "24 pixels instead of 16 (always 16 in the Compact Mode).", null));
+        bool("titleBar", "submenuWayBack", true, "Keep Submenus Open",
+                "An open submenu stays open while the mouse passes other items on its way back.");
+        bool("view", "compactMode", false, "Compact Mode",
+                "Lower rows and smaller icons for small screens; tabs, menus and fields follow with the next start.");
+        bool("view", "roundedPanes", true, "Rounded Panes",
+                "Windows are cards with round corners. Takes effect with the next start.");
+        number("view", "distractionFreeColumns", "viewModes.columns", "120", "Distraction-Free Text Width",
+                "Characters in a line of the centered text (Distraction-Free and Zen Mode).", "80", "100", "120", "140", "160");
+        number("view", "presentationFont", "viewModes.presentationFont", "24", "Presentation Font Size",
+                "Size of the editor font in the Presentation Mode.", "18", "20", "24", "28", "32", "40");
+        add(new SettingDef("outline", "shown", "outline.shown", SettingDef.Type.BOOLEAN, "true", "Show the Outline",
+                "The file in small at the right of every editor; a click scrolls there.", null));
+        add(new SettingDef("outline", "fisheye", "outline.fisheye", SettingDef.Type.BOOLEAN, "true", "Fisheye",
+                "Lines under the mouse are large enough to read.", null));
+        add(new SettingDef("outline", "colored", "outline.colored", SettingDef.Type.BOOLEAN, "true", "Syntax Colors",
+                "The outline in the colors of the editor; off: in one color.", null));
+        number("outline", "width", "outline.width", "90", "Width", "Width of the outline in pixels.",
+                "60", "90", "120", "160");
         Map<String, String> openIn = new LinkedHashMap<>();
         openIn.put("", "Ask");
         openIn.put("THIS_WINDOW", "This Window");
@@ -52,6 +88,8 @@ public final class SettingsRegistry {
                     terminalProfiles.get().forEach(m::put);
                     return m;
                 }));
+        add(new SettingDef("terminal", "shellInName", "terminal.shellInName", SettingDef.Type.BOOLEAN, "true",
+                "Shell in the Name", "Terminals are named \"project (shell)\"; off: only the project.", null));
         add(new SettingDef("terminal", "sshHosts", "terminal.sshHosts", SettingDef.Type.TEXT, "",
                 "SSH Hosts", "Remembered hosts (user@host, comma separated); each becomes a terminal profile.", null));
     }
@@ -61,6 +99,22 @@ public final class SettingsRegistry {
 
     private static void bool(String category, String key, boolean def, String title, String description) {
         add(new SettingDef(category, key, key, SettingDef.Type.BOOLEAN, String.valueOf(def), title, description, null));
+    }
+
+    private static void number(String category, String name, String key, String def, String title, String description,
+            String... values) {
+        choice(category, name, key, def, title, description,
+                java.util.Arrays.stream(values).flatMap(v -> java.util.stream.Stream.of(v, v)).toArray(String[]::new));
+    }
+
+    /** {@code choices}: value, label, value, label... */
+    private static void choice(String category, String name, String key, String def, String title, String description,
+            String... choices) {
+        Map<String, String> m = new LinkedHashMap<>();
+        for (int i = 0; i < choices.length; i += 2) {
+            m.put(choices[i], choices[i + 1]);
+        }
+        add(new SettingDef(category, name, key, SettingDef.Type.CHOICE, def, title, description, () -> m));
     }
 
     private static void add(SettingDef def) {
@@ -75,6 +129,12 @@ public final class SettingsRegistry {
             }
         }
         return list;
+    }
+
+    /** The default of an option that is on or off. */
+    public static boolean isOnByDefault(String key) {
+        SettingDef d = byKey(key);
+        return d != null && Boolean.parseBoolean(d.defaultValue);
     }
 
     public static SettingDef byKey(String key) {

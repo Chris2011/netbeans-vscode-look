@@ -16,6 +16,8 @@ final class GitStatusCommand {
 
     private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(GitStatusCommand.class.getName());
     private static final int LIMIT_MINUTES = 3;
+    /** Option: the installed git reads the changes, not NetBeans' library. */
+    static final String OPTION = "scm.installedGit";
     private static File git;
     private static boolean searched;
 
@@ -23,7 +25,7 @@ final class GitStatusCommand {
     }
 
     static GitChanges.State read(File root) {
-        File exe = git();
+        File exe = io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().getBoolean(OPTION, true) ? git() : null;
         if (exe == null) {
             return null;
         }

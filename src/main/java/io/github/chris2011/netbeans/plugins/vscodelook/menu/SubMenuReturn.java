@@ -20,6 +20,8 @@ import javax.swing.Timer;
  */
 public final class SubMenuReturn extends EventQueue {
 
+    /** Option: an open submenu is protected on the way back. */
+    public static final String OPTION = "submenuWayBack";
     static final int REST_MS = 90;
     static final int MAX_HOLD_MS = 400;
 
@@ -56,7 +58,8 @@ public final class SubMenuReturn extends EventQueue {
     protected void dispatchEvent(AWTEvent event) {
         if (!off && event instanceof MouseEvent && isMove(event.getID())) {
             MouseEvent e = (MouseEvent) event;
-            if (holds(e.getComponent(), MenuSelectionManager.defaultManager().getSelectedPath())) {
+            if (holds(e.getComponent(), MenuSelectionManager.defaultManager().getSelectedPath())
+                    && io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().getBoolean(OPTION, true)) {
                 long now = System.currentTimeMillis();
                 if (held == null) {
                     holdingSince = now;
