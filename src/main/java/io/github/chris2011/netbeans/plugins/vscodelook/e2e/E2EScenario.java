@@ -21,6 +21,7 @@ public final class E2EScenario {
     private final LifecycleSteps lifecycleSteps = new LifecycleSteps();
     private final SideBarSteps sideBarSteps = new SideBarSteps();
     private final ViewSteps viewSteps = new ViewSteps();
+ final ViewModeSteps viewModeSteps = new ViewModeSteps();
     private final PaletteSteps paletteSteps = new PaletteSteps();
     private final TerminalSteps terminalSteps = new TerminalSteps();
 
@@ -39,15 +40,27 @@ public final class E2EScenario {
         }
     }
 
+    /** Modal dialogs showing, since when. */
+    private final java.util.Map<java.awt.Window, Long> modal = new java.util.WeakHashMap<>();
+
     /**
-     * NetBeans offers to install JavaFX when an options page of a feature that is not active yet is opened: a modal
-     * wizard nobody answers here. Closes it, unless a step waits for a wizard of its own.
+     * Modal dialogs of NetBeans nobody answers here: the offer to install JavaFX when an options page of a feature that
+     * is not active yet is opened (closed at once, unless a step waits for a wizard of its own), and what it has to say
+     * about the test projects (problems, no Gradle wrapper): closed after a while and noted, the steps close theirs.
      */
-    private static void closeForeignInstaller() {
+    private void closeForeignDialogs() {
         javax.swing.SwingUtilities.invokeLater(() -> {
+            modal.keySet().removeIf(w -> !w.isShowing());
             for (java.awt.Window w : java.awt.Window.getWindows()) {
-                if (!ViewSteps.installerExpected && w instanceof java.awt.Dialog && w.isShowing()
-                        && "NetBeans IDE Installer".equals(((java.awt.Dialog) w).getTitle())) {
+                if (ViewSteps.installerExpected || !(w instanceof java.awt.Dialog) || !w.isShowing() || !((java.awt.Dialog) w).isModal()) {
+                    continue;
+                }
+                long since = modal.computeIfAbsent(w, k -> System.currentTimeMillis());
+                String title = ((java.awt.Dialog) w).getTitle();
+                if ("NetBeans IDE Installer".equals(title)) {
+                    w.dispose();
+                } else if (System.currentTimeMillis() - since > 15_000) {
+                    write("NOTE closed a dialog of NetBeans: " + title);
                     w.dispose();
                 }
             }
@@ -57,7 +70,7 @@ public final class E2EScenario {
     private void run() {
         RequestProcessor.Task[] watch = new RequestProcessor.Task[1];
         watch[0] = new RequestProcessor("E2E installer watch").create(() -> {
-            closeForeignInstaller();
+            closeForeignDialogs();
             watch[0].schedule(2000);
         });
         watch[0].schedule(2000);
@@ -77,6 +90,7 @@ public final class E2EScenario {
         step("theme files installed", themeSteps::themeInstalled);
         if (second) {
             step("explorer: Favorites lists NetBeans' favorites", sideBarSteps::favoritesShown);
+            step("compact mode: from the start", viewModeSteps::compactStart);
             step("theme active after restart", themeSteps::themeActive);
             step("UI font one size up (14)", themeSteps::fontSize);
             step("scroll bars: FlatLaf's original 10 px despite the larger font", () -> {
@@ -139,6 +153,11 @@ public final class E2EScenario {
             step("sections: reorder in Explorer, move to Source Control and back, drop targets resolve", sideBarSteps::sectionsMove);
             step("sections: Source Control's Changes moves into the Explorer and back", sideBarSteps::scmSectionMoves);
             step("search view finds text in the open project", viewSteps::searchFinds);
+            step("title bar: layout buttons hide and bring back the areas of the main window", viewModeSteps::layoutButtons);
+            step("viewing modes: editor only, distraction-free, full screen, zen, presentation", viewModeSteps::modes);
+            step("viewing modes: the same in a project window", viewModeSteps::projectWindowModes);
+            step("editor outline: colors, lens under the mouse, can be switched off", viewModeSteps::outline);
+            step("compact mode: lower rows, and back", viewModeSteps::compact);
             step("a document opens while projects load, without freezing the IDE (Markdown)", viewSteps::documentOpensWithoutFreezing);
             step("search: Replace All changes the file in the open project", viewSteps::replaceAll);
             step("source control: init, change, stage, commit", viewSteps::gitFlow);
@@ -162,6 +181,7 @@ public final class E2EScenario {
             step("terminal: split, rename, hide and show keep the shells", terminalSteps::terminalSplit);
             step("terminal: text cursor, cells on the panel color, icons in the tool bar", terminalSteps::terminalLook);
             step("terminal: open the repository in the integrated terminal, context actions registered", terminalSteps::terminalOpenIn);
+            step("compact mode: on for the next start", viewModeSteps::compactForNextStart);
             if (System.getProperty(PROP + ".only", "").contains("perf")) {
                 step("perf: times of everyday actions", new PerfSteps()::run);
             }

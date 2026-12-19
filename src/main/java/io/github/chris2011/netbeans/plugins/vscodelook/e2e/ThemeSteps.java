@@ -21,7 +21,7 @@ public final class ThemeSteps extends E2ESupport {
     public Boolean barInstalled() throws Exception {
         return onEdt(() -> {
             ActivityBar bar = ActivityBar.installed();
-            if (bar == null || !bar.isShowing() || bar.getWidth() != ActivityBar.BAR_SIZE) {
+            if (bar == null || !bar.isShowing() || bar.getWidth() != ActivityBar.itemSize()) {
                 return false;
             }
             return tabs(bar) == ActivityBar.items().size() + ActivityBar.BOTTOM.size();
@@ -32,7 +32,7 @@ public final class ThemeSteps extends E2ESupport {
         int n = 0;
         for (Component child : c.getComponents()) {
             if (child instanceof ActivityTab) {
-                n += child.getWidth() == ActivityBar.BAR_SIZE && child.getHeight() == ActivityBar.BAR_SIZE ? 1 : 0;
+                n += child.getWidth() == ActivityBar.itemSize() && child.getHeight() == ActivityBar.itemSize() ? 1 : 0;
             } else if (child instanceof Container) {
                 n += tabs((Container) child);
             }

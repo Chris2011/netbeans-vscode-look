@@ -89,6 +89,7 @@ public final class TerminalSteps extends E2ESupport {
             return null;
         }
         TerminalPanel panel = onEdt(TerminalPanel::get);
+        waitFor(() -> panel.sessions().isEmpty()); // the shells of the step before have ended
         int before = onEdt(() -> panel.sessions().size());
         TerminalPanel.openIn(b);
         boolean opened = waitFor(() -> panel.sessions().size() == before + 1
