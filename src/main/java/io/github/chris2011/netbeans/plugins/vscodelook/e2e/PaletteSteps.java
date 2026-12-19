@@ -97,7 +97,10 @@ public final class PaletteSteps extends E2ESupport {
         AssertionError last = null;
         while (System.currentTimeMillis() < end) {
             try {
-                return paletteFinds(Palette.Mode.EVERYWHERE, "#PaletteProbe", "PaletteProbe"::equals);
+                return paletteFinds(Palette.Mode.EVERYWHERE, "#PaletteProbe", "PaletteProbe"::equals)
+                        // the types themselves, not only the constructor among the symbols
+                        && !new io.github.chris2011.netbeans.plugins.vscodelook.palette.JavaSymbols.Types()
+                                .search("PaletteProbe", 5, () -> false).isEmpty();
             } catch (AssertionError ex) {
                 last = ex;
                 Thread.sleep(3000);
