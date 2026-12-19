@@ -77,12 +77,19 @@ public final class ScmView extends JPanel {
         read.cancel();
         OpenProjects.getDefault().removePropertyChangeListener(onProjects);
         ProjectScope.removeChangeListener(onWindows);
+        Settings.prefs().removePreferenceChangeListener(onOption);
         FileUtil.removeFileChangeListener(onChange);
         watch.close();
     }
 
     private final java.beans.PropertyChangeListener onProjects = e -> later();
     private final javax.swing.event.ChangeListener onWindows = e -> later();
+    /** Order of the repositories, tree or list: also changed in the options. */
+    private final java.util.prefs.PreferenceChangeListener onOption = e -> {
+        if (ScmHeaderActions.SORT.equals(e.getKey()) || ChangeTree.TREE_PREF.equals(e.getKey())) {
+            javax.swing.SwingUtilities.invokeLater(this::reshow);
+        }
+    };
     /** Waits for a pause in the changes; each further one postpones it. */
     private static final int PAUSE_MS = 800;
     /** Finds the repositories and has those read that need it; never reads one itself, so it is always quick. */
@@ -113,6 +120,13 @@ public final class ScmView extends JPanel {
         @Override
         public void fileDataCreated(FileEvent fe) {
             changed(fe);
+        }
+
+        @Override
+        public void fileFolderCreated(FileEvent fe) {
+            if (isRepository(fe)) {
+                changed(fe);
+            }
         }
 
         @Override
@@ -148,10 +162,11 @@ public final class ScmView extends JPanel {
         this.reader = reader;
         for (JPanel p : new JPanel[] {repositoriesPanel, changesPanel}) {
             p.addHierarchyListener(e -> {
-                if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && p.isShowing()
-                        && System.nanoTime() - lastRead > 10_000_000_000L) { // staged elsewhere: that is not listened to
+                if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && p.isShowing()) {
                     GitChanges.State current = current();
-                    if (current != null) {
+                    if (current == null) { // "git init" in a terminal
+                        read.schedule(0);
+                    } else if (System.nanoTime() - lastRead > 10_000_000_000L) { // staged elsewhere: that is not listened to
                         changed(current.root);
                     }
                 }
@@ -159,6 +174,7 @@ public final class ScmView extends JPanel {
         }
         OpenProjects.getDefault().addPropertyChangeListener(onProjects);
         ProjectScope.addChangeListener(onWindows);
+        Settings.prefs().addPreferenceChangeListener(onOption);
         FileUtil.addFileChangeListener(onChange);
         refresh();
     }
@@ -173,8 +189,16 @@ public final class ScmView extends JPanel {
         read.schedule(PAUSE_MS);
     }
 
+    private static boolean isRepository(FileEvent fe) {
+        return fe.getFile().getNameExt().equals(".git");
+    }
+
     /** On whatever thread changes the file: only paths are compared. */
     private void changed(FileEvent fe) {
+        if (isRepository(fe)) { // a repository comes or goes
+            read.schedule(PAUSE_MS);
+            return;
+        }
         File f = FileUtil.toFile(fe.getFile());
         File root = null;
         for (File each : f == null ? List.<File>of() : roots) { // the innermost: repositories lie in others

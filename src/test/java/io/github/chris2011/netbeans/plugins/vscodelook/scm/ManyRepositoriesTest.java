@@ -82,6 +82,27 @@ public class ManyRepositoriesTest {
         }
     }
 
+    /** Git > Initialize Repository: the project was open before it was a repository. */
+    @Test
+    public void newRepositoryIsNoticed() throws Exception {
+        Assume.assumeFalse("needs a display", java.awt.GraphicsEnvironment.isHeadless());
+        File dir = Files.createTempDirectory("repos").toFile();
+        org.openide.filesystems.FileObject folder = org.openide.filesystems.FileUtil.toFileObject(
+                org.openide.filesystems.FileUtil.normalizeFile(dir));
+        ScmView[] v = new ScmView[1];
+        SwingUtilities.invokeAndWait(() -> v[0] = new ScmView(ProjectScope.MAIN,
+                () -> new File(dir, ".git").exists() ? Set.of(dir) : Set.of(),
+                root -> new GitChanges.State(root, "main", List.of(), List.of())));
+        try {
+            Thread.sleep(500);
+            assertTrue(v[0].shownStates.isEmpty());
+            folder.createFolder(".git");
+            assertTrue(waitFor(() -> v[0].shownStates.size() == 1));
+        } finally {
+            v[0].dispose();
+        }
+    }
+
     /** One watch for a whole working tree, without its generated folders and what reading the status writes. */
     @Test
     public void changesAreNoticedAnywhereInARepository() throws Exception {
