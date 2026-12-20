@@ -495,6 +495,53 @@ public final class ViewSteps extends E2ESupport {
         return true;
     }
 
+    /** The commit button under the mouse: blue with white text in both themes. */
+    public Boolean commitButtonColors() throws Exception {
+        onEdt(() -> {
+            SideBar.show("scm", false);
+            return null;
+        });
+        StringBuilder bad = new StringBuilder();
+        for (int i = 0; i < 2; i++) { // the other theme, then back
+            switchTheme();
+            Thread.sleep(500);
+            String theme = onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.common.Colors.isDark()) ? "dark" : "light";
+            javax.swing.JButton b = onEdt(() -> commitButton((java.awt.Container) org.openide.windows.WindowManager.getDefault().getMainWindow()));
+            onEdt(() -> {
+                b.getModel().setRollover(true);
+                return null;
+            });
+            snapshot(org.openide.windows.WindowManager.getDefault().getMainWindow(), "commit-button-" + theme + ".png");
+            java.awt.Color c = onEdt(() -> {
+                java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(b.getWidth(), b.getHeight(),
+                        java.awt.image.BufferedImage.TYPE_INT_RGB);
+                b.paint(img.createGraphics());
+                b.getModel().setRollover(false);
+                return new java.awt.Color(img.getRGB(10, b.getHeight() / 2));
+            });
+            if (c.getRed() > 40 || c.getBlue() < 160) {
+                bad.append(theme).append(": ").append(c).append("; ");
+            }
+        }
+        if (bad.length() > 0) {
+            throw new AssertionError("commit button under the mouse: " + bad);
+        }
+        return true;
+    }
+
+    private static javax.swing.JButton commitButton(java.awt.Container in) {
+        for (java.awt.Component c : in.getComponents()) {
+            if (c instanceof javax.swing.JButton && c.isShowing() && String.valueOf(((javax.swing.JButton) c).getText()).endsWith(" Commit")) {
+                return (javax.swing.JButton) c;
+            }
+            javax.swing.JButton b = c instanceof java.awt.Container ? commitButton((java.awt.Container) c) : null;
+            if (b != null) {
+                return b;
+            }
+        }
+        return null;
+    }
+
     private static String git(File dir, String... args) throws Exception {
         java.util.List<String> c = new java.util.ArrayList<>(java.util.List.of("git", "-c", "user.name=E2E", "-c", "user.email=e2e@example.invalid",
                 "-c", "commit.gpgsign=false"));

@@ -158,7 +158,7 @@ public final class E2EScenario {
             step("title bar: layout buttons hide and bring back the areas of the main window", viewModeSteps::layoutButtons);
             step("viewing modes: editor only, distraction-free, full screen, zen, presentation", viewModeSteps::modes);
             step("viewing modes: the same in a project window", viewModeSteps::projectWindowModes);
-            step("editor outline: colors, lens under the mouse, can be switched off", viewModeSteps::outline);
+            step("editor outline: colors of the editor, preview, another theme, can be switched off", viewModeSteps::outline);
             step("compact mode: lower rows, and back", viewModeSteps::compact);
             step("theme: dark to light and back without a restart", viewModeSteps::themeSwitch);
             step("zoom: the whole IDE larger, and back", viewModeSteps::zoom);
@@ -168,6 +168,7 @@ public final class E2EScenario {
             step("source control: the commit message being written survives changed files", viewSteps::commitMessageStays);
             step("explorer: Projects and Files show label and icon like NetBeans' windows", sideBarSteps::likeNetBeansWindows);
             step("source control: graph with a merged branch", viewSteps::gitGraph);
+            step("source control: commit button in both themes", viewSteps::commitButtonColors);
             step("source control: header ... menu holds NetBeans' Git actions for the repository", viewSteps::gitHeaderMenu);
             step("plugins view: installed list and search", viewSteps::pluginsView);
             step("plugins: NetBeans' Plugins action opens the view in the side bar", viewSteps::pluginsRedirected);

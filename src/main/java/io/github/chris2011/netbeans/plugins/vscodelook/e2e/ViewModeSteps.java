@@ -187,34 +187,91 @@ public final class ViewModeSteps extends E2ESupport {
         return tc == null ? null : javax.swing.SwingUtilities.getWindowAncestor(tc);
     }
 
-    public Boolean outline() throws Exception {
-        open(java());
-        String probe = waitForValue(() -> onEdt(() -> {
-            EditorOutline o = shown((Container) main(), EditorOutline.class);
-            return o == null ? "none" : o.probe(8);
-        }), r -> r.matches("lines=\\d{1,} colors=([3-9]|\\d\\d+) lens=true .*"));
-        Thread.sleep(500);
-        snapshot(main(), "outline-lens.png");
-        onEdt(() -> {
-            EditorOutline o = shown((Container) main(), EditorOutline.class);
-            if (o != null) {
-                o.probeEnd();
+    /** A longer file outside of the projects. */
+    private static FileObject longJava() throws Exception {
+        StringBuilder sb = new StringBuilder("package demo;\n\n/** For the outline. */\npublic class Outline {\n\n    private int counter;\n");
+        for (int i = 0; i < 400; i++) {
+            sb.append("\n    /** Number ").append(i).append(" */\n    public String method").append(i).append("(int value) {\n        counter += value * ")
+                    .append(i).append(";\n        return \"text ").append(i).append("\" + Math.max(counter, value);\n    }\n");
+        }
+        File f = new File(new File(System.getProperty(E2EScenario.PROP)).getParentFile(), "Outline.java");
+        java.nio.file.Files.writeString(f.toPath(), sb.append("}\n"));
+        return FileUtil.toFileObject(FileUtil.normalizeFile(f));
+    }
+
+    private static EditorOutline outlineNow() {
+        return shown((Container) main(), EditorOutline.class);
+    }
+
+    /** Words whose color in the outline is none of those the editor paints them with; also words that are not seen. */
+    private static String wrongColors() throws Exception {
+        return onEdt(() -> {
+            javax.swing.text.JTextComponent editor = org.netbeans.api.editor.EditorRegistry.lastFocusedComponent();
+            StringBuilder bad = new StringBuilder();
+            for (String word : new String[] {"package", "Outline {", "counter;", "method0", "Number 5", "method200", "\"text 399", "max"}) {
+                int at = editor.getText().replace("\r\n", "\n").indexOf(word);
+                java.awt.Rectangle r = editor.modelToView2D(at).getBounds();
+                r.width = editor.getFontMetrics(editor.getFont()).stringWidth(word.split(" ")[0]);
+                java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(r.width, r.height, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                java.awt.Graphics2D g = img.createGraphics();
+                g.translate(-r.x, -r.y);
+                g.clipRect(r.x, r.y, r.width, r.height);
+                editor.paint(g);
+                g.dispose();
+                Set<String> there = new HashSet<>();
+                for (int x = 0; x < r.width; x++) {
+                    for (int y = 0; y < r.height; y++) {
+                        there.add(String.format("%06X", img.getRGB(x, y) & 0xFFFFFF));
+                    }
+                }
+                String color = outlineNow().colorOf(word);
+                if (!there.contains(color)) {
+                    bad.append(word).append(" ").append(color).append("; ");
+                }
             }
+            return bad.toString();
+        });
+    }
+
+    public Boolean outline() throws Exception {
+        open(longJava());
+        String probe = waitForValue(() -> onEdt(() -> {
+            EditorOutline o = outlineNow();
+            return o == null ? "none" : o.probe(400);
+        }), r -> r.matches("lines=2\\d{3} colors=([5-9]|\\d\\d+) preview=true .*"));
+        String wrong = waitForValue(ViewModeSteps::wrongColors, String::isEmpty);
+        Thread.sleep(500);
+        snapshot(main(), "outline-preview.png");
+        onEdt(() -> {
+            outlineNow().probeEnd();
             return null;
         });
         snapshot(main(), "outline.png");
+        StringBuilder themes = new StringBuilder();
+        for (int i = 0; i < 2; i++) { // another theme: at once, without touching the editor
+            switchTheme();
+            long start = System.currentTimeMillis();
+            String left = waitForValue(ViewModeSteps::wrongColors, String::isEmpty);
+            long ms = System.currentTimeMillis() - start;
+            snapshot(main(), "outline-theme-" + i + ".png");
+            if (!left.isEmpty() || ms > 3000) {
+                themes.append(ms).append(" ms: ").append(left).append(" | ");
+            }
+        }
         onEdt(() -> {
             Settings.prefs().putBoolean(EditorOutline.SHOWN, false);
             return null;
         });
-        boolean off = waitFor(() -> shown((Container) main(), EditorOutline.class) == null);
+        boolean off = waitFor(() -> outlineNow() == null);
         onEdt(() -> {
             Settings.prefs().remove(EditorOutline.SHOWN);
             return null;
         });
-        boolean on = waitFor(() -> shown((Container) main(), EditorOutline.class) != null);
-        if (!probe.contains("lens=true") || probe.contains("colors=1 ") || !off || !on) {
-            throw new AssertionError(probe + ", switched off " + off + ", on again " + on);
+        boolean on = waitFor(() -> outlineNow() != null);
+        open(java());
+        if (!probe.contains("preview=true") || !wrong.isEmpty() || themes.length() > 0 || !off || !on) {
+            throw new AssertionError(probe + ", other colors than the editor: " + wrong + ", after the theme: " + themes + ", switched off " + off
+                    + ", on again " + on);
         }
         return true;
     }
@@ -330,12 +387,36 @@ public final class ViewModeSteps extends E2ESupport {
         Set<String> windows = openWindows();
         boolean dark = onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.common.Colors.isDark());
         StringBuilder bad = new StringBuilder();
+        StringBuilder times = new StringBuilder();
+        java.util.concurrent.atomic.AtomicReference<String> seen = new java.util.concurrent.atomic.AtomicReference<>("");
+        javax.swing.Timer progress = new javax.swing.Timer(50, e -> { // what the status bar tells meanwhile
+            org.netbeans.modules.progress.spi.InternalHandle h = org.netbeans.modules.progress.spi.Controller.getDefault().getModel().getSelectedHandle();
+            if (h != null && h.getDisplayName().startsWith("Switching to the ") && seen.get().isEmpty()) {
+                seen.set(h.getDisplayName());
+                javax.swing.Timer picture = new javax.swing.Timer(400, e1 -> {
+                    javax.swing.JRootPane root = ((javax.swing.JFrame) main()).getRootPane();
+                    java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(root.getWidth(), root.getHeight(),
+                            java.awt.image.BufferedImage.TYPE_INT_RGB);
+                    root.paint(img.createGraphics());
+                    try {
+                        javax.imageio.ImageIO.write(img, "png", new File(new File(System.getProperty(E2EScenario.PROP)).getParentFile(),
+                                "theme-progress.png"));
+                    } catch (java.io.IOException ex) {
+                        throw new java.io.UncheckedIOException(ex);
+                    }
+                });
+                picture.setRepeats(false);
+                picture.start();
+            }
+        });
+        progress.start();
         for (int i = 0; i < 2; i++) {
             boolean want = i == 1 ? dark : !dark;
-            onEdt(() -> {
-                io.github.chris2011.netbeans.plugins.vscodelook.theme.ThemeSwitch.toggle();
-                return null;
-            });
+            long stuck = switchTheme();
+            if (stuck > 1500) {
+                bad.append("the IDE did not answer for ").append(stuck).append(" ms; ");
+            }
+            times.append(stuck).append(' ');
             Thread.sleep(1000);
             System.gc(); // nodes are held weakly: what a tree shows must stay
             Thread.sleep(1500);
@@ -349,6 +430,11 @@ public final class ViewModeSteps extends E2ESupport {
             if (!parts().equals(whole)) {
                 bad.append(whole).append(" / ").append(parts()).append("; ");
             }
+        }
+        progress.stop();
+        System.err.println("E2E theme switch, longest without an answer in ms: " + times + ", progress: " + seen.get());
+        if (seen.get().isEmpty()) {
+            bad.append("no progress shown; ");
         }
         Set<String> after = openWindows();
         if (bad.length() > 0 || !after.containsAll(windows)) {

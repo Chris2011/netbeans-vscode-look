@@ -20,6 +20,27 @@ public abstract class E2ESupport {
         return snapshotRaw(name);
     }
 
+    /** The other theme; returns when it is there: how long the IDE did not answer at most, in ms. */
+    protected static long switchTheme() throws Exception {
+        onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.theme.ThemeSwitch.toggle();
+            return null;
+        });
+        long longest = 0;
+        long end = System.currentTimeMillis() + 60_000;
+        boolean busy = true;
+        while (busy && System.currentTimeMillis() < end) {
+            long asked = System.nanoTime();
+            busy = onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.theme.ThemeSwitch.busy());
+            longest = Math.max(longest, (System.nanoTime() - asked) / 1_000_000);
+            Thread.sleep(20);
+        }
+        if (busy) {
+            throw new AssertionError("the theme was not switched");
+        }
+        return longest;
+    }
+
     /** Paints any window (e.g. a project window) into a PNG next to the result file. */
     protected static void snapshot(java.awt.Window window, String name) throws Exception {
         java.awt.image.BufferedImage img = onEdt(() -> {
