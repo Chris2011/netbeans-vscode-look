@@ -181,8 +181,7 @@ public final class PluginsView extends JPanel {
 
     private JPanel updateAllButton() {
         JButton all = new JButton("Update All (" + updateCount + ")");
-        all.putClientProperty("FlatLaf.style",
-                "background: $Button.default.background; foreground: $Button.default.foreground");
+        all.putClientProperty("FlatLaf.style", io.github.chris2011.netbeans.plugins.vscodelook.common.Colors.ACCENT_BUTTON);
         all.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         all.setFocusable(false);
         all.addActionListener(e -> updateAll());

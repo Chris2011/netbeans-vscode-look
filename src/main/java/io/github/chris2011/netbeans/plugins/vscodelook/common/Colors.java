@@ -6,6 +6,11 @@ import javax.swing.UIManager;
 /** Theme colors from {@code UIManager} (FlatLaf.properties), with fallbacks for other looks and feels. */
 public final class Colors {
 
+    /** FlatLaf style of a blue button; with references to the theme it stays right after a light/dark switch. */
+    public static final String ACCENT_BUTTON = "background: $Button.default.background; foreground: $Button.default.foreground;"
+            + " hoverBackground: $Button.default.hoverBackground; pressedBackground: $Button.default.pressedBackground;"
+            + " focusedBackground: $Button.default.background; borderColor: $Button.default.borderColor";
+
     private Colors() {
     }
 

@@ -140,6 +140,7 @@ dependencies {
     compileOnly fileTree(dir: netbeansInstallDir, includes: ["platform/modules/ext/jna-*.jar", "ide/modules/org-netbeans-api-lsp.jar",
         "platform/modules/ext/flatlaf-*.jar", "platform/modules/org-netbeans-swing-tabcontrol.jar"]) // dark or light without a restart
     testImplementation fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-netbeans-api-lsp.jar"])
+    testImplementation fileTree(dir: netbeansInstallDir, includes: ["platform/modules/ext/flatlaf-*.jar"])
     // JNA as in the IDE (org.netbeans.libs.jna); a file dependency, so the exclude of 'bundled' does not drop it
     testRuntimeOnly fileTree(dir: netbeansInstallDir, includes: ["platform/modules/ext/jna-*.jar"])
 

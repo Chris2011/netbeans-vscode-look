@@ -13,6 +13,7 @@ public class LightContrastTest {
     private static final String[][] PAIRS = {
         {"Button.background", "Button.foreground"}, {"Button.hoverBackground", "Button.foreground"},
         {"Button.default.background", "Button.default.foreground"}, {"Button.default.hoverBackground", "Button.default.foreground"},
+        {"Button.default.focusedBackground", "Button.default.foreground"},
         {"ToggleButton.selectedBackground", "ToggleButton.selectedForeground"},
         {"ToggleButton.toolbar.selectedBackground", "ToggleButton.toolbar.selectedForeground"},
         {"MenuItem.selectionBackground", "MenuItem.selectionForeground"}, {"MenuItem.background", "MenuItem.acceleratorForeground"},

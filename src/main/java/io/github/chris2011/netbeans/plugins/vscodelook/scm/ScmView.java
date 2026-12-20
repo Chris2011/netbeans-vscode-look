@@ -463,9 +463,7 @@ public final class ScmView extends JPanel {
         RepositoryPanel panel = new RepositoryPanel();
         CommitBox box = panel.commitBox;
         JTextArea message = box.message;
-        // FlatLaf style with theme references: stays right after a light/dark switch
-        box.commitButton.putClientProperty("FlatLaf.style",
-                "background: $Button.default.background; foreground: $Button.default.foreground");
+        box.commitButton.putClientProperty("FlatLaf.style", Colors.ACCENT_BUTTON);
         AbstractAction doCommit = new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
