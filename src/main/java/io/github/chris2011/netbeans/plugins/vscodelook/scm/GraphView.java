@@ -2,7 +2,7 @@ package io.github.chris2011.netbeans.plugins.vscodelook.scm;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.HeaderActions;
-import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.HierarchyEvent;
 import java.awt.event.MouseAdapter;
@@ -59,6 +59,8 @@ public final class GraphView extends JPanel {
     };
     private final JScrollPane scroll = new JScrollPane(list);
     private final JLabel note = new JLabel();
+    /** Both stay in the window: another theme reaches the one not seen, too. */
+    private final CardLayout cards = new CardLayout();
     private GitChanges.State state;
     private GitLog log;
     private List<GitGraph.Row> rows = List.of();
@@ -76,8 +78,10 @@ public final class GraphView extends JPanel {
     };
 
     GraphView(ScmView view) {
-        super(new BorderLayout());
         this.view = view;
+        setLayout(cards);
+        add(note, "note");
+        add(scroll, "list");
         scroll.setBorder(BorderFactory.createEmptyBorder());
         note.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         note.setVerticalAlignment(JLabel.TOP);
@@ -145,10 +149,7 @@ public final class GraphView extends JPanel {
 
     private void say(String text) {
         note.setText("<html>" + text);
-        removeAll();
-        add(note, BorderLayout.CENTER);
-        revalidate();
-        repaint();
+        cards.show(this, "note");
     }
 
     /** The repository shown now, null: none. Call on the EDT after its state was read. */
@@ -206,12 +207,7 @@ public final class GraphView extends JPanel {
                     return;
                 }
                 fill();
-                if (scroll.getParent() != this) {
-                    removeAll();
-                    add(scroll, BorderLayout.CENTER);
-                    revalidate();
-                    repaint();
-                }
+                cards.show(this, "list");
             });
         });
     }
