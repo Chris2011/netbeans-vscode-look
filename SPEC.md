@@ -683,6 +683,40 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   Textbreite und Schriftgröße der Modi, Outline (an, Lupe, Farben, Breite), Sortierung von Projekten und Repositories,
   Changes as Tree, Installed Git, Shell in the Name.
 
+## 2v. Runde: Symbole im Baum, zusammengehörige Dateien, Git-Graph, freie Icons, Hell/Dunkel, Zoom
+
+- [x] **Dateien im Explorer klappen auf** (`structure`): Klassen, Methoden, Felder, Schlüssel, Überschriften … mit Parametern und
+  Typ, in Projects, Files und Favorites. Doppelklick springt hin; nach dem Speichern wird neu gelesen. Gelesen wird erst
+  beim Aufklappen, Dateien über 2 MB nicht.
+  - Vorgabe des Nutzers: sprachunabhängig, Tree-sitter statt Reflection oder Kernmodule, JDK 17, keine Bindung eines
+    einzelnen Entwicklers. Daher `io.github.tree-sitter:ktreesitter-jvm` (offiziell, MIT, Java-17-Bytecode). Das offizielle
+    `jtreesitter` braucht JDK 22, `tree-sitter-ng` stammt von einem Einzelnen.
+  - 29 Grammatiken aus den Organisationen `tree-sitter` und `tree-sitter-grammars`, Commits und Lizenzen in
+    `grammars/grammars.txt`, gebaut mit `grammars/build.py`. HTML, Vue und Svelte zeigen auch Skript und Style darin.
+  - Je Sprache nur eine Abfrage (`structure/queries/<sprache>.scm`); der Java-Code kennt keine Sprache.
+  - Andere Dateitypen: NetBeans' **öffentliche** Schnittstelle `org.netbeans.spi.lsp.StructureProvider`, die u. a. PHP, JS,
+    CSS, YAML, Go, Twig, Groovy und ANTLR anbieten. Sie ist nicht auf Friend-Module beschränkt.
+  - **Wichtig:** JNA entlädt eine Bibliothek, die niemand festhält; die Sprache liegt aber in deren Speicher. `Grammar` hält sie
+    fest, sonst stürzt die JVM nach der nächsten Garbage Collection ab (Test `grammarsSurviveGarbageCollection`).
+  - Belastung: rund 9.900 echte Dateien parallel ohne Absturz, meist 1 bis 8 ms je Datei (`STRUCTURE_FILES`).
+- [ ] Bibliotheken für Linux und macOS: `build.py` kann sie bauen, es gibt sie noch nicht. Dort greift die NetBeans-Schnittstelle.
+- [x] **Zusammengehörige Dateien ineinander** (`FileNesting`, wie VS Codes File Nesting): `package-lock.json` in `package.json`,
+  CSS in SCSS/Sass/Less/Stylus, Map in CSS, JS und Tests in TypeScript, Angular-Teile in der Komponente, Lockfiles von
+  Composer, Cargo, Go, Python, Ruby, `mvnw` in `pom.xml`, `gradlew` in `build.gradle`, `.env.*` in `.env` und mehr. Die Regeln
+  stehen als Text in den Optionen. Select in Projects/Files findet auch verschachtelte Dateien.
+- [x] **Graph in Source Control** (`GitGraph`, `GraphView`): Commits mit Spuren für Abzweigungen und Merges, Marken für lokale und
+  entfernte Branches und Tags, Zeilen „Outgoing/Incoming Changes“. Klick zeigt die Dateien eines Commits, Doppelklick deren
+  Änderung. Kopf: aktueller Commit, Fetch, Pull, Push, Refresh; Auto oder alle Branches. Braucht das installierte `git`.
+- [x] **Behoben:** `git init` in einem offenen Projekt wurde nicht bemerkt.
+- [x] **Freie Icons**: alle Icons sind jetzt Googles Material Symbols (Apache License 2.0, `icons/LICENSE.txt`).
+- [x] **Hell/Dunkel ohne Neustart** (`ThemeSwitch`): Knopf in der Titelleiste, View › Appearance. NetBeans hört auf
+  `UIManager.setLookAndFeel` und tauscht seine Werte selbst. `LookRefresh` frischt alle Fenster auf, lässt aber den Editoren ihr
+  UI (sonst fehlen Zeilennummern) und Bäumen ihren Zustand. Die Editor-Farben wechseln über die Optionsseite Fonts & Colors.
+- [x] **Zoom für die ganze IDE** (`Zoom`, 70 bis 200 %): Alt+Umschalt mit +, -, 0, View › Appearance oder Option. Schrift des
+  Look and Feel (FlatLaf leitet Zeilen und Abstände daraus ab), eigene Leisten und Icons, Terminals, Editoren. NetBeans' eigene
+  16-px-Icons sind Bilder fester Größe und wachsen nicht mit.
+- [x] **Behoben:** Java-Typen fehlten in der Palette (`LinkageError`): die Abhängigkeit auf `org.netbeans.libs.javacapi` fehlte.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.

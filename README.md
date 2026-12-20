@@ -29,9 +29,11 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 - **Activity bar and side bar**: Explorer, Search, Source Control, Debugging, Services, Plugins. Sections can be
   collapsed, resized, reordered, and dragged onto the activity bar to form their own view.
 - **Explorer**: projects with Git branch, sorting by name, last touched, project type, path or
-  open order.
+  open order. Files open and show their classes, functions and keys; files that belong together, like package.json and
+  package-lock.json, are in one another.
 - **Source Control**: changes as a list or a folder tree, stage / unstage / discard, all NetBeans Git actions in the
-  section menu.
+  section menu, and a graph of the commits with their branches.
+- **Dark and light** without a restart, and a **zoom** for the whole IDE (Alt+Shift with +, -, 0).
 - **Search**: results as a folder tree with file icons and line numbers.
 - **Command palette**, **burger menu** instead of the menu bar, integrated **terminal**.
 - **Project windows**: open a project in its own window with activity bar, side bar, editors, a panel below and one at
@@ -59,6 +61,14 @@ The module builds inside [netbeans-plugin-collection](https://github.com/Chris20
 gradlew :vscode-look:build        # unit tests and NBM
 gradlew :vscode-look:e2e          # end-to-end checks in a real NetBeans
 ```
+
+## Third-party parts
+
+- Icons: [Material Symbols](https://fonts.google.com/icons) by Google, Apache License 2.0.
+- [tree-sitter](https://tree-sitter.github.io) with its Kotlin binding and grammars, MIT (HCL: Apache License 2.0), see
+  [grammars](grammars/README.md).
+- [pty4j](https://github.com/JetBrains/pty4j) (EPL 1.0) and [JediTerm](https://github.com/JetBrains/jediterm) (LGPL 3.0)
+  by JetBrains.
 
 ## More
 
