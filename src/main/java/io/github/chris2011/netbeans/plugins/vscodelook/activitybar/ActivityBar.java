@@ -45,8 +45,12 @@ public final class ActivityBar extends JPanel {
     /** Width of the bar and size of one item (not WIDTH: JComponent inherits ImageObserver.WIDTH = 1). */
     public static final int BAR_SIZE = 48;
 
-    /** The same in the compact mode. */
+    /** The same as it is now: in the compact mode, with the zoom. */
     public static int itemSize() {
+        return io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.scale(baseSize());
+    }
+
+    static int baseSize() {
         return io.github.chris2011.netbeans.plugins.vscodelook.viewmode.CompactMode.isOn() ? 38 : BAR_SIZE;
     }
 

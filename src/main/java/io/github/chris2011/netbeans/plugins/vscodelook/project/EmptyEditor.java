@@ -28,7 +28,8 @@ final class EmptyEditor extends TopComponent {
                 + row("Find in Files", "Ctrl+Shift+F")
                 + row("Toggle Terminal", "Ctrl+`")
                 + "</table>");
-        hints.setForeground(Colors.color("descriptionForeground", "#9D9D9D", "#606060"));
+        io.github.chris2011.netbeans.plugins.vscodelook.theme.LookRefresh.with(hints,
+                () -> hints.setForeground(Colors.color("descriptionForeground", "#9D9D9D", "#606060")));
         return hints;
     }
 

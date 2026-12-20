@@ -195,7 +195,8 @@ final class ProjectFrame implements ActivityHost {
         sash.addMouseMotionListener(drag);
         side.add(sash, BorderLayout.EAST);
         west.setOpaque(true);
-        west.setBackground(Colors.color("SideBar.background", "#181818", "#FAFAFD"));
+        io.github.chris2011.netbeans.plugins.vscodelook.theme.LookRefresh.with(west,
+                () -> west.setBackground(Colors.color("SideBar.background", "#181818", "#FAFAFD")));
         west.add(bar, BorderLayout.WEST);
         west.add(new JPanel(new BorderLayout()) {
             {

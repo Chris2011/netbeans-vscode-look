@@ -88,6 +88,30 @@
                 <attr name="displayName" stringvalue="Editor Outline"/>
                 <attr name="what" stringvalue="outline.shown"/>
             </file>
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-look-theme.instance">
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.theme.LookAction.create"/>
+                <attr name="instanceOf" stringvalue="javax.swing.Action"/>
+                <attr name="displayName" stringvalue="Toggle Dark/Light Theme"/>
+                <attr name="what" stringvalue="theme"/>
+            </file>
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-look-zoomIn.instance">
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.theme.LookAction.create"/>
+                <attr name="instanceOf" stringvalue="javax.swing.Action"/>
+                <attr name="displayName" stringvalue="Zoom In"/>
+                <attr name="what" stringvalue="zoomIn"/>
+            </file>
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-look-zoomOut.instance">
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.theme.LookAction.create"/>
+                <attr name="instanceOf" stringvalue="javax.swing.Action"/>
+                <attr name="displayName" stringvalue="Zoom Out"/>
+                <attr name="what" stringvalue="zoomOut"/>
+            </file>
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-look-zoomReset.instance">
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.theme.LookAction.create"/>
+                <attr name="instanceOf" stringvalue="javax.swing.Action"/>
+                <attr name="displayName" stringvalue="Reset Zoom"/>
+                <attr name="what" stringvalue="zoomReset"/>
+            </file>
         </folder>
         <folder name="Project">
             <file name="org-netbeans-modules-project-ui-logical-tab-action.instance">
@@ -223,6 +247,26 @@
                     <attr name="instanceClass" stringvalue="javax.swing.JSeparator"/>
                     <attr name="position" intvalue="250"/>
                 </file>
+                <file name="vscodelook-view-separator3.instance">
+                    <attr name="instanceClass" stringvalue="javax.swing.JSeparator"/>
+                    <attr name="position" intvalue="350"/>
+                </file>
+                <file name="io-github-chris2011-netbeans-plugins-vscodelook-look-theme.shadow">
+                    <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-look-theme.instance"/>
+                    <attr name="position" intvalue="400"/>
+                </file>
+                <file name="io-github-chris2011-netbeans-plugins-vscodelook-look-zoomIn.shadow">
+                    <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-look-zoomIn.instance"/>
+                    <attr name="position" intvalue="410"/>
+                </file>
+                <file name="io-github-chris2011-netbeans-plugins-vscodelook-look-zoomOut.shadow">
+                    <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-look-zoomOut.instance"/>
+                    <attr name="position" intvalue="420"/>
+                </file>
+                <file name="io-github-chris2011-netbeans-plugins-vscodelook-look-zoomReset.shadow">
+                    <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-look-zoomReset.instance"/>
+                    <attr name="position" intvalue="430"/>
+                </file>
             </folder>
         </folder>
         <folder name="Tools">
@@ -271,6 +315,25 @@
         </file>
         <file name="OS-ENTER.shadow">
             <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-FULL-SCREEN.instance"/>
+        </file>
+        <!-- zoom of the whole IDE: Alt+Shift with +, -, 0 (Ctrl with them folds code in the editor) -->
+        <file name="OS-PLUS.shadow">
+            <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-look-zoomIn.instance"/>
+        </file>
+        <file name="OS-ADD.shadow">
+            <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-look-zoomIn.instance"/>
+        </file>
+        <file name="OS-EQUALS.shadow">
+            <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-look-zoomIn.instance"/>
+        </file>
+        <file name="OS-MINUS.shadow">
+            <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-look-zoomOut.instance"/>
+        </file>
+        <file name="OS-SUBTRACT.shadow">
+            <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-look-zoomOut.instance"/>
+        </file>
+        <file name="OS-0.shadow">
+            <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-look-zoomReset.instance"/>
         </file>
         <file name="D-I.shadow">
             <attr name="originalFile" stringvalue="Actions/Edit/io-github-chris2011-netbeans-plugins-vscodelook-SearchEverywhere.instance"/>

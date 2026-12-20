@@ -16,19 +16,22 @@ import javax.swing.event.ChangeListener;
 
 /**
  * At the right of the title bar, as in VS Code: show or hide the side bar, the panel and the right panel, and only the
- * editor; a right click on that lists all viewing modes. Every window has its own.
+ * editor; a right click on that lists all viewing modes. Then the switch between dark and light. Every window has its own.
  */
 public final class LayoutButtons extends JPanel {
 
     /** Option: these buttons are shown. */
     public static final String SHOWN = "layoutButtons";
+    /** Option: the switch between dark and light is shown. */
+    public static final String THEME = "themeButton";
 
     private final ViewWindow view;
     private final Map<ViewWindow.Area, JToggleButton> areas = new EnumMap<>(ViewWindow.Area.class);
     private final JToggleButton editor;
+    private final javax.swing.JButton theme = new javax.swing.JButton();
     private final ChangeListener changes = e -> update();
     private final PreferenceChangeListener option = e -> {
-        if (SHOWN.equals(e.getKey())) {
+        if (SHOWN.equals(e.getKey()) || THEME.equals(e.getKey())) {
             SwingUtilities.invokeLater(this::update);
         }
     };
@@ -64,6 +67,15 @@ public final class LayoutButtons extends JPanel {
                 }
             }
         });
+        theme.setFocusable(false);
+        theme.putClientProperty("JButton.buttonType", "toolBarButton");
+        theme.addActionListener(e -> SwingUtilities.invokeLater(io.github.chris2011.netbeans.plugins.vscodelook.theme.ThemeSwitch::toggle));
+        io.github.chris2011.netbeans.plugins.vscodelook.theme.LookRefresh.with(theme, () -> {
+            boolean dark = io.github.chris2011.netbeans.plugins.vscodelook.common.Colors.isDark();
+            theme.setIcon(ActivityIcons.text(dark ? "light-mode" : "dark-mode", 18));
+            theme.setToolTipText(dark ? "Light Theme" : "Dark Theme");
+        });
+        add(theme);
     }
 
     private void area(ViewWindow.Area area, String icon, String tip) {
@@ -84,8 +96,14 @@ public final class LayoutButtons extends JPanel {
     }
 
     private void update() {
-        setVisible(Settings.prefs().getBoolean(SHOWN, true));
-        areas.forEach((area, b) -> b.setSelected(view.isVisible(area)));
+        boolean shown = Settings.prefs().getBoolean(SHOWN, true);
+        theme.setVisible(Settings.prefs().getBoolean(THEME, true));
+        setVisible(shown || theme.isVisible());
+        editor.setVisible(shown);
+        areas.forEach((area, b) -> {
+            b.setVisible(shown);
+            b.setSelected(view.isVisible(area));
+        });
         editor.setSelected(ViewModes.current(view) != null);
     }
 

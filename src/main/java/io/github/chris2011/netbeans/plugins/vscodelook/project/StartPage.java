@@ -125,7 +125,8 @@ final class StartPage extends JPanel {
     }
 
     private static <T extends JComponent> T muted(T c) {
-        c.setForeground(Colors.color("descriptionForeground", "#9D9D9D", "#606060"));
+        io.github.chris2011.netbeans.plugins.vscodelook.theme.LookRefresh.with(c,
+                () -> c.setForeground(Colors.color("descriptionForeground", "#9D9D9D", "#606060")));
         c.setAlignmentX(LEFT_ALIGNMENT);
         return c;
     }

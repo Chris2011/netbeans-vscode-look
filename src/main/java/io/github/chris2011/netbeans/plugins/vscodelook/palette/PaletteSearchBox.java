@@ -55,12 +55,12 @@ public final class PaletteSearchBox extends JComponent {
 
     @Override
     public Dimension getPreferredSize() {
-        return new Dimension(4000, 24); // all the free width of the menu bar; the box is centered in it
+        return new Dimension(4000, io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.scale(24)); // all the free width of the menu bar; the box is centered in it
     }
 
     @Override
     public Dimension getMinimumSize() {
-        return new Dimension(180, 24);
+        return new Dimension(180, io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.scale(24));
     }
 
     @Override
@@ -70,8 +70,8 @@ public final class PaletteSearchBox extends JComponent {
 
     /** The drawn box: centered on the window (as in VS Code) as far as this component's free width allows. */
     public java.awt.Rectangle box() {
-        int w = Math.min(BOX_WIDTH, getWidth() - 8);
-        int h = Math.min(24, getHeight() - 4);
+        int w = Math.min(io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.scale(BOX_WIDTH), getWidth() - 8);
+        int h = Math.min(io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.scale(24), getHeight() - 4);
         int x = (getWidth() - w) / 2;
         java.awt.Window window = javax.swing.SwingUtilities.getWindowAncestor(this);
         if (window != null) {
@@ -121,13 +121,14 @@ public final class PaletteSearchBox extends JComponent {
         g2.setColor(Colors.color("VSCodeLook.descriptionForeground", "#8C8C8C", "#606060"));
         FontMetrics fm = g2.getFontMetrics(getFont());
         String text = title();
-        int tw = fm.stringWidth(text) + 18;
+        int icon = io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.scale(16);
+        int tw = fm.stringWidth(text) + icon + 2;
         int tx = x + (w - tw) / 2;
         int cy = y + h / 2;
         io.github.chris2011.netbeans.plugins.vscodelook.common.ActivityIcons.get("search", 16)
-                .paintIcon(this, g2, tx - 2, cy - 8); // magnifier in the description color set above
+                .paintIcon(this, g2, tx - 2, cy - icon / 2); // magnifier in the description color set above
         g2.setFont(getFont());
-        g2.drawString(text, tx + 18, cy + fm.getAscent() / 2 - 1);
+        g2.drawString(text, tx + icon + 2, cy + fm.getAscent() / 2 - 1);
         g2.dispose();
     }
 }

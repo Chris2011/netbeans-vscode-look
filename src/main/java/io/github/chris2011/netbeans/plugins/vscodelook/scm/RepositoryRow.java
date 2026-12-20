@@ -26,7 +26,7 @@ final class RepositoryRow extends JComponent implements ListCellRenderer<GitChan
 
     enum Part { BRANCH, SYNC, PULL_REQUEST, MORE }
 
-    private static final int ICON = 16;
+    private static final int ICON_SIZE = 16;
     private static final int GAP = 4;
     private static final int PAD = 5;
 
@@ -102,10 +102,10 @@ final class RepositoryRow extends JComponent implements ListCellRenderer<GitChan
         int x = width - 4;
         for (int i = all.size() - 1; i >= 0; i--) {
             Button b = all.get(i);
-            int w = ICON + 2 * GAP + (b.text.isEmpty() ? 0 : fm.stringWidth(b.text) + GAP);
+            int w = icon() + 2 * GAP + (b.text.isEmpty() ? 0 : fm.stringWidth(b.text) + GAP);
             if (b.part == Part.BRANCH) {
-                int name = PAD + ICON + PAD + bold.stringWidth(s.root.getName()) + 2 * GAP;
-                w = Math.max(ICON + 2 * GAP, Math.min(w, x - Math.min(name, width * 3 / 5)));
+                int name = PAD + icon() + PAD + bold.stringWidth(s.root.getName()) + 2 * GAP;
+                w = Math.max(icon() + 2 * GAP, Math.min(w, x - Math.min(name, width * 3 / 5)));
             }
             x -= w;
             b.at.setBounds(x, 1, w, height - 2);
@@ -162,12 +162,12 @@ final class RepositoryRow extends JComponent implements ListCellRenderer<GitChan
             g.fillRect(0, 0, getWidth(), getHeight());
             FontMetrics fm = getFontMetrics(getFont());
             int base = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
-            int iconY = (getHeight() - ICON) / 2;
+            int iconY = (getHeight() - icon()) / 2;
             g.setFont(getFont());
             g.setColor(getForeground());
             icon(selected ? "repo-selected" : "repo").paintIcon(this, g, PAD, iconY);
             List<Button> buttons = layout(state, fm, fm, getWidth(), getHeight());
-            int name = PAD + ICON + PAD;
+            int name = PAD + icon() + PAD;
             g.drawString(SwingUtilities.layoutCompoundLabel(this, fm, state.root.getName(), null, 0, 2, 0, 2,
                     new Rectangle(0, 0, Math.max(0, buttons.get(0).at.x - name - GAP), getHeight()), new Rectangle(), new Rectangle(), 0),
                     name, base);
@@ -179,10 +179,10 @@ final class RepositoryRow extends JComponent implements ListCellRenderer<GitChan
                 g.setColor(getForeground());
                 icon(b.icon).paintIcon(this, g, b.at.x + GAP, iconY);
                 if (!b.text.isEmpty()) {
-                    int room = b.at.width - ICON - 2 * GAP;
+                    int room = b.at.width - icon() - 2 * GAP;
                     g.drawString(SwingUtilities.layoutCompoundLabel(this, fm, b.text, null, 0, 2, 0, 2,
                             new Rectangle(0, 0, Math.max(0, room), getHeight()), new Rectangle(), new Rectangle(), 0),
-                            b.at.x + GAP + ICON + 2, base);
+                            b.at.x + GAP + icon() + 2, base);
                 }
             }
         } finally {
@@ -191,7 +191,11 @@ final class RepositoryRow extends JComponent implements ListCellRenderer<GitChan
     }
 
     private static Icon icon(String name) {
-        return ActivityIcons.get(name, ICON);
+        return ActivityIcons.get(name, ICON_SIZE);
+    }
+
+    private static int icon() {
+        return io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.scale(ICON_SIZE);
     }
 
     // painted only, like every renderer

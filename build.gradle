@@ -125,7 +125,8 @@ dependencies {
     bundled 'org.jetbrains.jediterm:jediterm-ui:3.76'
     // classes and functions of files in the explorer: tree-sitter's official binding for JDK 17; grammars: see grammars/
     bundled 'io.github.tree-sitter:ktreesitter-jvm:0.27.0'
-    compileOnly fileTree(dir: netbeansInstallDir, includes: ["platform/modules/ext/jna-*.jar", "ide/modules/org-netbeans-api-lsp.jar"])
+    compileOnly fileTree(dir: netbeansInstallDir, includes: ["platform/modules/ext/jna-*.jar", "ide/modules/org-netbeans-api-lsp.jar",
+        "platform/modules/ext/flatlaf-*.jar", "platform/modules/org-netbeans-swing-tabcontrol.jar"]) // dark or light without a restart
     testImplementation fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-netbeans-api-lsp.jar"])
     // JNA as in the IDE (org.netbeans.libs.jna); a file dependency, so the exclude of 'bundled' does not drop it
     testRuntimeOnly fileTree(dir: netbeansInstallDir, includes: ["platform/modules/ext/jna-*.jar"])

@@ -39,6 +39,7 @@ public final class Installer extends ModuleInstall {
         startNanos = System.nanoTime();
         ThemeInstaller.installOnce();
         RoundedPanes.install(); // before the window system builds its panes
+        step("zoom", io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom::install, new StringBuilder());
         step("compact mode", io.github.chris2011.netbeans.plugins.vscodelook.viewmode.CompactMode::install, new StringBuilder());
         io.github.chris2011.netbeans.plugins.vscodelook.settings.SettingsRegistry.terminalProfiles = TerminalProfiles::names;
         WindowManager.getDefault().addWindowSystemListener(EARLY);
@@ -137,6 +138,7 @@ public final class Installer extends ModuleInstall {
             WindowTitle.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModes.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.viewmode.CompactMode.uninstall();
+            io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.titlebar.ToolbarIcons.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.menu.SubMenuReturn.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionHeader.uninstallHover();

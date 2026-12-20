@@ -110,7 +110,8 @@ final class ProjectLayout extends JPanel {
 
     ProjectLayout() {
         super(new BorderLayout());
-        setBackground(Colors.color("SideBar.background", "#181818", "#FAFAFD"));
+        io.github.chris2011.netbeans.plugins.vscodelook.theme.LookRefresh.with(this,
+                () -> setBackground(Colors.color("SideBar.background", "#181818", "#FAFAFD")));
         for (Place p : Place.values()) {
             areas.put(p, new Area(p));
         }
@@ -138,7 +139,8 @@ final class ProjectLayout extends JPanel {
             }
         });
 
-        empty.setBackground(Colors.color("Nb.EmptyEditorArea.background", "#1F1F1F", "#FFFFFF"));
+        io.github.chris2011.netbeans.plugins.vscodelook.theme.LookRefresh.with(empty,
+                () -> empty.setBackground(Colors.color("Nb.EmptyEditorArea.background", "#1F1F1F", "#FFFFFF")));
         empty.add(EmptyEditor.hints());
         JPanel card = new JPanel(new BorderLayout());
         card.setOpaque(false);

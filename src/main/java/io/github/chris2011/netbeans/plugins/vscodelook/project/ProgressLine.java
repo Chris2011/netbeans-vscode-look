@@ -43,8 +43,8 @@ final class ProgressLine extends JPanel {
     ProgressLine() {
         super(new BorderLayout(6, 0));
         setOpaque(false);
-        name.setForeground(io.github.chris2011.netbeans.plugins.vscodelook.common.Colors.color(
-                "StatusBar.foreground", "#CCCCCC", "#202020"));
+        io.github.chris2011.netbeans.plugins.vscodelook.theme.LookRefresh.with(name, () -> name.setForeground(
+                io.github.chris2011.netbeans.plugins.vscodelook.common.Colors.color("StatusBar.foreground", "#CCCCCC", "#202020")));
         bar.setPreferredSize(new Dimension(120, 10));
         bar.setBorder(BorderFactory.createEmptyBorder(5, 0, 5, 0));
         add(name, BorderLayout.CENTER);

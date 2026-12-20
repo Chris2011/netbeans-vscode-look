@@ -46,6 +46,11 @@ public final class AllOptions {
             this.factory = factory;
         }
 
+        /** A controller of its own for this page. */
+        public OptionsPanelController create() {
+            return factory.get();
+        }
+
         /** Title and keywords contain every word of {@code query}. */
         boolean matches(String query) {
             String text = (title + " " + keywords + " " + path).toLowerCase(Locale.ROOT);

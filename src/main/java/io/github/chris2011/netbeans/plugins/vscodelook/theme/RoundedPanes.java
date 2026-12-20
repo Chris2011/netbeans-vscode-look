@@ -83,6 +83,13 @@ public final class RoundedPanes {
         decorateEditors(true);
     }
 
+    /** The card on the editors again, after a new look and feel took their borders. */
+    static void decorateEditors() {
+        if (isOn()) {
+            decorateEditors(true);
+        }
+    }
+
     private static final String PREVIOUS = "vscodelook.previousBorder";
 
     /** {@code card} true: card border on the editor containers; false: their previous border back. */
@@ -139,7 +146,7 @@ public final class RoundedPanes {
     static void refresh() {
         Window main = WindowManager.getDefault().getMainWindow();
         if (main != null && main.isDisplayable()) {
-            SwingUtilities.updateComponentTreeUI(main);
+            LookRefresh.window(main);
         }
     }
 

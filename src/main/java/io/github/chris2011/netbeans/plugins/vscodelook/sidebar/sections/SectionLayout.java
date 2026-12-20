@@ -46,6 +46,13 @@ public final class SectionLayout {
         return SHOWN.computeIfAbsent(scope, s -> new Shown());
     }
 
+    /** The contents of all sections there are, also of those not shown now. */
+    public static synchronized List<JComponent> contents() {
+        List<JComponent> out = new ArrayList<>();
+        SHOWN.values().forEach(s -> out.addAll(s.contents.values()));
+        return out;
+    }
+
     /** A project window closed: its sections go. */
     public static synchronized void forget(ProjectScope scope) {
         SHOWN.remove(scope);
@@ -73,11 +80,12 @@ public final class SectionLayout {
         map.put("explorer", explorer);
         map.put("services", List.of(new Contributions.Section("services.nodes", "Services", true, () -> ExplorerViews.services())));
         // Source Control and Plugins: their controllers fill fixed panels, so the sections can live in any view
-        map.put("scm", List.of(
+        List<Contributions.Section> scm = new ArrayList<>(List.of(
                 new Contributions.Section("scm.repositories", "Repositories", true,
                         scope -> io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmView.of(scope).repositoriesPanel),
                 new Contributions.Section("scm.changes", "Changes", true,
                         scope -> io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmView.of(scope).changesPanel)));
+        map.put("scm", scm);
         map.put("plugins", List.of(
                 new Contributions.Section("plugins.updates", "Updates", true,
                         scope -> io.github.chris2011.netbeans.plugins.vscodelook.plugins.PluginsView.of(scope).updatesPanel),

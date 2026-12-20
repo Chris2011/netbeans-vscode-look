@@ -138,6 +138,43 @@ public final class TerminalSession {
         stop.run();
     }
 
+    /** JediTerm's terminal, which takes another theme or zoom of the IDE. */
+    private static final class Screen extends JediTermWidget {
+        Screen() {
+            super(120, 30, new ThemeSettings());
+        }
+
+        @Override
+        protected com.jediterm.terminal.ui.TerminalPanel createTerminalPanel(
+                com.jediterm.terminal.ui.settings.SettingsProvider settings, com.jediterm.terminal.model.StyleState style,
+                com.jediterm.terminal.model.TerminalTextBuffer text) {
+            return new Cells(settings, text, style);
+        }
+
+        void look() { // the same color behind the cells and around them
+            setBackground(ThemeSettings.background());
+            getTerminalPanel().setBackground(ThemeSettings.background());
+            ((Cells) getTerminalPanel()).font();
+        }
+
+        private static final class Cells extends com.jediterm.terminal.ui.TerminalPanel {
+            private float size = 13f;
+
+            Cells(com.jediterm.terminal.ui.settings.SettingsProvider settings, com.jediterm.terminal.model.TerminalTextBuffer text,
+                    com.jediterm.terminal.model.StyleState style) {
+                super(settings, text, style);
+            }
+
+            void font() {
+                float now = ThemeSettings.size();
+                if (now != size) {
+                    size = now;
+                    reinitFontAndResize();
+                }
+            }
+        }
+    }
+
     /** Starts the profile's shell in {@code cwd} with a real pseudo terminal. */
     static TerminalSession startShell(TerminalProfiles.Profile profile, File cwd) throws IOException {
         Map<String, String> env = new HashMap<>(System.getenv());
@@ -154,10 +191,9 @@ public final class TerminalSession {
                 .setUseWinConPty(true)
                 .start();
         Connector connector = new Connector(process, profile.name);
-        JediTermWidget widget = new JediTermWidget(120, 30, new ThemeSettings());
-        // the same color behind the cells and around them; the text cursor over the terminal
-        widget.setBackground(ThemeSettings.background());
-        widget.getTerminalPanel().setBackground(ThemeSettings.background());
+        Screen widget = new Screen();
+        io.github.chris2011.netbeans.plugins.vscodelook.theme.LookRefresh.with(widget, widget::look);
+        // the text cursor over the terminal
         widget.getTerminalPanel().setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.TEXT_CURSOR));
         widget.setTtyConnector(connector);
         widget.start();
@@ -282,7 +318,11 @@ public final class TerminalSession {
 
         @Override
         public float getTerminalFontSize() {
-            return 13f;
+            return size();
+        }
+
+        static float size() {
+            return io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.scale(13f);
         }
 
         private static com.jediterm.core.Color jediColor(Color c) {

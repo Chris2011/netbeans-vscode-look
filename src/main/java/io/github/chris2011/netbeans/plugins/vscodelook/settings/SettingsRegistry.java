@@ -51,6 +51,10 @@ public final class SettingsRegistry {
                 "Order of the repositories.", "discovery", "Discovery Time", "name", "Name", "path", "Path");
         add(new SettingDef("sourceControl", "viewAsTree", "scm.changes.viewAsTree", SettingDef.Type.BOOLEAN, "true", "Changes as Tree",
                 "Changed files in their folders; off: in one list.", null));
+        add(new SettingDef("sourceControl", "graph", "scm.graph", SettingDef.Type.BOOLEAN, "true", "Graph",
+                "The commits with their branches as a section of Source Control. Takes effect with the next start.", null));
+        choice("sourceControl", "graphBranches", "scm.graph.branches", "auto", "Branches in the Graph",
+                "Which commits the graph shows.", "auto", "Current and Remote Branch", "all", "All Branches");
         add(new SettingDef("sourceControl", "installedGit", "scm.installedGit", SettingDef.Type.BOOLEAN, "true", "Installed Git",
                 "Changes are read with the installed git: much faster in large repositories. Off: NetBeans' Git library.", null));
         bool("titleBar", Settings.BURGER_MENU, true, "Compact Menu",
@@ -61,6 +65,10 @@ public final class SettingsRegistry {
                 "Pressing Shift twice opens Search Everywhere.");
         bool("titleBar", "layoutButtons", true, "Layout Buttons",
                 "Side bar, panel, right panel and editor only, at the right of the title bar.");
+        bool("titleBar", "themeButton", true, "Dark / Light Button",
+                "Switches between the dark and the light theme, at the right of the title bar.");
+        number("view", "zoom", "zoom", "100", "Zoom", "Size of the whole IDE in percent: fonts, rows, bars, editors, terminals.",
+                "70", "80", "90", "100", "110", "125", "150", "175", "200");
         add(new SettingDef("titleBar", "largeIcons", "toolbarIcons.large", SettingDef.Type.BOOLEAN, "true", "Large Tool Bar Icons",
                 "24 pixels instead of 16 (always 16 in the Compact Mode).", null));
         bool("titleBar", "submenuWayBack", true, "Keep Submenus Open",

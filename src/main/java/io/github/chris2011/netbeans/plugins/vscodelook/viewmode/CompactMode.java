@@ -56,6 +56,14 @@ public final class CompactMode {
         defaults(isOn());
     }
 
+    /** Another look and feel or font: the sizes of that one. */
+    public static void again() {
+        if (applied) {
+            defaults(false);
+            defaults(true);
+        }
+    }
+
     public static void uninstall() {
         removeListener();
         update(false);

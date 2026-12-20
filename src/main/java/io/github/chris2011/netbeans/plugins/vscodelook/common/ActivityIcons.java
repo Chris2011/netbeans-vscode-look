@@ -1,5 +1,6 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.common;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom;
 import java.awt.AlphaComposite;
 import java.awt.Component;
 import java.awt.Graphics;
@@ -10,7 +11,7 @@ import org.openide.util.ImageUtilities;
 
 /**
  * Single-color SVG icons (icons/*.svg, 24x24) painted in the current Graphics color,
- * so one file serves the inactive, hover and active state.
+ * so one file serves the inactive, hover and active state. Their size follows the {@link Zoom}.
  */
 public final class ActivityIcons {
 
@@ -31,12 +32,12 @@ public final class ActivityIcons {
 
             @Override
             public int getIconWidth() {
-                return size;
+                return Zoom.scale(size);
             }
 
             @Override
             public int getIconHeight() {
-                return size;
+                return Zoom.scale(size);
             }
         };
     }
@@ -70,11 +71,12 @@ public final class ActivityIcons {
                 }
                 Graphics2D g2 = (Graphics2D) g;
                 double scale = g2.getTransform().getScaleX(); // HiDPI: render at device pixels
-                int px = (int) Math.ceil(size * scale);
+                int wide = Zoom.scale(size);
+                int px = (int) Math.ceil(wide * scale);
                 java.awt.Color color = g2.getColor();
                 BufferedImage img = images.computeIfAbsent((long) px << 32 | color.getRGB() & 0xFFFFFFFFL,
                         k -> render(c, px, color));
-                g2.drawImage(img, x, y, size, size, null);
+                g2.drawImage(img, x, y, wide, wide, null);
             }
 
             private BufferedImage render(Component c, int px, java.awt.Color color) {
@@ -91,12 +93,12 @@ public final class ActivityIcons {
 
             @Override
             public int getIconWidth() {
-                return size;
+                return Zoom.scale(size);
             }
 
             @Override
             public int getIconHeight() {
-                return size;
+                return Zoom.scale(size);
             }
         };
     }

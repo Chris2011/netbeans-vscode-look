@@ -25,7 +25,7 @@ public final class ActivityTab extends JComponent {
 
     public ActivityTab(ActivityItem item) {
         this.item = item;
-        this.icon = ActivityIcons.get(item.icon, ActivityBar.itemSize() / 2);
+        this.icon = ActivityIcons.get(item.icon, ActivityBar.baseSize() / 2);
         setToolTipText(item.name);
         setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         Dimension size = new Dimension(ActivityBar.itemSize(), ActivityBar.itemSize());
@@ -92,16 +92,16 @@ public final class ActivityTab extends JComponent {
         icon.paintIcon(this, g2, ix, iy);
         int count = ActivityBar.badge(item, this);
         if (count > 0) {
-            paintBadge(g2, count > 99 ? "99+" : String.valueOf(count), ix + 24, iy + 24);
+            paintBadge(g2, count > 99 ? "99+" : String.valueOf(count), ix + io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.scale(24), iy + io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.scale(24));
         }
         g2.dispose();
     }
 
     private void paintBadge(Graphics2D g2, String text, int right, int bottom) {
         Font base = getFont() != null ? getFont() : UIManager.getFont("Label.font");
-        g2.setFont(base.deriveFont(Font.BOLD, 9f));
+        g2.setFont(base.deriveFont(Font.BOLD, io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.scale(9f)));
         FontMetrics fm = g2.getFontMetrics();
-        int h = 16;
+        int h = io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.scale(16);
         int w = Math.max(h, fm.stringWidth(text) + 8);
         int x = right - w + 4;
         int y = bottom - h + 4;
