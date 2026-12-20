@@ -83,10 +83,10 @@ public final class SettingsRegistry {
                 "Size of the editor font in the Presentation Mode.", "18", "20", "24", "28", "32", "40");
         add(new SettingDef("outline", "shown", "outline.shown", SettingDef.Type.BOOLEAN, "true", "Show the Outline",
                 "The file in small at the right of every editor; a click scrolls there.", null));
-        add(new SettingDef("outline", "fisheye", "outline.fisheye", SettingDef.Type.BOOLEAN, "true", "Fisheye",
-                "Lines under the mouse are large enough to read.", null));
+        add(new SettingDef("outline", "preview", "outline.preview", SettingDef.Type.BOOLEAN, "true", "Preview",
+                "A box next to the mouse shows that part of the file.", null));
         add(new SettingDef("outline", "colored", "outline.colored", SettingDef.Type.BOOLEAN, "true", "Syntax Colors",
-                "The outline in the colors of the editor; off: in one color.", null));
+                "The outline in exactly the colors of the editor; off: in one color.", null));
         number("outline", "width", "outline.width", "90", "Width", "Width of the outline in pixels.",
                 "60", "90", "120", "160");
         Map<String, String> openIn = new LinkedHashMap<>();

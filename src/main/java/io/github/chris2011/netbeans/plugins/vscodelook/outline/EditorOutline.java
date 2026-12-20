@@ -1,29 +1,31 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.outline;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
+import io.github.chris2011.netbeans.plugins.vscodelook.theme.LookRefresh;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Insets;
 import java.awt.Point;
 import java.awt.Rectangle;
-import java.awt.RenderingHints;
-import java.awt.Toolkit;
 import java.awt.event.HierarchyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
+import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.beans.PropertyChangeListener;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.prefs.PreferenceChangeListener;
 import javax.swing.JComponent;
 import javax.swing.JLayeredPane;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.event.ChangeListener;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -35,22 +37,23 @@ import org.netbeans.spi.editor.SideBarFactory;
 import org.openide.util.RequestProcessor;
 
 /**
- * The whole file small at the right of an editor, in its syntax colors, like VS Code's minimap: the part that is seen
- * is marked, a click or drag scrolls there. Under the mouse a lens shows the lines large enough to read
- * ({@link Fisheye}). Switched with View › Appearance › Editor Outline and the options.
+ * The whole file small at the right of an editor, in the colors of the editor ({@link TextColors}), like VS Code's
+ * minimap: the part that is seen is marked, a click or drag scrolls there. Next to the mouse a box shows that part of the
+ * file as the editor does. Switched with View › Appearance › Editor Outline and the options.
  */
 public final class EditorOutline extends JComponent {
 
     public static final String SHOWN = "outline.shown";
-    public static final String FISHEYE = "outline.fisheye";
+    public static final String PREVIEW = "outline.preview";
     public static final String COLORED = "outline.colored";
     public static final String WIDTH_KEY = "outline.width";
 
     private static final RequestProcessor RP = new RequestProcessor(EditorOutline.class.getName(), 2);
-    /** Height of a line and width of a character without the lens. */
+    /** Height of a line. */
     private static final int LINE = 2;
-    private static final int LARGE = 17;
-    private static final int LENS = 520;
+    /** Size of the preview: pixels and lines. */
+    private static final int PREVIEW_WIDTH = 620;
+    private static final int PREVIEW_LINES = 15;
 
     /** Registered for all editors in the layer. */
     public static final class Factory implements SideBarFactory {
@@ -65,7 +68,21 @@ public final class EditorOutline extends JComponent {
     private volatile OutlineText text = OutlineText.EMPTY;
     private BufferedImage picture;
     private final RequestProcessor.Task read = RP.create(this::read);
-    private Lens lens;
+    /** Text and colors of {@link #text}; on the EDT. */
+    private OutlineText.Source source;
+    /** Counts changes of the text and the theme: what was read before one is dropped. */
+    private final AtomicInteger version = new AtomicInteger();
+    /** {@link #version} of {@link #source}. */
+    private int sourceVersion = -1;
+    /** The colors there are belong to another document or theme. */
+    private boolean fresh = true;
+    /** Asks the editor for its colors part by part, so nothing waits for it; the next part begins at this height. */
+    private int partY;
+    private boolean partsChanged;
+    private final Timer parts = new Timer(10, e -> nextParts());
+    /** Colors come late, too: names are colored by their meaning when the IDE has understood the file. */
+    private final Timer watch = new Timer(1000, e -> watchSeen());
+    private Preview preview;
     /** The mouse over the outline, -1: elsewhere. */
     private int mouseY = -1;
     private boolean dragging;
@@ -73,11 +90,13 @@ public final class EditorOutline extends JComponent {
     private final DocumentListener edits = new DocumentListener() {
         @Override
         public void insertUpdate(DocumentEvent e) {
+            version.incrementAndGet();
             readLater();
         }
 
         @Override
         public void removeUpdate(DocumentEvent e) {
+            version.incrementAndGet();
             readLater();
         }
 
@@ -113,7 +132,7 @@ public final class EditorOutline extends JComponent {
             @Override
             public void mouseDragged(MouseEvent e) {
                 if (dragging) {
-                    hideLens();
+                    hidePreview();
                     scrollTo(e.getY());
                 }
             }
@@ -126,14 +145,14 @@ public final class EditorOutline extends JComponent {
             @Override
             public void mouseMoved(MouseEvent e) {
                 mouseY = e.getY();
-                showLens();
+                showPreview();
                 repaint();
             }
 
             @Override
             public void mouseExited(MouseEvent e) {
                 mouseY = -1;
-                hideLens();
+                hidePreview();
                 repaint();
             }
 
@@ -141,7 +160,7 @@ public final class EditorOutline extends JComponent {
             public void mouseWheelMoved(MouseWheelEvent e) {
                 if (viewport != null && viewport.getParent() != null) {
                     viewport.getParent().dispatchEvent(SwingUtilities.convertMouseEvent(EditorOutline.this, e, viewport.getParent()));
-                    showLens();
+                    showPreview();
                 }
             }
         };
@@ -152,12 +171,16 @@ public final class EditorOutline extends JComponent {
             if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
                 if (isShowing()) {
                     follow();
+                    watch.start();
                 } else {
-                    hideLens();
+                    hidePreview();
+                    parts.stop();
+                    watch.stop();
                 }
             }
         });
         setVisible(isOn(SHOWN));
+        LookRefresh.with(this, this::readAgain); // another theme
     }
 
     static boolean isOn(String option) {
@@ -182,8 +205,10 @@ public final class EditorOutline extends JComponent {
 
     @Override
     public void removeNotify() {
-        hideLens();
+        hidePreview();
         read.cancel();
+        parts.stop();
+        watch.stop();
         try {
             Settings.prefs().removePreferenceChangeListener(options);
         } catch (IllegalArgumentException ex) {
@@ -203,14 +228,23 @@ public final class EditorOutline extends JComponent {
 
     private void optionsChanged() {
         setVisible(isOn(SHOWN));
-        if (!isOn(FISHEYE)) {
-            hideLens();
+        if (!isOn(PREVIEW)) {
+            hidePreview();
         }
         revalidate();
         if (getParent() != null) {
             getParent().revalidate();
         }
-        readLater();
+        readAgain();
+    }
+
+    /** All colors are others now. */
+    private void readAgain() {
+        fresh = true;
+        version.incrementAndGet();
+        if (isShowing()) {
+            read.schedule(0);
+        }
     }
 
     /** The document of the editor, read again. */
@@ -222,6 +256,8 @@ public final class EditorOutline extends JComponent {
             }
             document = now;
             now.addDocumentListener(edits);
+            fresh = true;
+            version.incrementAndGet();
         }
         read.schedule(50);
     }
@@ -237,13 +273,111 @@ public final class EditorOutline extends JComponent {
         if (doc == null) {
             return;
         }
-        Object tab = doc.getProperty("tabSize");
-        OutlineText now = OutlineText.read(doc, editor.getForeground(), isOn(COLORED), tab instanceof Integer && (Integer) tab > 0 ? (Integer) tab : 8);
-        BufferedImage img = picture(now, Math.max(40, Settings.prefs().getInt(WIDTH_KEY, 90)));
+        int v = version.get();
+        OutlineText.Source now = OutlineText.read(doc, editor.getForeground(), isOn(COLORED));
         SwingUtilities.invokeLater(() -> {
-            text = now;
-            picture = img;
-            repaint();
+            if (v != version.get() || doc != document) {
+                return; // is read again
+            }
+            if (source != null && !fresh) {
+                OutlineText.keep(source, now);
+            }
+            fresh = false;
+            source = now;
+            sourceVersion = v;
+            Rectangle seen = viewport == null ? new Rectangle() : viewport.getViewRect();
+            ask(seen.y, seen.height);
+            publish();
+            askAll();
+        });
+    }
+
+    private void askAll() {
+        partY = 0;
+        partsChanged = false;
+        parts.start();
+    }
+
+    private void nextParts() {
+        if (source == null || sourceVersion != version.get() || !isShowing()) {
+            parts.stop();
+            return;
+        }
+        int part = 10 * editor.getFontMetrics(editor.getFont()).getHeight();
+        long until = System.nanoTime() + 8_000_000;
+        do {
+            partsChanged |= ask(partY, part);
+            partY += part;
+        } while (partY < editor.getHeight() && System.nanoTime() < until);
+        if (partY >= editor.getHeight()) {
+            parts.stop();
+            if (partsChanged) {
+                publish();
+            }
+        }
+    }
+
+    private void watchSeen() {
+        if (source != null && sourceVersion == version.get() && !parts.isRunning() && viewport != null
+                && ask(viewport.getViewRect().y, viewport.getViewRect().height)) {
+            publish();
+            askAll();
+        }
+    }
+
+    /** The colors the editor paints its text with between two heights; true: there were others. On the EDT. */
+    private boolean ask(int y, int height) {
+        Graphics real = source.colors == null ? null : editor.getGraphics();
+        if (real == null) {
+            return false;
+        }
+        boolean[] changed = {false};
+        List<TextColors.Run> runs = new ArrayList<>();
+        document.render(() -> {
+            if (sourceVersion != version.get()) {
+                return;
+            }
+            paintEditor(new TextColors((Graphics2D) real, new Rectangle(0, y, editor.getWidth(), height), runs));
+            for (TextColors.Run r : runs) {
+                int from = editor.viewToModel2D(new Point2D.Double(r.from + 0.5, r.y));
+                int to = Math.min(source.colors.length, editor.viewToModel2D(new Point2D.Double(r.to - 0.5, r.y)));
+                int end = source.all.indexOf('\n', Math.max(0, from));
+                if (from < 0 || end >= 0 && end < to) { // a closed fold: the text in it has its own colors
+                    continue;
+                }
+                for (int i = from; i < to; i++) {
+                    changed[0] |= source.colors[i] != r.rgb && source.all.charAt(i) > ' ';
+                    source.colors[i] = r.rgb;
+                }
+            }
+        });
+        real.dispose();
+        return changed[0];
+    }
+
+    /** Only the text, without caret and selection handling of the component. In a read lock, on the EDT. */
+    private void paintEditor(Graphics2D g) {
+        Insets i = editor.getInsets();
+        editor.getUI().getRootView(editor).paint(g,
+                new Rectangle(i.left, i.top, editor.getWidth() - i.left - i.right, editor.getHeight() - i.top - i.bottom));
+    }
+
+    /** Shows {@link #source}. */
+    private void publish() {
+        String all = source.all;
+        int[] colors = source.colors == null ? null : source.colors.clone();
+        int v = sourceVersion;
+        Object tab = document.getProperty("tabSize");
+        RP.post(() -> {
+            OutlineText now = OutlineText.split(all, colors, tab instanceof Integer && (Integer) tab > 0 ? (Integer) tab : 8);
+            BufferedImage img = picture(now, Math.max(40, Settings.prefs().getInt(WIDTH_KEY, 90)));
+            SwingUtilities.invokeLater(() -> {
+                if (v == sourceVersion) {
+                    text = now;
+                    picture = img;
+                    repaint();
+                }
+            });
         });
     }
 
@@ -256,7 +390,7 @@ public final class EditorOutline extends JComponent {
             for (int x = 0; x < Math.min(line.length(), width - 6); x++) {
                 if (line.charAt(x) != ' ') {
                     int rgb = t.colors[i] == null ? plain : t.colors[i][x];
-                    img.setRGB(x + 4, i * LINE, rgb & 0xFFFFFF | 0xC0000000);
+                    img.setRGB(x + 4, i * LINE, rgb | 0xFF000000);
                 }
             }
         }
@@ -327,37 +461,39 @@ public final class EditorOutline extends JComponent {
         g.fillRect(0, seen[0] * LINE - offset, getWidth(), Math.max(8, (seen[1] - seen[0] + 1) * LINE));
     }
 
-    // ---- the lens -------------------------------------------------------------------------------------
+    // ---- the preview ----------------------------------------------------------------------------------
 
-    private void showLens() {
+    private void showPreview() {
         JLayeredPane layers = getRootPane() == null ? null : getRootPane().getLayeredPane();
-        if (mouseY < 0 || dragging || lines() == 0 || layers == null || !isOn(FISHEYE)) {
-            hideLens();
+        if (mouseY < 0 || dragging || lines() == 0 || layers == null || viewport == null || !isOn(PREVIEW)) {
+            hidePreview();
             return;
         }
-        if (lens == null) {
-            lens = new Lens();
-            layers.add(lens, JLayeredPane.PALETTE_LAYER);
+        Rectangle view = SwingUtilities.convertRectangle(viewport, new Rectangle(0, 0, viewport.getWidth(), viewport.getHeight()), layers);
+        int right = SwingUtilities.convertPoint(this, 0, 0, layers).x;
+        int mouse = SwingUtilities.convertPoint(this, 0, mouseY, layers).y;
+        int width = Math.min(PREVIEW_WIDTH, right - view.x);
+        int height = Math.min(Math.min(view.height, editor.getHeight()), PREVIEW_LINES * editor.getFontMetrics(editor.getFont()).getHeight());
+        if (preview == null) {
+            preview = new Preview();
+            layers.add(preview, JLayeredPane.PALETTE_LAYER);
         }
-        Rectangle r = SwingUtilities.convertRectangle(this, new Rectangle(getWidth() - LENS, 0, LENS, getHeight()), layers);
-        Rectangle view = viewport == null ? r : SwingUtilities.convertRectangle(viewport, new Rectangle(0, 0, viewport.getWidth(), viewport.getHeight()), layers);
-        int x = Math.max(r.x, view.x); // a narrow editor: not over its neighbours
-        lens.setBounds(x, r.y, r.x + r.width - x, r.height);
-        lens.repaint();
+        preview.setBounds(right - width, Math.max(view.y, Math.min(view.y + view.height - height, mouse - height / 2)), width, height);
+        preview.repaint();
     }
 
-    private void hideLens() {
-        if (lens != null) {
-            java.awt.Container layers = lens.getParent();
-            Rectangle r = lens.getBounds();
-            layers.remove(lens);
+    private void hidePreview() {
+        if (preview != null) {
+            java.awt.Container layers = preview.getParent();
+            Rectangle r = preview.getBounds();
+            layers.remove(preview);
             layers.repaint(r.x, r.y, r.width, r.height);
-            lens = null;
+            preview = null;
         }
     }
 
-    /** Over the editor, next to the outline; the mouse goes through it. */
-    private final class Lens extends JComponent {
+    /** The part of the file at the mouse, painted by the editor itself. The mouse goes through it. */
+    private final class Preview extends JComponent {
 
         @Override
         public boolean contains(int x, int y) {
@@ -366,68 +502,30 @@ public final class EditorOutline extends JComponent {
 
         @Override
         protected void paintComponent(Graphics g0) {
-            OutlineText t = text;
-            if (mouseY < 0 || t.lines.length == 0) {
-                return;
-            }
             Graphics2D g = (Graphics2D) g0.create();
-            int offset = offset(seen());
-            int line = Math.max(0, Math.min(t.lines.length - 1, (mouseY + offset) / LINE));
-            double inLine = (mouseY + offset - line * LINE) / (double) LINE;
-            Fisheye eye = new Fisheye(line, t.lines.length, mouseY, Math.max(0, Math.min(1, inLine)), LINE, LARGE, getHeight());
-            int top = (int) Math.floor(eye.tops[0]);
-            int bottom = (int) Math.ceil(eye.tops[eye.tops.length - 1]);
-            Color bg = editor.getBackground();
-            g.setColor(bg);
-            g.fillRoundRect(0, top - 6, getWidth() + 12, bottom - top + 12, 12, 12);
-            Color fg = editor.getForeground();
-            g.setColor(new Color(fg.getRed(), fg.getGreen(), fg.getBlue(), 60));
-            g.drawRoundRect(0, top - 6, getWidth() + 12, bottom - top + 12, 12, 12);
-            Object hints = Toolkit.getDefaultToolkit().getDesktopProperty("awt.font.desktophints");
-            if (hints instanceof Map) {
-                g.addRenderingHints((Map<?, ?>) hints);
-            }
-            g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-            g.clipRect(1, 0, getWidth() - 1, getHeight());
-            Font font = editor.getFont();
-            for (int i = eye.first; i <= eye.last(); i++) {
-                double y = eye.tops[i - eye.first];
-                double h = eye.tops[i + 1 - eye.first] - y;
-                if (i == line) {
-                    g.setColor(new Color(fg.getRed(), fg.getGreen(), fg.getBlue(), 30));
-                    g.fillRect(1, (int) y, getWidth(), (int) Math.ceil(h));
+            g.setColor(editor.getBackground());
+            g.fillRect(0, 0, getWidth(), getHeight());
+            document.render(() -> {
+                try {
+                    Element root = document.getDefaultRootElement();
+                    int line = Math.min(lineAt(mouseY), root.getElementCount() - 1);
+                    Rectangle at = editor.modelToView2D(root.getElement(line).getStartOffset()).getBounds();
+                    int top = Math.max(0, Math.min(editor.getHeight() - getHeight(), at.y + at.height / 2 - getHeight() / 2));
+                    g.translate(0, -top);
+                    g.clipRect(0, top, getWidth(), getHeight());
+                    paintEditor(g);
+                } catch (BadLocationException | NullPointerException ex) {
+                    // the text changed just now, or is not laid out yet
                 }
-                paintLine(g, t, i, (float) y, (float) h, font, fg);
-            }
+            });
             g.dispose();
-        }
-
-        private void paintLine(Graphics2D g, OutlineText t, int i, float y, float h, Font font, Color fg) {
-            String line = t.lines[i];
-            g.setFont(font.deriveFont(h * 0.78f));
-            FontMetrics fm = g.getFontMetrics();
-            float x = 10;
-            float base = y + (h + fm.getAscent() - fm.getDescent()) / 2;
-            for (int from = 0; from < line.length();) { // runs of one color
-                int to = from + 1;
-                while (to < line.length() && (t.colors[i] == null || t.colors[i][to] == t.colors[i][from])) {
-                    to++;
-                }
-                String run = line.substring(from, to);
-                g.setColor(t.colors[i] == null ? fg : new Color(t.colors[i][from]));
-                if (!run.isBlank()) {
-                    g.drawString(run, x, base);
-                }
-                x += (float) fm.getStringBounds(run, g).getWidth();
-                if (x > getWidth()) {
-                    return;
-                }
-                from = to;
-            }
+            Color fg = editor.getForeground();
+            g0.setColor(new Color(fg.getRed(), fg.getGreen(), fg.getBlue(), 70));
+            g0.drawRect(0, 0, getWidth() - 1, getHeight() - 1);
         }
     }
 
-    /** E2E: lines, different colors, and whether the lens is shown with the mouse at {@code y}. */
+    /** E2E: lines, different colors, and whether the preview is shown with the mouse at {@code y}. */
     public String probe(int y) {
         java.util.Set<Integer> colors = new java.util.HashSet<>();
         for (int[] c : text.colors) {
@@ -436,14 +534,25 @@ public final class EditorOutline extends JComponent {
             }
         }
         mouseY = y;
-        showLens();
-        return "lines=" + lines() + " colors=" + colors.size() + " lens=" + (lens != null && lens.isShowing())
+        showPreview();
+        return "lines=" + lines() + " colors=" + colors.size() + " preview=" + (preview != null && preview.isShowing())
                 + " line=" + (lineAt(y) + 1) + " width=" + getWidth();
+    }
+
+    /** E2E: the color of the first {@code word} in the outline, as RRGGBB. */
+    public String colorOf(String word) {
+        for (int i = 0; i < text.lines.length; i++) {
+            int at = text.lines[i].indexOf(word);
+            if (at >= 0) {
+                return text.colors[i] == null ? "none" : String.format("%06X", text.colors[i][at] & 0xFFFFFF);
+            }
+        }
+        return "no " + word;
     }
 
     /** E2E: the mouse leaves. */
     public void probeEnd() {
         mouseY = -1;
-        hideLens();
+        hidePreview();
     }
 }

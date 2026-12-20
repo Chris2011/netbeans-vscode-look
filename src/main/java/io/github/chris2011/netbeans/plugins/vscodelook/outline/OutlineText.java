@@ -19,8 +19,7 @@ import org.netbeans.api.lexer.TokenHierarchy;
 import org.netbeans.api.lexer.TokenSequence;
 
 /**
- * The lines of a document with their syntax colors, as the outline draws them. Made in the background from one look at
- * the document; never changed.
+ * The lines of a document with their colors, as the outline draws them; never changed.
  */
 final class OutlineText {
 
@@ -41,19 +40,47 @@ final class OutlineText {
         this.colors = colors;
     }
 
-    /** Reads {@code doc} in a read lock; {@code text} is the color without one of its own. Not on the EDT. */
-    static OutlineText read(Document doc, Color text, boolean colored, int tab) {
-        OutlineText[] out = {EMPTY};
+    /** A document at one time, with a color (RGB) for each character; they are made exact later. */
+    static final class Source {
+        String all = "";
+        /** null: one color. */
+        int[] colors;
+    }
+
+    /**
+     * Reads {@code doc} with the colors of its lexer in a read lock; {@code text} is the color without one of its own. Not
+     * on the EDT.
+     */
+    static Source read(Document doc, Color text, boolean colored) {
+        Source out = new Source();
         doc.render(() -> {
             try {
-                String all = doc.getText(0, doc.getLength());
-                int[] colors = colored ? colors(doc, all.length(), text) : null;
-                out[0] = split(all, colors, tab);
+                out.all = doc.getText(0, doc.getLength());
+                out.colors = colored ? colors(doc, out.all.length(), text) : null;
             } catch (BadLocationException ex) {
                 LOG.log(Level.FINE, null, ex);
             }
         });
-        return out[0];
+        return out;
+    }
+
+    /** What is the same at the start and at the end of both texts keeps its exact colors while one types. */
+    static void keep(Source before, Source now) {
+        if (before.colors == null || now.colors == null) {
+            return;
+        }
+        int a = before.all.length();
+        int b = now.all.length();
+        int start = 0;
+        while (start < Math.min(a, b) && before.all.charAt(start) == now.all.charAt(start)) {
+            start++;
+        }
+        int end = 0;
+        while (end < Math.min(a, b) - start && before.all.charAt(a - 1 - end) == now.all.charAt(b - 1 - end)) {
+            end++;
+        }
+        System.arraycopy(before.colors, 0, now.colors, 0, start);
+        System.arraycopy(before.colors, a - end, now.colors, b - end, end);
     }
 
     static OutlineText split(String all, int[] colors, int tab) {
