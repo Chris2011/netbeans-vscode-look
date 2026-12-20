@@ -46,6 +46,8 @@ public final class ScmView extends JPanel {
     /** Contents of the sections "Repositories" and "Changes" (movable like every side bar section). */
     public final JPanel repositoriesPanel = new JPanel(new BorderLayout());
     public final JPanel changesPanel = new JPanel(new BorderLayout());
+    /** Content of the section "Graph". */
+    public final GraphView graph = new GraphView(this);
     private static final java.util.Map<ProjectScope, ScmView> INSTANCES = new java.util.concurrent.ConcurrentHashMap<>();
     private final ProjectScope scope;
 
@@ -80,6 +82,7 @@ public final class ScmView extends JPanel {
         Settings.prefs().removePreferenceChangeListener(onOption);
         FileUtil.removeFileChangeListener(onChange);
         watch.close();
+        graph.dispose();
     }
 
     private final java.beans.PropertyChangeListener onProjects = e -> later();
@@ -293,6 +296,8 @@ public final class ScmView extends JPanel {
             reading.remove(root);
             if (!disposed) {
                 publish();
+                GitChanges.State now = state;
+                SwingUtilities.invokeLater(() -> graph.update(now));
                 if (changed.contains(root)) {
                     read.schedule(PAUSE_MS);
                 }
@@ -399,6 +404,7 @@ public final class ScmView extends JPanel {
             changesPanel.add(none);
             SectionLayout.retitle(scope, "scm.repositories", "Repositories");
             SectionLayout.retitle(scope, "scm.changes", "Changes");
+            graph.show(null);
         } else {
             GitChanges.State current = selected(states);
             repositoriesPanel.add(RepositoryList.create(this, ScmHeaderActions.sorted(states), current));
@@ -407,6 +413,7 @@ public final class ScmView extends JPanel {
                 changesPanel.removeAll();
                 changesPanel.add(panel);
             }
+            graph.show(current);
             SectionLayout.retitle(scope, "scm.repositories", "Repositories  " + states.size());
             SectionLayout.retitle(scope, "scm.changes", current.root.getName() + "  \u2387 " + current.branch);
         }

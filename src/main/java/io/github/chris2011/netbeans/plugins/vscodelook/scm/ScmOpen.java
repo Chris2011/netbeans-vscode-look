@@ -45,26 +45,46 @@ public final class ScmOpen {
                 StreamSource work = entry.file.exists()
                         ? StreamSource.createSource(entry.path, entry.path + " (Working Tree)", mime, entry.file)
                         : StreamSource.createSource(entry.path, entry.path + " (deleted)", mime, new StringReader(""));
-                SwingUtilities.invokeLater(() -> {
-                    try {
-                        DiffController controller = DiffController.createEnhanced(base, work);
-                        TopComponent tc = new TopComponent();
-                        tc.setLayout(new BorderLayout());
-                        tc.add(controller.getJComponent(), BorderLayout.CENTER);
-                        tc.setDisplayName(entry.file.getName() + " (Working Tree)");
-                        Mode editor = WindowManager.getDefault().findMode("editor");
-                        if (editor != null) {
-                            editor.dockInto(tc);
-                        }
-                        tc.open();
-                        tc.requestActive();
-                    } catch (java.io.IOException ex) {
-                        // the file vanished meanwhile
-                    }
-                });
+                show(base, work, entry.file.getName() + " (Working Tree)");
             } catch (Exception ex) {
                 DialogDisplayer.getDefault().notifyLater(new NotifyDescriptor.Message("Git: " + ex.getMessage(),
                         NotifyDescriptor.ERROR_MESSAGE));
+            }
+        });
+    }
+
+    /** What a commit changed in a file, against its first parent. */
+    static void diff(File root, GitGraph.Commit commit, GitChanges.Entry entry) {
+        ScmView.RP.post(() -> {
+            FileObject fo = FileUtil.toFileObject(entry.file);
+            String mime = fo == null ? "text/plain" : fo.getMIMEType();
+            String id = commit.id.substring(0, 7);
+            String parent = commit.parents.isEmpty() ? null : commit.parents.get(0);
+            StreamSource base = StreamSource.createSource(entry.path,
+                    entry.path + " (" + (parent == null ? "new" : parent.substring(0, 7)) + ")", mime,
+                    new StringReader(parent == null ? "" : GitLog.content(root, parent, entry.path)));
+            StreamSource work = StreamSource.createSource(entry.path, entry.path + " (" + id + ")", mime,
+                    new StringReader(GitLog.content(root, commit.id, entry.path)));
+            show(base, work, entry.file.getName() + " (" + id + ")");
+        });
+    }
+
+    private static void show(StreamSource base, StreamSource work, String title) {
+        SwingUtilities.invokeLater(() -> {
+            try {
+                DiffController controller = DiffController.createEnhanced(base, work);
+                TopComponent tc = new TopComponent();
+                tc.setLayout(new BorderLayout());
+                tc.add(controller.getJComponent(), BorderLayout.CENTER);
+                tc.setDisplayName(title);
+                Mode editor = WindowManager.getDefault().findMode("editor");
+                if (editor != null) {
+                    editor.dockInto(tc);
+                }
+                tc.open();
+                tc.requestActive();
+            } catch (java.io.IOException ex) {
+                // the file vanished meanwhile
             }
         });
     }

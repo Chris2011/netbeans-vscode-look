@@ -85,6 +85,10 @@ public final class SectionLayout {
                         scope -> io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmView.of(scope).repositoriesPanel),
                 new Contributions.Section("scm.changes", "Changes", true,
                         scope -> io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmView.of(scope).changesPanel)));
+        if (Settings.prefs().getBoolean(io.github.chris2011.netbeans.plugins.vscodelook.scm.GraphView.SHOWN, true)) {
+            scm.add(new Contributions.Section("scm.graph", "Graph", true,
+                    scope -> io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmView.of(scope).graph));
+        }
         map.put("scm", scm);
         map.put("plugins", List.of(
                 new Contributions.Section("plugins.updates", "Updates", true,

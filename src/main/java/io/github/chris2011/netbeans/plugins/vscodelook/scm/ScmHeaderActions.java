@@ -45,6 +45,21 @@ public final class ScmHeaderActions {
                 HeaderActions.action("Commit", "check", () -> ScmView.of(scope).commitCurrent()),
                 HeaderActions.action("Refresh", "refresh", () -> ScmView.of(scope).refresh()),
                 viewAs(scope)), () -> gitMenu(ScmView.of(scope))));
+        HeaderActions.register("scm.graph", scope -> new HeaderActions(List.of(
+                HeaderActions.action("Go to Current Commit", "target", () -> ScmView.of(scope).graph.current()),
+                HeaderActions.action("Fetch From All Remotes", "cloud-download", () -> ScmView.of(scope).graph.remote("Fetch")),
+                HeaderActions.action("Pull", "pull", () -> ScmView.of(scope).graph.remote("Pull")),
+                HeaderActions.action("Push", "push", () -> ScmView.of(scope).graph.remote("Push")),
+                HeaderActions.action("Refresh", "refresh", () -> ScmView.of(scope).graph.read())), () -> {
+                    boolean all = "all".equals(Settings.prefs().get(GraphView.BRANCHES, "auto"));
+                    List<Object> items = new ArrayList<>(List.of(
+                            HeaderActions.choice("Auto: Current and Remote Branch", !all,
+                                    () -> Settings.prefs().remove(GraphView.BRANCHES)),
+                            HeaderActions.choice("All Branches", all, () -> Settings.prefs().put(GraphView.BRANCHES, "all")),
+                            HeaderActions.SEPARATOR));
+                    items.addAll(gitMenu(ScmView.of(scope)));
+                    return items;
+                }));
     }
 
     static String sort() {

@@ -128,6 +128,31 @@ final class GitStatusCommand {
         }
     }
 
+    /** What a reading git command prints; throws when it fails or there is no git. Not on the EDT. */
+    static String output(File root, String... args) throws IOException {
+        if (git() == null) {
+            throw new IOException("This needs an installed Git.");
+        }
+        List<String> command = new ArrayList<>(List.of(git().getPath(), "--no-optional-locks", "-c", "core.fsmonitor=false",
+                "-c", "core.quotePath=false", "-c", "log.showSignature=false"));
+        command.addAll(List.of(args));
+        Process p = new ProcessBuilder(command).directory(root).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        p.getOutputStream().close();
+        p.onExit().orTimeout(LIMIT_MINUTES, TimeUnit.MINUTES).exceptionally(ex -> {
+            p.destroyForcibly();
+            return p;
+        });
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        try {
+            if (p.waitFor() != 0) {
+                throw new IOException("git " + args[0] + " ended with " + p.exitValue());
+            }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        }
+        return out;
+    }
+
     private static synchronized File git() {
         if (!searched) {
             searched = true;
