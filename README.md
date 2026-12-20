@@ -32,7 +32,8 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
   open order. Files open and show their classes, functions and keys; files that belong together, like package.json and
   package-lock.json, are in one another.
 - **Source Control**: changes as a list or a folder tree, stage / unstage / discard, all NetBeans Git actions in the
-  section menu, and a graph of the commits with their branches.
+  section menu, and a graph of the commits with their branches. A branch with commits of its own can become a pull request
+  on GitHub, into the branch it split off.
 - **Dark and light** without a restart, and a **zoom** for the whole IDE (Alt+Shift with +, -, 0).
 - **Search**: results as a folder tree with file icons and line numbers.
 - **Command palette**, **burger menu** instead of the menu bar, integrated **terminal**.
@@ -40,7 +41,8 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
   the right, each window with its own Output, Terminal and Notifications.
 - **Viewing modes** like IntelliJ's: full screen, distraction-free, zen, presentation and compact; buttons in the title bar
   hide the side bar, the panel, the right panel, or everything but the editor.
-- **Editor outline**: the file in small at the right of every editor, with a lens under the mouse.
+- **Editor outline**: the file in small at the right of every editor, in exactly its colors, with a preview next to the
+  mouse.
 - **Options** as a tree of all NetBeans option pages.
 
 Every part can be switched in *Tools › Options › Appearance › VS Code Look*.

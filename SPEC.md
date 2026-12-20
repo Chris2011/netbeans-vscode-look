@@ -676,11 +676,10 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 - [x] **Compact Mode** (`CompactMode`): Zeilen, Toolbar-Icons und Activity Bar sofort, Tabs, Menüs und Felder ab dem nächsten
   Start. Nicht alles sofort, weil `updateComponentTreeUI` NetBeans' Editoren Zeilennummern und Rahmen nimmt.
 - [x] **Editor-Outline** (`outline`): die Datei klein in Syntaxfarben rechts in jedem Editor, sichtbarer Teil markiert, Klick
-  und Ziehen scrollen. Unter der Maus vergrößert eine Lupe (`Fisheye`) die Zeilen lesbar. Farben kommen aus dem Lexer;
-  semantische Farben (z. B. Klassennamen) fehlen. Grenze: 30.000 Zeilen, 160 Spalten.
+  und Ziehen scrollen. Farben und Vorschau: siehe 2w. Grenze: 30.000 Zeilen, 160 Spalten.
 - [x] **Alles einstellbar** (Options und settings.json): neue Kategorien Explorer, Source Control, View, Editor Outline. Neu:
   Activity Bar, Layout Buttons, Large Tool Bar Icons, Keep Submenus Open, Rounded Panes (nächster Start), Compact Mode,
-  Textbreite und Schriftgröße der Modi, Outline (an, Lupe, Farben, Breite), Sortierung von Projekten und Repositories,
+  Textbreite und Schriftgröße der Modi, Outline (an, Vorschau, Farben, Breite), Sortierung von Projekten und Repositories,
   Changes as Tree, Installed Git, Shell in the Name.
 
 ## 2v. Runde: Symbole im Baum, zusammengehörige Dateien, Git-Graph, freie Icons, Hell/Dunkel, Zoom
@@ -716,6 +715,28 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   Look and Feel (FlatLaf leitet Zeilen und Abstände daraus ab), eigene Leisten und Icons, Terminals, Editoren. NetBeans' eigene
   16-px-Icons sind Bilder fester Größe und wachsen nicht mit.
 - [x] **Behoben:** Java-Typen fehlten in der Palette (`LinkageError`): die Abhängigkeit auf `org.netbeans.libs.javacapi` fehlte.
+
+## 2w. Runde: Farben der Outline, Themenwechsel mit Fortschritt, Pull Request nur wo er passt
+
+- [x] **Behoben: blaue Knöpfe im hellen Theme.** „Commit“ und „Update All“ hatten nur Grundfarbe und weiße Schrift; unter der Maus,
+  gedrückt und mit Fokus kam der graue Knopf durch. Jetzt gibt es einen Stil für alle Zustände (`Colors.ACCENT_BUTTON`). Auch
+  Standardknöpfe in Dialogen waren mit Fokus fast weiß (`Button.default.focusedBackground`).
+- [x] **Behoben: Graph blieb nach dem Wechsel hell.** Was beim Wechsel nicht im Fenster hängt, wird nicht aufgefrischt. Hinweis und
+  Liste des Graphen hängen jetzt beide darin (`CardLayout`).
+- [x] **Outline in genau den Farben des Editors** (`TextColors`): Es gibt keine öffentliche Schnittstelle für die fertigen Farben
+  (Lexer, semantische Farben, TextMate, andere Plugins). Der Editor malt sich deshalb in eine eigene `Graphics2D`, die nichts
+  zeichnet und nur Ort und Farbe jedes Textstücks notiert. In Scheiben von 8 ms, damit nichts wartet. Text in zugeklappten
+  Faltungen behält die Farben des Lexers. Semantische Farben kommen später; einmal je Sekunde wird der sichtbare Teil verglichen.
+- [x] **Ruhige Vorschau statt Fisheye** (Wunsch des Nutzers): neben der Maus zeigt ein Kasten fester Größe den Ausschnitt, vom Editor
+  selbst gemalt. Option `outline.preview`.
+- [x] **Themenwechsel mit Fortschritt, ohne Sperre:** 2 bis 5 s der Wartezeit waren das Farbprofil; NetBeans schreibt dabei jede Art
+  von Editor-Markierung als eigene Datei. Das läuft jetzt im Hintergrund, wie in NetBeans' eigenem Optionen-Dialog, als eine
+  gebündelte Dateiänderung und mit Fortschritt in der Statusleiste. Danach wechselt alles auf einmal.
+- [x] **Pull Request nur, wo einer möglich ist** (`PullRequest`): vorher bei jedem Repository mit GitHub-Remote, auch auf `main`.
+  Jetzt: ein Branch, der von einem anderen abzweigt und eigene Commits hat. Nie für `main`, `master`, `trunk` und den
+  Standard-Branch, nicht ohne eigene Commits, nicht wenn schon gemergt. Ziel ist der nächstliegende Branch (z. B. `develop`
+  statt `main`), bei einem Fork das Original. Ist der Branch nicht veröffentlicht, fragt ein Klick, ob er gepusht werden soll.
+  Grenze: Ob es schon einen Pull Request gibt oder per Squash gemergt wurde, ist ohne Anmeldung bei GitHub nicht zu sehen.
 
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
