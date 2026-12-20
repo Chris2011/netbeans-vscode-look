@@ -48,12 +48,15 @@ public final class GitChanges {
         boolean tracking;
         /** Page of the repository on GitHub, or null. */
         String web;
+        /** What its branch could get there, or null. */
+        PullRequest pullRequest;
 
         /** Nothing to show anew. */
         boolean sameAs(State o) {
             return root.equals(o.root) && java.util.Objects.equals(note, o.note)
                     && java.util.Objects.equals(upstream, o.upstream) && ahead == o.ahead && behind == o.behind
-                    && tracking == o.tracking && java.util.Objects.equals(web, o.web) && branch.equals(o.branch) && same(staged, o.staged) && same(changes, o.changes);
+                    && tracking == o.tracking && java.util.Objects.equals(web, o.web)
+                    && String.valueOf(pullRequest).equals(String.valueOf(o.pullRequest)) && branch.equals(o.branch) && same(staged, o.staged) && same(changes, o.changes);
         }
 
         private static boolean same(List<Entry> a, List<Entry> b) {
@@ -154,17 +157,23 @@ public final class GitChanges {
         if (s == null) {
             s = readWithLibrary(root);
         }
-        s.web = webPage(root);
+        Map<String, String> pages = webPages(root);
+        s.web = webPage(pages);
+        s.pullRequest = PullRequest.of(root, s.branch, pages);
         return s;
     }
 
-    /** The GitHub page of the repository's remote (origin, else the first), or null. */
-    static String webPage(File root) {
+    /** The GitHub pages of the repository's remotes, by their names. */
+    private static Map<String, String> webPages(File root) {
         try {
-            File config = new File(root, ".git/config");
-            return config.isFile() ? webPage(Files.readString(config.toPath())) : null;
+            File git = headFile(root).getParentFile();
+            File common = new File(git, "commondir"); // a worktree has the settings of its repository
+            if (common.isFile()) {
+                git = git.toPath().resolve(Files.readString(common.toPath()).trim()).normalize().toFile();
+            }
+            return webPages(Files.readString(new File(git, "config").toPath()));
         } catch (IOException ex) {
-            return null;
+            return Map.of();
         }
     }
 
@@ -173,15 +182,20 @@ public final class GitChanges {
     private static final java.util.regex.Pattern GITHUB = java.util.regex.Pattern.compile(
             "(?:https://(?:[^@/]+@)?github\\.com/|(?:ssh://)?git@github\\.com[:/])([\\w.-]+)/([\\w.-]+?)(?:\\.git)?/?");
 
-    static String webPage(String config) {
-        String page = null;
+    static Map<String, String> webPages(String config) {
+        Map<String, String> pages = new java.util.LinkedHashMap<>();
         for (java.util.regex.Matcher m = REMOTE.matcher(config); m.find();) {
             java.util.regex.Matcher g = GITHUB.matcher(m.group(2));
-            if (g.matches() && (page == null || m.group(1).equals("origin"))) {
-                page = "https://github.com/" + g.group(1) + "/" + g.group(2);
+            if (g.matches()) {
+                pages.put(m.group(1), "https://github.com/" + g.group(1) + "/" + g.group(2));
             }
         }
-        return page;
+        return pages;
+    }
+
+    /** The one of origin, else the first, or null. */
+    static String webPage(Map<String, String> pages) {
+        return pages.isEmpty() ? null : pages.getOrDefault("origin", pages.values().iterator().next());
     }
 
     static State readWithLibrary(File root) throws GitException {

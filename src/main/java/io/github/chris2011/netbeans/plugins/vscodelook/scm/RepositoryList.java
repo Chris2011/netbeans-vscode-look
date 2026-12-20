@@ -116,6 +116,14 @@ public final class RepositoryList {
         return menu;
     }
 
+    private static void open(String url) {
+        try {
+            org.openide.awt.HtmlBrowser.URLDisplayer.getDefault().showURL(new java.net.URL(url));
+        } catch (java.net.MalformedURLException ex) {
+            org.openide.awt.StatusDisplayer.getDefault().setStatusText("No page " + url);
+        }
+    }
+
     /** A click on a button of a row. */
     private static void press(ScmView view, GitChanges.State s, RepositoryRow.Part part, JComponent list, int x, int y) {
         switch (part) {
@@ -129,11 +137,10 @@ public final class RepositoryList {
                 view.synchronize(s);
                 break;
             case PULL_REQUEST:
-                try {
-                    org.openide.awt.HtmlBrowser.URLDisplayer.getDefault().showURL(new java.net.URI(s.web + "/compare/"
-                            + new java.net.URI(null, null, s.branch, null).getRawPath() + "?expand=1").toURL());
-                } catch (java.net.URISyntaxException | java.net.MalformedURLException ex) {
-                    org.openide.awt.StatusDisplayer.getDefault().setStatusText("No page for " + s.branch);
+                if (s.pullRequest.published) {
+                    open(s.pullRequest.url);
+                } else { // GitHub knows nothing of the branch yet
+                    view.publish(s, s.pullRequest.remote, () -> open(s.pullRequest.url));
                 }
                 break;
             default:

@@ -19,7 +19,7 @@ import org.junit.Test;
 /** Rows of the repository list: VS Code's buttons, each where it is drawn. */
 public class RepositoryRowTest {
 
-    private static GitChanges.State repo(String name, String branch, String upstream, int ahead, int behind, boolean web, boolean dirty) {
+    private static GitChanges.State repo(String name, String branch, String upstream, int ahead, int behind, boolean pullRequest, boolean dirty) {
         File root = new File("/r/" + name);
         GitChanges.State s = new GitChanges.State(root, branch, List.of(),
                 dirty ? List.of(new GitChanges.Entry(new File(root, "x"), "x", 'M')) : List.of());
@@ -27,7 +27,7 @@ public class RepositoryRowTest {
         s.upstream = upstream;
         s.ahead = ahead;
         s.behind = behind;
-        s.web = web ? "https://github.com/o/" + name : null;
+        s.pullRequest = pullRequest ? new PullRequest(branch, "main", 2, "origin", true, "https://github.com/o/" + name) : null;
         return s;
     }
 
@@ -37,7 +37,7 @@ public class RepositoryRowTest {
         SwingUtilities.invokeAndWait(() -> {
             DefaultListModel<GitChanges.State> model = new DefaultListModel<>();
             model.addElement(repo("PowerToys", "feature/#16645-growing-find-my-mouse-circle", "origin/x", 0, 0, true, true));
-            model.addElement(repo("sketchup-vue-pro-shapes", "main", "origin/main", 10, 0, true, true));
+            model.addElement(repo("sketchup-vue-pro-shapes", "main", "origin/main", 10, 0, false, true));
             model.addElement(repo("christian-lenz.dev", "new-page", null, 0, 0, true, true));
             model.addElement(repo("one-fusion", "main", "origin/main", 0, 0, false, false));
             JList<GitChanges.State> list = new JList<>(model);
@@ -72,7 +72,7 @@ public class RepositoryRowTest {
                         assertTrue(RepositoryRow.boundsOf(p, s, list, 400, 24).contains(x, 10));
                     }
                 }
-                assertEquals(s.web != null ? 4 : 3, seen.size());
+                assertEquals(s.pullRequest != null ? 4 : 3, seen.size());
                 assertNull("the name selects", RepositoryRow.partAt(s, list, 30, 400, 24));
             }
         });

@@ -20,7 +20,7 @@ import javax.swing.SwingUtilities;
 /**
  * A repository as VS Code shows it: icon (checked when its changes are shown), name, at the right the branch ("*":
  * changes, "+": staged ones), synchronizing with the commits to pull and push or publishing the branch, a pull request
- * on GitHub, and "...". {@link #partAt} tells what is under the mouse.
+ * on GitHub for a branch that can have one ({@link PullRequest}), and "...". {@link #partAt} tells what is under the mouse.
  */
 final class RepositoryRow extends JComponent implements ListCellRenderer<GitChanges.State> {
 
@@ -89,7 +89,7 @@ final class RepositoryRow extends JComponent implements ListCellRenderer<GitChan
         } else if (s.tracking && !s.branch.isEmpty()) {
             out.add(new Button(Part.SYNC, "cloud-upload", ""));
         }
-        if (s.web != null) {
+        if (s.pullRequest != null) {
             out.add(new Button(Part.PULL_REQUEST, "pull-request", ""));
         }
         out.add(new Button(Part.MORE, "more", ""));
@@ -143,7 +143,7 @@ final class RepositoryRow extends JComponent implements ListCellRenderer<GitChan
                 return s.upstream == null ? "Publish Branch"
                         : "Synchronize Changes: pull " + s.behind + " and push " + s.ahead + " commits, " + s.upstream;
             case PULL_REQUEST:
-                return "Create Pull Request on GitHub";
+                return "Create Pull Request on GitHub: " + s.pullRequest;
             default:
                 return "More Actions...";
         }

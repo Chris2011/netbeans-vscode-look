@@ -521,29 +521,38 @@ public final class ScmView extends JPanel {
 
     /** VS Code's Synchronize Changes: pull, then push; a branch that is only here is published. Asks first. */
     void synchronize(GitChanges.State s) {
+        if (s.upstream == null) {
+            publish(s, "origin", () -> { });
+        } else {
+            remote(s, "Synchronizing ", "Synchronize Changes", "Pull and push commits of " + s.root.getName() + " from and to '" + s.upstream + "'?",
+                    () -> { }, new String[] {"pull"}, new String[] {"push"});
+        }
+    }
+
+    /** Pushes a branch that is only here, then {@code after} on the EDT. Asks first. */
+    void publish(GitChanges.State s, String remote, Runnable after) {
+        remote(s, "Publishing ", "Publish Branch", "The branch '" + s.branch + "' of " + s.root.getName() + " has no remote branch. Publish it to '"
+                + remote + "'?", after, new String[] {"push", "-u", remote, s.branch});
+    }
+
+    private void remote(GitChanges.State s, String doing, String title, String question, Runnable after, String[]... commands) {
         if (!GitStatusCommand.available()) {
             DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message("This needs an installed Git."));
             return;
         }
-        boolean publish = s.upstream == null;
-        NotifyDescriptor.Confirmation ask = new NotifyDescriptor.Confirmation(publish
-                ? "The branch '" + s.branch + "' of " + s.root.getName() + " has no remote branch. Publish it to 'origin'?"
-                : "Pull and push commits of " + s.root.getName() + " from and to '" + s.upstream + "'?",
-                publish ? "Publish Branch" : "Synchronize Changes", NotifyDescriptor.OK_CANCEL_OPTION);
+        NotifyDescriptor.Confirmation ask = new NotifyDescriptor.Confirmation(question, title, NotifyDescriptor.OK_CANCEL_OPTION);
         if (DialogDisplayer.getDefault().notify(ask) != NotifyDescriptor.OK_OPTION) {
             return;
         }
         READERS.post(() -> {
             org.netbeans.api.progress.ProgressHandle progress = org.netbeans.api.progress.ProgressHandle.createHandle(
-                    (publish ? "Publishing " : "Synchronizing ") + s.root.getName());
+                    doing + s.root.getName());
             progress.start();
             try {
-                if (publish) {
-                    GitStatusCommand.run(s.root, "push", "-u", "origin", s.branch);
-                } else {
-                    GitStatusCommand.run(s.root, "pull");
-                    GitStatusCommand.run(s.root, "push");
+                for (String[] c : commands) {
+                    GitStatusCommand.run(s.root, c);
                 }
+                SwingUtilities.invokeLater(after);
             } catch (java.io.IOException ex) {
                 DialogDisplayer.getDefault().notifyLater(new NotifyDescriptor.Message(ex.getMessage(), NotifyDescriptor.ERROR_MESSAGE));
             } finally {

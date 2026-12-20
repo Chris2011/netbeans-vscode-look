@@ -123,9 +123,9 @@ public class GitChangesTest {
             s = GitStatusCommand.parse(root, none, "main");
             assertTrue(none, s.upstream == null && s.tracking);
         }
-        assertEquals("https://github.com/o/r.x", GitChanges.webPage("[core]\n\tbare = false\n[remote \"up\"]\n\turl = https://github.com/u/r.git\n"
-                + "[remote \"origin\"]\n\turl = git@github.com:o/r.x.git\n\tfetch = +refs\n[branch \"main\"]\n"));
-        assertEquals(null, GitChanges.webPage("[remote \"origin\"]\n\turl = https://gitlab.com/o/r.git\n"));
+        assertEquals("https://github.com/o/r.x", GitChanges.webPage(GitChanges.webPages("[core]\n\tbare = false\n[remote \"up\"]\n\turl = https://github.com/u/r.git\n"
+                + "[remote \"origin\"]\n\turl = git@github.com:o/r.x.git\n\tfetch = +refs\n[branch \"main\"]\n")));
+        assertEquals(null, GitChanges.webPage(GitChanges.webPages("[remote \"origin\"]\n\turl = https://gitlab.com/o/r.git\n")));
     }
 
     /** From HEAD: a branch without commits, a checkout, a checked out commit, a folder inside, a worktree. */
