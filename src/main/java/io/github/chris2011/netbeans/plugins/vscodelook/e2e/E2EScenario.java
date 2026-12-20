@@ -160,11 +160,14 @@ public final class E2EScenario {
             step("viewing modes: the same in a project window", viewModeSteps::projectWindowModes);
             step("editor outline: colors, lens under the mouse, can be switched off", viewModeSteps::outline);
             step("compact mode: lower rows, and back", viewModeSteps::compact);
+            step("theme: dark to light and back without a restart", viewModeSteps::themeSwitch);
+            step("zoom: the whole IDE larger, and back", viewModeSteps::zoom);
             step("a document opens while projects load, without freezing the IDE (Markdown)", viewSteps::documentOpensWithoutFreezing);
             step("search: Replace All changes the file in the open project", viewSteps::replaceAll);
             step("source control: init, change, stage, commit", viewSteps::gitFlow);
             step("source control: the commit message being written survives changed files", viewSteps::commitMessageStays);
             step("explorer: Projects and Files show label and icon like NetBeans' windows", sideBarSteps::likeNetBeansWindows);
+            step("source control: graph with a merged branch", viewSteps::gitGraph);
             step("source control: header ... menu holds NetBeans' Git actions for the repository", viewSteps::gitHeaderMenu);
             step("plugins view: installed list and search", viewSteps::pluginsView);
             step("plugins: NetBeans' Plugins action opens the view in the side bar", viewSteps::pluginsRedirected);

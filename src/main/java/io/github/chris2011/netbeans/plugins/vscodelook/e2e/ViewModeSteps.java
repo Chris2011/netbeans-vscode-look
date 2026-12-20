@@ -230,7 +230,11 @@ public final class ViewModeSteps extends E2ESupport {
                 widths.add(pane.getRowHeader().getWidth());
             }
             javax.swing.JTree tree = shown((Container) main(), javax.swing.JTree.class);
-            return "line numbers " + widths + ", rows " + (tree == null ? "none" : tree.getRowCount())
+            StringBuilder rows = new StringBuilder(tree == null ? "none" : String.valueOf(tree.getRowCount()));
+            for (int i = 0; tree != null && i < tree.getRowCount(); i++) {
+                rows.append(" ").append(tree.getPathForRow(i).getLastPathComponent());
+            }
+            return "line numbers " + widths + ", rows " + rows
                     + ", tool bar icons " + org.openide.awt.ToolbarPool.getDefault().getPreferredIconSize();
         });
     }
@@ -265,6 +269,7 @@ public final class ViewModeSteps extends E2ESupport {
     }
 
     public Boolean compact() throws Exception {
+        source();
         String whole = parts();
         int before = onEdt(() -> UIManager.getInt("Tree.rowHeight"));
         onEdt(() -> {
@@ -286,5 +291,105 @@ public final class ViewModeSteps extends E2ESupport {
             throw new AssertionError("rows " + before + ", compact " + lower + ", back " + back + "; " + whole + " / " + after);
         }
         return true;
+    }
+
+    /** The Java file in its editor, and the explorer with its projects. */
+    private static void source() throws Exception {
+        open(java());
+        onEdt(() -> {
+            SideBar.show("explorer", false);
+            return null;
+        });
+        waitForValue(ViewModeSteps::parts, p -> !p.contains("[]") && !p.contains("[0]") && p.contains(" b 1"));
+        onEdt(() -> {
+            shown((Container) main(), javax.swing.JTree.class).expandRow(0); // what is open has to stay open
+            return null;
+        });
+        waitForValue(ViewModeSteps::parts, p -> p.contains("Source Packages") && p.contains("Project Files"));
+        Thread.sleep(2000);
+    }
+
+    /** Background of the editor and of the side bar's tree, as brightness from 0 to 255. */
+    private static int[] brightness() throws Exception {
+        return onEdt(() -> {
+            java.awt.Component text = org.netbeans.api.editor.EditorRegistry.lastFocusedComponent();
+            java.awt.Component tree = shown((Container) main(), javax.swing.JTree.class);
+            return new int[] {light(text), light(tree)};
+        });
+    }
+
+    private static int light(Component c) {
+        java.awt.Color x = c == null ? java.awt.Color.GRAY : c.getBackground();
+        return (x.getRed() + x.getGreen() + x.getBlue()) / 3;
+    }
+
+    /** Dark to light and back, without a restart and without losing anything. */
+    public Boolean themeSwitch() throws Exception {
+        source();
+        String whole = parts();
+        Set<String> windows = openWindows();
+        boolean dark = onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.common.Colors.isDark());
+        StringBuilder bad = new StringBuilder();
+        for (int i = 0; i < 2; i++) {
+            boolean want = i == 1 ? dark : !dark;
+            onEdt(() -> {
+                io.github.chris2011.netbeans.plugins.vscodelook.theme.ThemeSwitch.toggle();
+                return null;
+            });
+            Thread.sleep(1000);
+            System.gc(); // nodes are held weakly: what a tree shows must stay
+            Thread.sleep(1500);
+            int[] b = brightness();
+            boolean is = onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.common.Colors.isDark());
+            if (is != want || b[0] < 128 != want || b[1] < 128 != want) {
+                bad.append(want ? "dark" : "light").append(": theme dark=").append(is).append(", editor ").append(b[0]).append(", tree ")
+                        .append(b[1]).append("; ");
+            }
+            snapshot(main(), "theme-" + (want ? "dark" : "light") + ".png");
+            if (!parts().equals(whole)) {
+                bad.append(whole).append(" / ").append(parts()).append("; ");
+            }
+        }
+        Set<String> after = openWindows();
+        if (bad.length() > 0 || !after.containsAll(windows)) {
+            throw new AssertionError(bad + "windows " + windows + " / " + after);
+        }
+        return true;
+    }
+
+    public Boolean zoom() throws Exception {
+        source();
+        String whole = parts();
+        String normal = sizes();
+        onEdt(() -> {
+            Settings.prefs().putInt("zoom", 150);
+            return null;
+        });
+        String large = waitForValue(ViewModeSteps::sizes, s -> !s.equals(normal));
+        Thread.sleep(1500);
+        large = sizes();
+        snapshot(main(), "zoom-150.png");
+        onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.step(0);
+            return null;
+        });
+        String back = waitForValue(ViewModeSteps::sizes, normal::equals);
+        Thread.sleep(1500);
+        snapshot(main(), "zoom-100.png");
+        String after = parts();
+        if (!normal.equals("font 14.0, activity bar 48, row 22, editor 0") || !large.startsWith("font 21.0, activity bar 72, row ")
+                || large.contains("row 22,") || large.endsWith("editor 0") || !back.equals(normal) || !after.equals(whole)) {
+            throw new AssertionError(normal + " -> " + large + " -> " + back + "; " + whole + " / " + after);
+        }
+        return true;
+    }
+
+    private static String sizes() throws Exception {
+        return onEdt(() -> {
+            Object zoom = org.netbeans.api.editor.EditorRegistry.lastFocusedComponent().getClientProperty("text-zoom");
+            return "font " + UIManager.getFont("Label.font").getSize2D() + ", activity bar "
+                    + io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar.installed().getWidth() + ", row "
+                    + shown((Container) main(), javax.swing.JTree.class).getRowHeight() + ", editor " + (zoom == null ? 0 : zoom);
+        });
     }
 }

@@ -259,7 +259,7 @@ public final class SideBarSteps extends E2ESupport {
             io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionLayout.move("scm.changes", "scm", 1);
             return null;
         });
-        boolean home = onEdt(() -> bar.sectionKeys("scm").equals(java.util.List.of("scm.repositories", "scm.changes")));
+        boolean home = onEdt(() -> bar.sectionKeys("scm").equals(java.util.List.of("scm.repositories", "scm.changes", "scm.graph")));
         if (!inExplorer || !home) {
             throw new AssertionError("inExplorer=" + inExplorer + " home=" + home + " scm=" + onEdt(() -> bar.sectionKeys("scm")));
         }

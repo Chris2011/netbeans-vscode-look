@@ -178,7 +178,16 @@ public final class StructureSteps extends E2ESupport {
                 throw new AssertionError(where + ", switched off: " + flat);
             }
             // a file that comes later
-            folder.getFileObject("package-lock.json").delete();
+            for (int i = 0; folder.getFileObject("package-lock.json") != null; i++) {
+                try {
+                    folder.getFileObject("package-lock.json").delete();
+                } catch (java.io.IOException ex) { // NetBeans is reading it just now
+                    if (i == 20) {
+                        throw ex;
+                    }
+                    Thread.sleep(500);
+                }
+            }
             folder.createData("package-lock.json");
             Node again = open(Reveal.FILES, folder.getFileObject("package-lock.json"));
             String later = onEdt(() -> path(again));

@@ -453,4 +453,58 @@ public final class ViewSteps extends E2ESupport {
                 io.github.chris2011.netbeans.plugins.vscodelook.explorer.ExplorerHeaderActions.SORT);
         return ok;
     }
+
+    /** A branch merged into the one checked out, and one beside it: lanes, branches, files of a commit. */
+    public Boolean gitGraph() throws Exception {
+        File b = projectB();
+        if (b == null) {
+            return null;
+        }
+        String main = org.openide.filesystems.FileUtil.toFileObject(b) == null ? "" : git(b, "branch", "--show-current").trim();
+        git(b, "stash", "-u");
+        git(b, "switch", "-c", "feature");
+        java.nio.file.Files.writeString(new File(b, "feature.txt").toPath(), "x");
+        git(b, "add", "feature.txt");
+        git(b, "commit", "-m", "feature: one");
+        git(b, "switch", main);
+        java.nio.file.Files.writeString(new File(b, "main.txt").toPath(), "x");
+        git(b, "add", "main.txt");
+        git(b, "commit", "-m", "fix: on the main branch");
+        git(b, "merge", "--no-ff", "-m", "Merge branch 'feature'", "feature");
+        git(b, "stash", "pop");
+        onEdt(() -> {
+            SideBar.show("scm", false);
+            return null;
+        });
+        io.github.chris2011.netbeans.plugins.vscodelook.scm.GraphView graph = onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmView.instance().graph);
+        String want = "0 Merge branch 'feature' [" + main + "]; ";
+        String rows = waitForValue(() -> onEdt(graph::report), r -> r.startsWith(want));
+        if (!rows.startsWith(want) || !rows.contains("1 feature: one [feature]; ") || !rows.contains("0 fix: on the main branch []; ")) {
+            throw new AssertionError("graph: " + rows);
+        }
+        onEdt(() -> {
+            graph.openRow(0);
+            return null;
+        });
+        String files = waitForValue(() -> onEdt(graph::report), r -> r.contains("file feature.txt"));
+        Thread.sleep(500);
+        snapshot(org.openide.windows.WindowManager.getDefault().getMainWindow(), "source-control-graph.png");
+        if (!files.contains("[" + main + "]; file feature.txt; ")) {
+            throw new AssertionError("files of the merge: " + files);
+        }
+        return true;
+    }
+
+    private static String git(File dir, String... args) throws Exception {
+        java.util.List<String> c = new java.util.ArrayList<>(java.util.List.of("git", "-c", "user.name=E2E", "-c", "user.email=e2e@example.invalid",
+                "-c", "commit.gpgsign=false"));
+        c.addAll(java.util.List.of(args));
+        Process p = new ProcessBuilder(c).directory(dir).redirectErrorStream(true).start();
+        p.getOutputStream().close();
+        String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        if (p.waitFor() != 0) {
+            throw new AssertionError(String.join(" ", args) + ": " + out);
+        }
+        return out;
+    }
 }
