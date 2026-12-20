@@ -36,8 +36,8 @@ configurations {
 
 ext.bundledExtDir = 'ext/vscodelook'
 
-// tree-sitter's own library as modules/lib/<arch>/... (each system has its own file name): NetBeans finds it there for the module. From inside its jar
-// the binding would copy it into the temp folder with each start of the IDE.
+// tree-sitter's own library as modules/lib/<arch>/... (each system has its own file name): NetBeans finds it there for the
+// module. From inside its jar the binding would copy it into the temp folder with each start of the IDE.
 ext.treeSitterLibrary = {
     from({ zipTree(configurations.bundled.files.find { it.name.startsWith('ktreesitter-jvm') }) }) {
         include 'lib/**'
@@ -49,6 +49,18 @@ ext.treeSitterLibrary = {
         }
     }
 }
+
+// the jar of the binding without those libraries: once is enough in the NBM
+def treeSitterClasses = tasks.register('treeSitterClasses', Zip) {
+    from({ zipTree(configurations.bundled.files.find { it.name.startsWith('ktreesitter-jvm') }) }) {
+        exclude 'lib/**'
+        includeEmptyDirs = false
+    }
+    archiveFileName = provider { configurations.bundled.files.find { it.name.startsWith('ktreesitter-jvm') }.name }
+    destinationDirectory = file("${buildDir}/bundled")
+}
+// what is shipped in modules/ext/vscodelook
+ext.bundledJars = files({ configurations.bundled.files.findAll { !it.name.startsWith('ktreesitter-jvm') } }, treeSitterClasses)
 
 nbm {
     moduleAuthor = 'Chris2011'
@@ -112,7 +124,7 @@ tasks.named('packageNbm').configure {
         include '**/*'
         exclude 'manifest.mf'
     }
-    from(configurations.bundled) {
+    from(bundledJars) {
         into "netbeans/modules/${bundledExtDir}"
     }
     into('netbeans/modules', treeSitterLibrary)
@@ -218,7 +230,7 @@ dependencies {
 tasks.register('demo') {
     group = 'documentation'
     description = 'Paints screenshots and slow GIFs of the plugin into docs/media'
-    dependsOn 'jar'
+    dependsOn 'jar', 'treeSitterClasses'
     outputs.upToDateWhen { false }
 
     doLast {
@@ -231,7 +243,7 @@ tasks.register('demo') {
         def userdir = new File(root, 'userdir')
         def jarFile = jar.archiveFile.get().asFile
         project.copy { from jarFile; into new File(userdir, 'modules') }
-        project.copy { from configurations.bundled; into new File(userdir, "modules/${bundledExtDir}") }
+        project.copy { from bundledJars; into new File(userdir, "modules/${bundledExtDir}") }
         project.copy { into new File(userdir, 'modules'); with copySpec(treeSitterLibrary) }
         new File(userdir, "config/Modules").mkdirs()
         new File(userdir, 'var').mkdirs()
@@ -303,7 +315,7 @@ tasks.register('demo') {
 tasks.register('e2e') {
     group = 'verification'
     description = 'Runs the end-to-end scenario inside a real NetBeans (two starts)'
-    dependsOn 'jar', 'packageNbm'
+    dependsOn 'jar', 'packageNbm', 'treeSitterClasses'
     outputs.upToDateWhen { false }
 
     doLast {
@@ -330,7 +342,7 @@ tasks.register('e2e') {
             into userdir
         }
         project.copy { from jarFile; into new File(userdir, 'modules') }
-        project.copy { from configurations.bundled; into new File(userdir, "modules/${bundledExtDir}") }
+        project.copy { from bundledJars; into new File(userdir, "modules/${bundledExtDir}") }
         project.copy { into new File(userdir, 'modules'); with copySpec(treeSitterLibrary) }
         new File(userdir, "config/Modules/${moduleCodeNameDashed}.xml").text = """\
 <?xml version="1.0" encoding="UTF-8"?>
