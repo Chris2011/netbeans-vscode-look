@@ -19,6 +19,7 @@ import org.openide.filesystems.FileChangeListener;
 import org.openide.filesystems.FileEvent;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
+import org.openide.loaders.DataNode;
 import org.openide.loaders.DataObject;
 import org.openide.loaders.DataObjectNotFoundException;
 import org.openide.nodes.AbstractNode;
@@ -140,7 +141,9 @@ public final class StructureNodes {
                 parents = new HashMap<>();
                 java.util.Map<FileObject, java.util.Map<String, Node>> folders = new HashMap<>(); // a project's view may mix files of several
                 for (Node n : original.getChildren().snapshot()) {
-                    DataObject d = n.isLeaf() ? n.getLookup().lookup(DataObject.class) : null;
+                    // a lookup makes NetBeans open files of unknown types to see whether they are text
+                    DataObject d = !n.isLeaf() ? null : n instanceof DataNode ? ((DataNode) n).getDataObject()
+                            : n.getLookup().lookup(DataObject.class);
                     FileObject f = d == null ? null : d.getPrimaryFile();
                     if (f != null && f.isData() && f.getParent() != null) {
                         folders.computeIfAbsent(f.getParent(), k -> new HashMap<>()).put(f.getNameExt(), n);
@@ -193,7 +196,9 @@ public final class StructureNodes {
         private final NodeListener leaf = new org.openide.nodes.NodeAdapter() { // FilterNode has others of these names
             @Override
             public void propertyChange(PropertyChangeEvent e) {
-                if (Node.PROP_LEAF.equals(e.getPropertyName())) {
+                // A folder stays one: NetBeans' source folders are a leaf for a moment while they look at their files, and a
+                // tree that shows the children would get others in their place (empty rows). They follow the original anyway.
+                if (Node.PROP_LEAF.equals(e.getPropertyName()) && !(getChildren() instanceof StructureNodes.Files)) {
                     update();
                 }
             }
@@ -223,7 +228,7 @@ public final class StructureNodes {
                     : org.openide.nodes.Children.LEAF;
         }
 
-        void update() {
+        private void update() {
             org.openide.nodes.Children.MUTEX.postWriteRequest(() -> setChildren(children(getOriginal(), nested, folder)));
         }
     }
