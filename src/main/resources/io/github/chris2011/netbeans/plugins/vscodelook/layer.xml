@@ -28,6 +28,10 @@
     -->
     <folder name="Actions">
         <folder name="View">
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-language-mode.instance">
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.language.LanguagePicker.action"/>
+                <attr name="instanceOf" stringvalue="javax.swing.Action"/>
+            </file>
             <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-LEFT.instance">
                 <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModeAction.create"/>
                 <attr name="instanceOf" stringvalue="javax.swing.Action"/>
@@ -278,6 +282,11 @@
                     <attr name="position" intvalue="430"/>
                 </file>
             </folder>
+            <!-- the language of the open document only (VS Code: Change Language Mode) -->
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-language-mode.shadow">
+                <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-language-mode.instance"/>
+                <attr name="position" intvalue="1199"/>
+            </file>
         </folder>
         <folder name="Tools">
             <!-- Tools > Options: the dialog with the tree of all pages; same name as NetBeans' entry, so it replaces it -->

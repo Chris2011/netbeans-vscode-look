@@ -31,6 +31,8 @@ final class StatusBar extends JPanel {
     private final JLabel branch = new JLabel();
     private final JLabel text = new JLabel();
     private final JLabel caret = new JLabel();
+    private final io.github.chris2011.netbeans.plugins.vscodelook.language.LanguagePicker.Button language =
+            new io.github.chris2011.netbeans.plugins.vscodelook.language.LanguagePicker.Button();
     private final ProgressLine progress = new ProgressLine();
     private JTextComponent editor;
     private final CaretListener caretListener = e -> showCaret();
@@ -44,7 +46,7 @@ final class StatusBar extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(2, 10, 2, 10));
         io.github.chris2011.netbeans.plugins.vscodelook.theme.LookRefresh.with(this,
                 () -> setBackground(Colors.color("StatusBar.background", "#181818", "#FAFAFD")));
-        for (JLabel l : new JLabel[] {branch, text, caret}) {
+        for (JLabel l : new JLabel[] {branch, text, caret, language}) {
             io.github.chris2011.netbeans.plugins.vscodelook.theme.LookRefresh.with(l,
                     () -> l.setForeground(Colors.color("StatusBar.foreground", "#CCCCCC", "#202020")));
         }
@@ -53,7 +55,11 @@ final class StatusBar extends JPanel {
         JPanel east = new JPanel(new BorderLayout(16, 0));
         east.setOpaque(false);
         east.add(progress, BorderLayout.CENTER);
-        east.add(caret, BorderLayout.EAST);
+        JPanel right = new JPanel(new BorderLayout(16, 0));
+        right.setOpaque(false);
+        right.add(caret, BorderLayout.CENTER);
+        right.add(language, BorderLayout.EAST);
+        east.add(right, BorderLayout.EAST);
         add(east, BorderLayout.EAST);
         StatusDisplayer.getDefault().addChangeListener(statusListener);
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addPropertyChangeListener("permanentFocusOwner", focusListener);
@@ -100,6 +106,7 @@ final class StatusBar extends JPanel {
             editor.addCaretListener(caretListener);
         }
         showCaret();
+        language.follow(editor);
     }
 
     private void showCaret() {
