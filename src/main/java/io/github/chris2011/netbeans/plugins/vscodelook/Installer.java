@@ -42,6 +42,7 @@ public final class Installer extends ModuleInstall {
         step("zoom", io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom::install, new StringBuilder());
         step("compact mode", io.github.chris2011.netbeans.plugins.vscodelook.viewmode.CompactMode::install, new StringBuilder());
         step("sticky scroll", io.github.chris2011.netbeans.plugins.vscodelook.common.StickyScroll::install, new StringBuilder());
+        step("hand cursor", io.github.chris2011.netbeans.plugins.vscodelook.common.HandCursor::install, new StringBuilder());
         io.github.chris2011.netbeans.plugins.vscodelook.settings.SettingsRegistry.terminalProfiles = TerminalProfiles::names;
         WindowManager.getDefault().addWindowSystemListener(EARLY);
         LOG.info(() -> "VS Code Look module started in " + (System.nanoTime() - startNanos) / 1_000_000 + " ms");
@@ -141,6 +142,7 @@ public final class Installer extends ModuleInstall {
             io.github.chris2011.netbeans.plugins.vscodelook.viewmode.CompactMode.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.common.StickyScroll.uninstall();
+            io.github.chris2011.netbeans.plugins.vscodelook.common.HandCursor.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.titlebar.ToolbarIcons.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.menu.SubMenuReturn.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionHeader.uninstallHover();

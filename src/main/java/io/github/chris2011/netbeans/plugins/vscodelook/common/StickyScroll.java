@@ -128,6 +128,7 @@ public final class StickyScroll extends JComponent {
         setName("stickyScroll");
         add(renderers);
         setVisible(false);
+        setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR)); // a click reveals the row
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
