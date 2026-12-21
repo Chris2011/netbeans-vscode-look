@@ -337,7 +337,12 @@ public final class EditorOutline extends JComponent {
             if (sourceVersion != version.get()) {
                 return;
             }
-            paintEditor(new TextColors((Graphics2D) real, new Rectangle(0, y, editor.getWidth(), height), runs));
+            try {
+                paintEditor(new TextColors((Graphics2D) real, new Rectangle(0, y, editor.getWidth(), height), runs));
+            } catch (RuntimeException ex) { // e.g. a TextMate grammar of NetBeans with a pattern its regex library refuses
+                java.util.logging.Logger.getLogger(EditorOutline.class.getName()).log(java.util.logging.Level.FINE, "No colors of the editor", ex);
+                runs.clear();
+            }
             for (TextColors.Run r : runs) {
                 int from = editor.viewToModel2D(new Point2D.Double(r.from + 0.5, r.y));
                 int to = Math.min(source.colors.length, editor.viewToModel2D(new Point2D.Double(r.to - 0.5, r.y)));
