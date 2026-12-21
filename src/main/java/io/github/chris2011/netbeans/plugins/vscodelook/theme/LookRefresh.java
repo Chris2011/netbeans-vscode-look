@@ -46,6 +46,19 @@ public final class LookRefresh {
     private static final String[] LINES = {"Panel.background", "ToolBar.background", "EditorPane.background", "controlShadow",
         "Component.borderColor", "Separator.foreground"};
     private static final Map<Integer, String> LINES_BEFORE = new HashMap<>();
+    /**
+     * Colors of the theme before by their value, for backgrounds and for text: NetBeans copies some into colors of its own
+     * (the GUI builder, its hints, Output), and only the value tells they were the theme's.
+     */
+    private static final Map<Integer, String> BACKGROUNDS_BEFORE = new HashMap<>();
+    private static final Map<Integer, String> TEXTS_BEFORE = new HashMap<>();
+    /** Which key a value stands for when several keys have it: the most common first. */
+    private static final String[] BACKGROUNDS = {"Panel.background", "control", "List.background", "Tree.background",
+        "TextField.background", "EditorPane.background", "TextArea.background", "Table.background", "Viewport.background",
+        "ScrollPane.background", "ToolBar.background", "window", "Label.background", "nb.output.background"};
+    private static final String[] TEXTS = {"Label.foreground", "Panel.foreground", "textText", "controlText", "List.foreground",
+        "Tree.foreground", "TextField.foreground", "EditorPane.foreground", "Label.disabledForeground", "textInactiveText",
+        "nb.output.foreground"};
     /** A size or font as it is without zoom, and what it was made then: {@link Sized}. */
     private static final String SIZES = "vscodelook.sizes";
 
@@ -77,6 +90,10 @@ public final class LookRefresh {
     static void remember() {
         BEFORE.clear();
         LINES_BEFORE.clear();
+        BACKGROUNDS_BEFORE.clear();
+        TEXTS_BEFORE.clear();
+        byValue(BACKGROUNDS, ".background", BACKGROUNDS_BEFORE);
+        byValue(TEXTS, ".foreground", TEXTS_BEFORE);
         for (String key : keys()) {
             Object value = UIManager.get(key);
             if (value instanceof Border || value instanceof Color) {
@@ -89,6 +106,27 @@ public final class LookRefresh {
                 LINES_BEFORE.putIfAbsent(c.getRGB(), key);
             }
         }
+    }
+
+    private static void byValue(String[] first, String suffix, Map<Integer, String> out) {
+        List<String> keys = new ArrayList<>(List.of(first));
+        keys().stream().filter(k -> k.endsWith(suffix)).sorted().forEach(keys::add);
+        for (String key : keys) {
+            Color c = UIManager.getColor(key);
+            if (c != null) {
+                out.putIfAbsent(c.getRGB(), key);
+            }
+        }
+    }
+
+    /** The color of the new theme for a color a component has of its own; null: it is not one of the theme before. */
+    static Color renew(Color c, boolean background) {
+        String key = BEFORE.get(c);
+        if (key == null && !(c instanceof UIResource)) {
+            key = (background ? BACKGROUNDS_BEFORE : TEXTS_BEFORE).get(c.getRGB());
+        }
+        Color now = key == null ? null : UIManager.getColor(key);
+        return now == null || now.getRGB() == c.getRGB() ? null : now;
     }
 
     /** Values of the look and feel before that NetBeans put over it once, at its start: the new one has its own. */
@@ -136,6 +174,8 @@ public final class LookRefresh {
             c.repaint();
         }
         BEFORE.clear();
+        BACKGROUNDS_BEFORE.clear();
+        TEXTS_BEFORE.clear();
     }
 
     /**
@@ -247,11 +287,13 @@ public final class LookRefresh {
             if (from != to) {
                 sizes(j, font, from, to);
             }
-            if (j.isBackgroundSet() && UIManager.get(BEFORE.getOrDefault(j.getBackground(), "")) instanceof Color) {
-                j.setBackground(UIManager.getColor(BEFORE.get(j.getBackground())));
+            Color bg = j.isBackgroundSet() && j.getBackground() != null ? renew(j.getBackground(), true) : null;
+            if (bg != null) {
+                j.setBackground(bg);
             }
-            if (j.isForegroundSet() && UIManager.get(BEFORE.getOrDefault(j.getForeground(), "")) instanceof Color) {
-                j.setForeground(UIManager.getColor(BEFORE.get(j.getForeground())));
+            Color fg = j.isForegroundSet() && j.getForeground() != null ? renew(j.getForeground(), false) : null;
+            if (fg != null) {
+                j.setForeground(fg);
             }
             if (j.getComponentPopupMenu() != null) {
                 update(j.getComponentPopupMenu(), from, to);
