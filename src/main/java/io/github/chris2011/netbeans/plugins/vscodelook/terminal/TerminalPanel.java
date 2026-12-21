@@ -197,7 +197,14 @@ public final class TerminalPanel extends JPanel {
         });
         // the only terminal has no list: its name is before the buttons, as in VS Code
         name.setIcon(ActivityIcons.text("terminal", 18));
-        name.setToolTipText("Double click to rename, right click for the shell");
+        // the terminal's card instead of a tooltip, as in VS Code: over the name and over each row of the list
+        TerminalCard.attach(name, (c, p) -> focused == null ? null : new Object[] {focused, new java.awt.Rectangle(0, 0,
+                c.getWidth(), c.getHeight())});
+        TerminalCard.attach(list, (c, p) -> {
+            int row = list.locationToIndex(p);
+            java.awt.Rectangle cell = row < 0 ? null : list.getCellBounds(row, row);
+            return cell == null || !cell.contains(p) ? null : new Object[] {listModel.get(row), cell};
+        });
         name.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 8));
         name.addMouseListener(new MouseAdapter() {
             @Override

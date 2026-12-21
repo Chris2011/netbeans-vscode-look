@@ -117,6 +117,43 @@ public final class TerminalSession {
         return out;
     }
 
+    /** Process ID of the shell; -1 when it does not run (tests). */
+    public long pid = -1;
+    public final java.time.Instant started = java.time.Instant.now();
+    /** What the terminal puts into the environment of the shell: the profile's and its own, in that order. */
+    public Map<String, String> contributions = Map.of();
+    /** The shell sent prompt marks (VS Code's OSC 633 or FinalTerm's OSC 133): shell integration. */
+    public volatile boolean shellIntegration;
+    /** The shell and what runs in it, newest child each, as "PID command". */
+    public java.util.function.Supplier<List<String>> processes = List::of;
+
+    /** The command that started the shell, arguments with spaces quoted. */
+    public String commandLine() {
+        return profile.command == null ? "" : commandLine(profile.command);
+    }
+
+    static String commandLine(List<String> command) {
+        StringBuilder out = new StringBuilder();
+        for (String part : command) {
+            if (out.length() > 0) {
+                out.append(' ');
+            }
+            out.append(part.isEmpty() || part.contains(" ") ? '"' + part + '"' : part);
+        }
+        return out.toString();
+    }
+
+    /** {@code process} and what runs in it, down the newest child of each, with their PIDs. */
+    private static List<String> processes(ProcessHandle process) {
+        List<String> out = new java.util.ArrayList<>();
+        java.util.Comparator<ProcessHandle> newest = java.util.Comparator.comparing(
+                h -> h.info().startInstant().orElse(java.time.Instant.EPOCH));
+        for (ProcessHandle h = process; h != null && out.size() < 10; h = h.children().max(newest).orElse(null)) {
+            out.add(h.pid() + " " + h.info().command().orElse("?"));
+        }
+        return out;
+    }
+
     /** Visible screen text (tests, E2E). */
     public String screenText() {
         return screen.get();
@@ -178,9 +215,10 @@ public final class TerminalSession {
     /** Starts the profile's shell in {@code cwd} with a real pseudo terminal. */
     static TerminalSession startShell(TerminalProfiles.Profile profile, File cwd) throws IOException {
         Map<String, String> env = new HashMap<>(System.getenv());
-        env.putAll(profile.env);
-        env.put("TERM", "xterm-256color");
-        env.put("TERM_PROGRAM", "netbeans-vscode-look");
+        Map<String, String> ours = new java.util.LinkedHashMap<>(profile.env);
+        ours.put("TERM", "xterm-256color");
+        ours.put("TERM_PROGRAM", "netbeans-vscode-look");
+        env.putAll(ours);
         File dir = cwd != null && cwd.isDirectory() ? cwd : new File(System.getProperty("user.home"));
         PtyProcess process = new PtyProcessBuilder(profile.command.toArray(new String[0]))
                 .setDirectory(dir.getAbsolutePath())
@@ -208,6 +246,10 @@ public final class TerminalSession {
             }
         });
         session.programs = () -> ProcessHandle.of(process.pid()).map(TerminalSession::programs).orElse(List.of());
+        session.pid = process.pid();
+        session.contributions = java.util.Collections.unmodifiableMap(ours);
+        session.processes = () -> ProcessHandle.of(process.pid()).map(TerminalSession::processes).orElse(List.of());
+        connector.marked = () -> session.shellIntegration = true;
         session.state = () -> {
             try {
                 return "alive=" + process.isAlive() + " " + process.getClass().getSimpleName() + " size=" + process.getWinSize()
@@ -225,6 +267,11 @@ public final class TerminalSession {
         private final String name;
         /** Sizes passed to the pty, for diagnostics. */
         final java.util.List<String> resizes = new java.util.concurrent.CopyOnWriteArrayList<>();
+        /** Told once when the shell sends prompt marks. */
+        Runnable marked = () -> { };
+        private boolean seen;
+        /** The end of the last text read: a mark may come in two parts. */
+        private String tail = "";
 
         Connector(PtyProcess process, String name) {
             super(process, StandardCharsets.UTF_8);
@@ -253,6 +300,25 @@ public final class TerminalSession {
         @Override
         public boolean ready() throws IOException {
             return myInputStream.available() > 0;
+        }
+
+        @Override
+        public int read(char[] buf, int offset, int length) throws IOException {
+            int n = super.read(buf, offset, length);
+            if (n > 0 && !seen) {
+                String text = tail + new String(buf, offset, n);
+                if (marks(text)) {
+                    seen = true;
+                    marked.run();
+                }
+                tail = text.substring(Math.max(0, text.length() - 5));
+            }
+            return n;
+        }
+
+        /** Prompt marks of shell integration: OSC 633 (VS Code) or OSC 133 (FinalTerm, most prompts). */
+        static boolean marks(String text) {
+            return text.contains("\u001b]633;") || text.contains("\u001b]133;");
         }
     }
 
