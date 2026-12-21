@@ -189,6 +189,7 @@ public final class E2EScenario {
             step("compact menu: the next item sits right after the burger", paletteSteps::burgerGap);
             step("palette shows icons for files and views, settings as toggles", paletteSteps::paletteIcons);
             step("terminal: real shell in the project folder, output on screen", terminalSteps::terminalShell);
+            step("terminal: the card of a terminal shows PID, command line, environment and details", terminalSteps::terminalCard);
             step("terminal: split, rename, hide and show keep the shells", terminalSteps::terminalSplit);
             step("terminal: text cursor, cells on the panel color, icons in the tool bar", terminalSteps::terminalLook);
             step("terminal: open the repository in the integrated terminal, context actions registered", terminalSteps::terminalOpenIn);

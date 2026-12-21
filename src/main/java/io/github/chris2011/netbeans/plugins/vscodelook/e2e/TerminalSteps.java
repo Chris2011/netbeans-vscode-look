@@ -53,6 +53,86 @@ public final class TerminalSteps extends E2ESupport {
         return true;
     }
 
+    /** The card of a terminal (VS Code's hover): PID, command line, shell integration, the two links. */
+    public Boolean terminalCard() throws Exception {
+        TerminalPanel panel = onEdt(TerminalPanel::get);
+        if (onEdt(() -> panel.sessions().isEmpty())) {
+            return null;
+        }
+        TerminalSession s = onEdt(() -> panel.sessions().get(0));
+        String texts = onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalCard.show(panel, s, new java.awt.Rectangle(40, 10, 120, 20));
+            javax.swing.JComponent card = io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalCard.shown();
+            StringBuilder out = new StringBuilder();
+            for (String n : new String[] {"name", "pid", "command", "integration"}) {
+                java.awt.Component c = ToastSteps.named(card, "terminal.card." + n);
+                out.append(c instanceof javax.swing.JLabel ? ((javax.swing.JLabel) c).getText() : "(no " + n + ")").append('|');
+            }
+            return out.toString();
+        });
+        // a picture of the card (it goes at once while the mouse is elsewhere)
+        java.awt.image.BufferedImage picture = onEdt(() -> {
+            javax.swing.JComponent card = io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalCard.content(s);
+            java.awt.Dimension d = card.getPreferredSize();
+            java.awt.image.BufferedImage i = new java.awt.image.BufferedImage(d.width, d.height, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D g = i.createGraphics();
+            card.setSize(d);
+            layOut(card);
+            card.printAll(g);
+            g.dispose();
+            return i;
+        });
+        javax.imageio.ImageIO.write(picture, "png", new File(new File(System.getProperty(E2EScenario.PROP)).getParentFile(),
+                "terminal-card.png"));
+        String[] dialogs = new String[2];
+        for (int i = 0; i < 2; i++) {
+            String link = i == 0 ? "terminal.card.environment" : "terminal.card.details";
+            int at = i;
+            onEdt(() -> {
+                if (io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalCard.shown() == null) {
+                    io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalCard.show(panel, s, new java.awt.Rectangle(40, 10, 120, 20));
+                }
+                java.awt.Component l = ToastSteps.named(io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalCard.shown(), link);
+                l.dispatchEvent(new java.awt.event.MouseEvent(l, java.awt.event.MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0,
+                        2, 2, 1, false, java.awt.event.MouseEvent.BUTTON1));
+                return null;
+            });
+            waitFor(() -> {
+                java.awt.Dialog d = io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalCard.lastDialog();
+                return d != null && d.isShowing();
+            });
+            dialogs[at] = onEdt(() -> {
+                java.awt.Dialog d = io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalCard.lastDialog();
+                java.awt.Component t = d == null ? null : ToastSteps.named(d, "terminal.card.text");
+                String text = t instanceof javax.swing.text.JTextComponent ? ((javax.swing.text.JTextComponent) t).getText() : "(no dialog)";
+                if (d != null) {
+                    d.dispose();
+                }
+                return text;
+            });
+        }
+        onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalCard.hide();
+            return null;
+        });
+        String pid = "Process ID (PID): " + s.pid;
+        if (!texts.contains(pid) || !texts.contains("Command line: " + s.commandLine()) || s.commandLine().isEmpty()
+                || !texts.contains("Shell integration: ") || !dialogs[0].contains("TERM_PROGRAM=netbeans-vscode-look")
+                || !dialogs[1].contains("Processes (PID, program):") || !dialogs[1].contains("  " + s.pid + " ")) {
+            throw new AssertionError("card " + texts + " environment [" + dialogs[0] + "] details [" + dialogs[1] + "]");
+        }
+        return true;
+    }
+
+    private static void layOut(java.awt.Container c) {
+        c.doLayout();
+        for (java.awt.Component child : c.getComponents()) {
+            if (child instanceof java.awt.Container) {
+                layOut((java.awt.Container) child);
+            }
+        }
+    }
+
     public Boolean terminalSplit() throws Exception {
         TerminalPanel panel = onEdt(TerminalPanel::get);
         if (onEdt(() -> panel.sessions().isEmpty())) {
