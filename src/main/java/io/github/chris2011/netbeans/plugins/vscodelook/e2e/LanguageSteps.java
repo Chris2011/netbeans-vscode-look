@@ -163,6 +163,32 @@ final class LanguageSteps extends E2ESupport {
         LanguagePicker.Button button = onEdt(() -> find(main.getRootPane(), LanguagePicker.Button.class));
         String buttonBefore = onEdt(() -> button == null ? "no entry in the status bar" : button.getText());
 
+        // the caret at the end: the switch must not leave it past the end of a document (BadLocationException)
+        java.util.List<String> bad = new java.util.ArrayList<>();
+        java.util.logging.Handler badLocations = new java.util.logging.Handler() {
+            @Override
+            public void publish(java.util.logging.LogRecord r) {
+                for (Throwable t = r.getThrown(); t != null; t = t.getCause()) {
+                    if (t instanceof javax.swing.text.BadLocationException) {
+                        bad.add(t.getMessage());
+                    }
+                }
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        java.util.logging.Logger.getLogger("").addHandler(badLocations);
+        onEdt(() -> {
+            editor.setCaretPosition(doc.getLength());
+            return null;
+        });
+
         phase = "list";
         // as the user does it: the list, "html" typed, Enter
         JPopupMenu popup = onEdt(() -> LanguagePicker.open(editor, button));
@@ -181,7 +207,7 @@ final class LanguageSteps extends E2ESupport {
         });
         phase = "after";
         String after = waitForValue(() -> onEdt(() -> lexed(doc)), "text/html"::equals);
-        String buttonAfter = waitForValue(() -> onEdt(() -> button == null ? "" : button.getText()), LanguageMode.name("text/html")::equals);
+        String buttonAfter = waitForValue(() -> onEdt(() -> button == null ? "" : button.getText()), LanguageMode.label("text/html")::equals);
         Thread.sleep(800);
         Set<Integer> htmlColors = onEdt(() -> colors(editor));
         int htmlFailed = failedPaints - mdFailed;
@@ -219,6 +245,18 @@ final class LanguageSteps extends E2ESupport {
             return null;
         });
         String back = waitForValue(() -> onEdt(() -> lexed(doc)), own::equals);
+        phase = "no kit";
+        // a type without an editor kit of its own (C++ without its module), the caret at the end
+        String noKit = onEdt(() -> {
+            editor.setCaretPosition(doc.getLength());
+            LanguageMode.set(editor, "text/x-c++");
+            String k = ((javax.swing.JEditorPane) editor).getEditorKit().getContentType();
+            boolean same = editor.getDocument() == doc;
+            LanguageMode.set(editor, own);
+            return k + " " + same + " " + editor.getCaretPosition() + "/" + doc.getLength();
+        });
+        Thread.sleep(300);
+        java.util.logging.Logger.getLogger("").removeHandler(badLocations);
         String ownAfter = onEdt(() -> LanguageMode.own(doc));
         for (FileObject fo : new FileObject[] {pageFo, otherFo}) {
             onEdt(() -> DataObject.find(fo).getLookup().lookup(EditorCookie.class).close());
@@ -232,14 +270,15 @@ final class LanguageSteps extends E2ESupport {
         }
         Set<Integer> onlyHtml = new TreeSet<>(htmlColors);
         onlyHtml.removeAll(mdColors);
-        if (!own.equals(before) || !LanguageMode.name(own).equals(buttonBefore) || !"text/html".equals(first)
-                || !"text/html".equals(after) || !LanguageMode.name("text/html").equals(buttonAfter) || onlyHtml.isEmpty() || htmlFailed > 0 || !sameFile || !"text/html".equals(kit)
+        if (!own.equals(before) || !LanguageMode.label(own).equals(buttonBefore) || !"text/html".equals(first)
+                || !"text/html".equals(after) || !LanguageMode.label("text/html").equals(buttonAfter) || onlyHtml.isEmpty() || htmlFailed > 0 || !sameFile || !"text/html".equals(kit)
                 || !offered.contains("div") || !(own + " " + own).equals(otherType)
-                || !own.equals(back) || !own.equals(ownAfter)) {
+                || !own.equals(back) || !own.equals(ownAfter) || !bad.isEmpty() || !noKit.contains(" true ")) {
             throw new AssertionError("before " + before + " [" + buttonBefore + "], first in the list " + first + ", after "
                     + after + " [" + buttonAfter + "], new colors " + onlyHtml.size() + ", failed paints " + mdFailed + "/" + htmlFailed
                     + ", same editor " + sameFile + ", kit " + kit
-                    + ", completion " + offered + ", other file " + otherType + ", back " + back + " own " + ownAfter);
+                    + ", completion " + offered + ", other file " + otherType + ", back " + back + " own " + ownAfter
+                    + ", no kit " + noKit + ", bad locations " + bad);
         }
         return true;
     }
