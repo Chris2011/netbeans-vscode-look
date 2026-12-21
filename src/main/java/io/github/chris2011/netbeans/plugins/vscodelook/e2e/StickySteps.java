@@ -104,10 +104,19 @@ final class StickySteps extends E2ESupport {
                 Settings.prefs().remove(StickyScroll.KEY);
                 return null;
             });
-            List<Object> report = List.of(explorer, attached, shown, clicked, afterClick, pushed, off);
+            // the hand over a row, the arrow again when the mouse leaves (HandCursor)
+            String hand = onEdt(() -> {
+                java.awt.Rectangle r = tree.getRowBounds(tree.getRowCount() - 1);
+                tree.dispatchEvent(new MouseEvent(tree, MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0,
+                        r.x + 2, r.y + 2, 0, false));
+                boolean over = io.github.chris2011.netbeans.plugins.vscodelook.common.HandCursor.shows(tree);
+                tree.dispatchEvent(new MouseEvent(tree, MouseEvent.MOUSE_EXITED, System.currentTimeMillis(), 0, -1, -1, 0, false));
+                return over + " " + tree.getCursor().getType();
+            });
+            List<Object> report = List.of(explorer, attached, shown, clicked, afterClick, pushed, off, hand);
             if (!explorer || !attached || !"[src, src-demo]".equals(shown) || !"src-demo".equals(clicked)
-                    || !"[]".equals(afterClick) || !"[src]".equals(pushed) || !"[]".equals(off)) {
-                throw new AssertionError("explorer, attached, shown, clicked, after the click, pushed, off: " + report);
+                    || !"[]".equals(afterClick) || !"[src]".equals(pushed) || !"[]".equals(off) || !"true 0".equals(hand)) {
+                throw new AssertionError("explorer, attached, shown, clicked, after the click, pushed, off, hand: " + report);
             }
             return true;
         } finally {
