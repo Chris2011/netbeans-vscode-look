@@ -752,6 +752,17 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   `virtual-text-prepend`, das auch Javas Parameternamen nutzen) vor dem Zeilenumbruch. Option „Commit of the Line“ (an). Grau und
   in der Hinweisschrift: so malt NetBeans eingeblendeten Text. Braucht das installierte `git`.
 
+## 2y. Runde: Hell/Dunkel lesbar überall (WCAG AA)
+
+- [x] **Behoben: GUI-Builder und seine Hinweisleiste blieben im alten Theme** (dunkle Schrift auf dunklem Grund, 1,09:1). NetBeans
+  kopiert manche Theme-Farben in eigene Farben; `LookRefresh` erkennt sie jetzt auch am Wert (`BACKGROUNDS_BEFORE`,
+  `TEXTS_BEFORE`, eine Rangfolge für Werte, die mehrere Schlüssel haben) und gibt ihnen die Farbe des neuen Themes.
+- [x] **Prüfung im IDE-E2E** (`ContrastSteps`): mit GUI-Builder, Palette, Properties und Navigator offen, beim Start dunkel, nach
+  dem Wechsel hell und wieder dunkel: jeder Text (Labels, Knöpfe, Felder, Zellen von Listen, Bäumen, Tabellen) gegen das, was
+  dahinter liegt, mindestens 4,5:1 (große Schrift 3:1, abgeschaltete Bedienelemente ausgenommen, wie WCAG); kein Fenster zu mehr
+  als einem Drittel in den Farben des anderen Themes. Bericht `contrast.txt`.
+- Grenze: geprüft wird, was dabei offen ist; Inhalte, die eine Komponente selbst malt, nur über das Fensterbild.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.
