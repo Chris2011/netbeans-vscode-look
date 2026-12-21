@@ -189,6 +189,7 @@ public final class E2EScenario {
             step("terminal: split, rename, hide and show keep the shells", terminalSteps::terminalSplit);
             step("terminal: text cursor, cells on the panel color, icons in the tool bar", terminalSteps::terminalLook);
             step("terminal: open the repository in the integrated terminal, context actions registered", terminalSteps::terminalOpenIn);
+            step("contrast: everything readable after dark and light (WCAG AA), nothing in the old theme", new ContrastSteps()::audit);
             step("compact mode: on for the next start", viewModeSteps::compactForNextStart);
             if (System.getProperty(PROP + ".only", "").contains("perf")) {
                 step("perf: times of everyday actions", new PerfSteps()::run);

@@ -376,6 +376,78 @@ tasks.register('e2e') {
                 new File(src, 'PaletteProbe.java').text = 'package demo;\n\npublic class PaletteProbe {\n    public void probeMethod() {\n    }\n}\n'
             }
         }
+        // a GUI form outside of the opened projects: NetBeans' GUI builder and its palette for the contrast step
+        def formSrc = new File(root, 'projects/c/src/main/java/demo')
+        formSrc.mkdirs()
+        new File(root, 'projects/c/pom.xml').text = """<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>e2e</groupId><artifactId>c</artifactId><version>1</version><packaging>jar</packaging>
+  <properties><maven.compiler.release>17</maven.compiler.release></properties>
+</project>
+"""
+        new File(formSrc, 'FormProbe.form').text = '''<?xml version="1.0" encoding="UTF-8" ?>
+
+<Form version="1.5" maxVersion="1.9" type="org.netbeans.modules.form.forminfo.JPanelFormInfo">
+  <AuxValues>
+    <AuxValue name="FormSettings_autoResourcing" type="java.lang.Integer" value="0"/>
+    <AuxValue name="FormSettings_generateMnemonicsCode" type="java.lang.Boolean" value="false"/>
+    <AuxValue name="FormSettings_layoutCodeTarget" type="java.lang.Integer" value="1"/>
+  </AuxValues>
+  <Layout class="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout"/>
+  <SubComponents>
+    <Component class="javax.swing.JLabel" name="label">
+      <Properties>
+        <Property name="text" type="java.lang.String" value="A label of the form"/>
+      </Properties>
+      <Constraints>
+        <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout" value="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout\$BorderConstraintsDescription">
+          <BorderConstraints direction="North"/>
+        </Constraint>
+      </Constraints>
+    </Component>
+    <Component class="javax.swing.JButton" name="button">
+      <Properties>
+        <Property name="text" type="java.lang.String" value="A button"/>
+      </Properties>
+      <Constraints>
+        <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout" value="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout\$BorderConstraintsDescription">
+          <BorderConstraints direction="Center"/>
+        </Constraint>
+      </Constraints>
+    </Component>
+  </SubComponents>
+</Form>
+'''
+        new File(formSrc, 'FormProbe.java').text = '''package demo;
+
+public class FormProbe extends javax.swing.JPanel {
+
+    public FormProbe() {
+        initComponents();
+    }
+
+    @SuppressWarnings("unchecked")
+    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
+    private void initComponents() {
+
+        label = new javax.swing.JLabel();
+        button = new javax.swing.JButton();
+
+        setLayout(new java.awt.BorderLayout());
+
+        label.setText("A label of the form");
+        add(label, java.awt.BorderLayout.PAGE_START);
+
+        button.setText("A button");
+        add(button, java.awt.BorderLayout.CENTER);
+    }// </editor-fold>//GEN-END:initComponents
+
+    // Variables declaration - do not modify//GEN-BEGIN:variables
+    private javax.swing.JButton button;
+    private javax.swing.JLabel label;
+    // End of variables declaration//GEN-END:variables
+}
+'''
         def projects = "${new File(root, 'projects/a')};${new File(root, 'projects/b')}"
         def exe = new File(nbInstall, System.getProperty('os.name').toLowerCase().contains('win') ? 'bin/netbeans64.exe' : 'bin/netbeans')
 
