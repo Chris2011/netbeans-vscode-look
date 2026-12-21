@@ -20,12 +20,38 @@ public final class ToggleView extends JComponent {
         if (toggle == null || toggle.states.size() == 2) {
             return new Dimension(36, 18);
         }
-        java.awt.FontMetrics fm = getFontMetrics(UIManager.getFont("Label.font"));
+        java.awt.FontMetrics fm = getFontMetrics(font());
         int w = 0;
         for (String s : toggle.states) {
             w += fm.stringWidth(s) + 14;
         }
         return new Dimension(w, 18);
+    }
+
+    /** The segments' font: one size smaller than labels. Size and clicks are measured with it too. */
+    private static java.awt.Font font() {
+        java.awt.Font f = UIManager.getFont("Label.font");
+        return f.deriveFont(f.getSize2D() - 1f);
+    }
+
+    /** The state at {@code x} (in this view): the clicked segment, the other state of a switch; -1 beside it. */
+    int stateAt(int x) {
+        if (toggle == null) {
+            return -1;
+        }
+        if (toggle.states.size() == 2) {
+            return x >= getWidth() - 32 ? 1 - toggle.current.getAsInt() : -1;
+        }
+        java.awt.FontMetrics fm = getFontMetrics(font());
+        int left = getWidth() - getPreferredSize().width;
+        for (int i = 0; i < toggle.states.size(); i++) {
+            int w = fm.stringWidth(toggle.states.get(i)) + 14;
+            if (x >= left && x < left + w) {
+                return i;
+            }
+            left += w;
+        }
+        return -1;
     }
 
     @Override
@@ -50,7 +76,7 @@ public final class ToggleView extends JComponent {
             int knob = h - 4;
             g2.fillOval(current == 1 ? x + w - knob - 2 : x + 2, y + 2, knob, knob);
         } else {
-            g2.setFont(UIManager.getFont("Label.font").deriveFont(UIManager.getFont("Label.font").getSize2D() - 1f));
+            g2.setFont(font());
             java.awt.FontMetrics fm = g2.getFontMetrics();
             int x = getWidth() - getPreferredSize().width;
             g2.setColor(off);

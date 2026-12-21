@@ -146,6 +146,13 @@ public final class Palette {
                 int row = list.locationToIndex(e.getPoint());
                 if (row >= 0 && list.getModel().getElementAt(row) instanceof PaletteItem) {
                     list.setSelectedIndex(row);
+                    PaletteItem item = (PaletteItem) list.getModel().getElementAt(row);
+                    int state = SwingUtilities.isRightMouseButton(e) ? -1 : stateAt(row, item, e.getPoint());
+                    if (state >= 0) { // a segment of a setting: that state, not the next one
+                        item.toggle.select.accept(state);
+                        list.repaint();
+                        return;
+                    }
                     runSelected(SwingUtilities.isRightMouseButton(e));
                 }
             }
@@ -370,6 +377,23 @@ public final class Palette {
             list.setSelectedIndex(found);
             list.ensureIndexIsVisible(found);
         }
+    }
+
+    /** The state of a setting's segments under {@code p}; -1 elsewhere. The row is laid out as painted. */
+    int stateAt(int row, PaletteItem item, java.awt.Point p) {
+        if (item.toggle == null) {
+            return -1;
+        }
+        java.awt.Rectangle cell = list.getCellBounds(row, row);
+        java.awt.Component c = list.getCellRenderer().getListCellRendererComponent(list, item, row, true, false);
+        if (cell == null || !(c instanceof PaletteRenderer)) {
+            return -1;
+        }
+        PaletteRenderer r = (PaletteRenderer) c;
+        r.setBounds(cell);
+        r.doLayout();
+        r.east.doLayout();
+        return r.toggle.stateAt(p.x - cell.x - r.east.getX() - r.toggle.getX());
     }
 
     PaletteItem selected() {
