@@ -107,19 +107,19 @@
             <file name="io-github-chris2011-netbeans-plugins-vscodelook-look-zoomIn.instance">
                 <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.theme.LookAction.create"/>
                 <attr name="instanceOf" stringvalue="javax.swing.Action"/>
-                <attr name="displayName" stringvalue="Zoom In"/>
+                <attr name="displayName" stringvalue="Zoom IDE In"/>
                 <attr name="what" stringvalue="zoomIn"/>
             </file>
             <file name="io-github-chris2011-netbeans-plugins-vscodelook-look-zoomOut.instance">
                 <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.theme.LookAction.create"/>
                 <attr name="instanceOf" stringvalue="javax.swing.Action"/>
-                <attr name="displayName" stringvalue="Zoom Out"/>
+                <attr name="displayName" stringvalue="Zoom IDE Out"/>
                 <attr name="what" stringvalue="zoomOut"/>
             </file>
             <file name="io-github-chris2011-netbeans-plugins-vscodelook-look-zoomReset.instance">
                 <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.theme.LookAction.create"/>
                 <attr name="instanceOf" stringvalue="javax.swing.Action"/>
-                <attr name="displayName" stringvalue="Reset Zoom"/>
+                <attr name="displayName" stringvalue="Reset IDE Zoom"/>
                 <attr name="what" stringvalue="zoomReset"/>
             </file>
         </folder>

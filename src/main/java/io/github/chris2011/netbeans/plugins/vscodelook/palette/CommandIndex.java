@@ -66,6 +66,9 @@ public final class CommandIndex {
         }
     }
 
+    /** Layer names of the actions of NetBeans' image viewer. */
+    private static final String IMAGE_VIEWER = "org-netbeans-modules-image-";
+
     public static volatile List<Command> commands;
     public static volatile List<Option> options;
 
@@ -177,7 +180,11 @@ public final class CommandIndex {
                 continue;
             }
             String category = folder.getNameExt();
-            Command c = new Command(child.getPath(), name, category, menus.getOrDefault(child.getPath(), ""),
+            String where = menus.getOrDefault(child.getPath(), "");
+            if (where.isEmpty() && child.getName().startsWith(IMAGE_VIEWER)) {
+                where = "Image Viewer"; // NetBeans' zoom of an open image, also in View: says what it zooms
+            }
+            Command c = new Command(child.getPath(), name, category, where,
                     keys.getOrDefault(child.getPath(), ""));
             c.iconBase = attr(child, "iconBase", null);
             out.add(c);
