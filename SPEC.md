@@ -785,6 +785,11 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   Lexer-SPI `MutableTextInput`, Parsing-API).
   Grenzen: Beim erneuten Öffnen gilt wieder der Typ der Datei. Fenster, die NetBeans für den Dateityp hat (Navigator,
   Vorschau von Markdown), bleiben die des Dateityps.
+  Die Statusleiste zeigt Name und Typ, z. B. „Java (text/x-java)“.
+  Behoben: Wechsel mit dem Cursor weit hinten (z. B. Java → C++) warf `BadLocationException` in NetBeans'
+  Zeilen-Highlighting: für einen Augenblick hat der Editor ein leeres Dokument. Der Cursor steht dabei jetzt auf 0 und kommt
+  danach zurück. Ein Typ ohne eigenes Kit (C++ ohne sein Modul) bekommt NetBeans' Plain-Kit
+  (`CloneableEditorSupport.getEditorKit`).
 
 - [x] **Zoom eindeutig benannt**: unsere Befehle heißen „Zoom IDE In“, „Zoom IDE Out“, „Reset IDE Zoom“, die Option „IDE Zoom“. Das
   andere „View: Zoom In“ der Palette ist NetBeans' Zoom des Bildbetrachters (wirkt nur bei offenem Bild); die Palette zeigt
@@ -807,6 +812,13 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   nicht ein). „Show Environment Contributions“: was das Terminal der Shell in die Umgebung gibt (Profil, `TERM`,
   `TERM_PROGRAM`). „Show Details“: alles, dazu Startordner, Startzeit und was in der Shell läuft (PID, Programm), zum Kopieren.
   Beide Fenster sind nicht modal. Die Karte geht, wenn die Maus weder über ihr noch über dem Namen ist; sie ersetzt den Tooltip.
+
+- [x] **Hand-Cursor über Klickbarem** (`HandCursor`, wie VS Codes Pointer), in allen Fenstern: Buttons (auch Toggle, Checkbox,
+  Pfeil einer Auswahlliste), nicht editierbare Auswahllisten, Tabs eines `JTabbedPane` und die Zeilen von Listen und Bäumen
+  (ganze Breite, nicht darunter). Menüpunkte behalten den Pfeil wie in VS Code; deaktivierte auch. Ein Cursor, den eine
+  Komponente selbst setzt, bleibt. Ein AWT-Maus-Listener, öffentliche API; verlässt die Maus die Komponente, nimmt er seinen
+  Cursor zurück (Kinder erben ihn sonst). Sticky-Scroll-Zeilen zeigen die Hand. Eigene Links, Karten und Kopfzeilen setzen
+  sie schon selbst.
 
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
