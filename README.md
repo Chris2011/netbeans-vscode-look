@@ -34,6 +34,8 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 - **Source Control**: changes as a list or a folder tree, stage / unstage / discard, all NetBeans Git actions in the
   section menu, and a graph of the commits with their branches. A branch with commits of its own can become a pull request
   on GitHub, into the branch it split off.
+- **Focus mode**: the class, method or block at the cursor keeps its colors, the rest is dim.
+- **Commit of the line**: behind the line of the cursor, who changed it last, when, and the message, as in VS Code.
 - **Dark and light** without a restart, and a **zoom** for the whole IDE (Alt+Shift with +, -, 0).
 - **Search**: results as a folder tree with file icons and line numbers.
 - **Command palette**, **burger menu** instead of the menu bar, integrated **terminal**.

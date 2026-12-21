@@ -738,6 +738,20 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   statt `main`), bei einem Fork das Original. Ist der Branch nicht veröffentlicht, fragt ein Klick, ob er gepusht werden soll.
   Grenze: Ob es schon einen Pull Request gibt oder per Squash gemergt wurde, ist ohne Anmeldung bei GitHub nicht zu sehen.
 
+## 2x. Runde: Fokusmodus, Commit der Zeile
+
+- [x] **Fokusmodus** (`FocusMode`, wie JetBrains' „Focus Mode 2“, MIT): der Teil am Cursor (Klasse, Methode, Block) behält seine
+  Farben, alles andere steht in einer gedämpften Farbe. Der Teil ist die innerste Faltung am Cursor, die kein Kommentar und
+  nicht die Imports ist; damit geht es für jede Sprache, die NetBeans faltet (öffentliche Fold-API). Eine Highlights-Ebene für
+  alle Editoren (`Editors/` im Layer). View › Appearance › Focus Mode, Optionen „Focus Mode“ (aus) und „Focus Mode Color“
+  (leer: aus Text- und Hintergrundfarbe). Zeilenumbrüche bleiben ungefärbt, sonst zeigt NetBeans dort ein Zeichen.
+  Grenze: Ohne Faltungen (manche Sprachen) wird nichts gedämpft; Javadoc über einer Methode gehört nicht zu ihr.
+- [x] **Commit der Zeile** (`LineBlame`, wie VS Code): hinter der Zeile des Cursors „Autor, vor 2 Tagen • Nachricht“, eigene als
+  „You“, Ungespeichertes als „You • Uncommitted changes“. `git blame --porcelain --contents -` mit dem Text des Editors, also auch
+  für geänderte Zeilen richtig; Zeilenenden wie in der Datei. Angezeigt als NetBeans' eingeblendeter Text (Attribut
+  `virtual-text-prepend`, das auch Javas Parameternamen nutzen) vor dem Zeilenumbruch. Option „Commit of the Line“ (an). Grau und
+  in der Hinweisschrift: so malt NetBeans eingeblendeten Text. Braucht das installierte `git`.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.
