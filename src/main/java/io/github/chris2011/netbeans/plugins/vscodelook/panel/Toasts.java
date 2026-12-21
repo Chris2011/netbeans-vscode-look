@@ -256,7 +256,7 @@ public final class Toasts {
             setOpaque(false);
             int gap = Zoom.scale(6);
             // room for the shadow below and the gap to the next one
-            setBorder(BorderFactory.createEmptyBorder(Zoom.scale(10), Zoom.scale(12), Zoom.scale(8) + gap, Zoom.scale(8)));
+            setBorder(BorderFactory.createEmptyBorder(Zoom.scale(10), Zoom.scale(16), Zoom.scale(8) + gap, Zoom.scale(8)));
             int width = Zoom.scale(340);
 
             JLabel severity = new JLabel(severity(e));
@@ -307,6 +307,7 @@ public final class Toasts {
             if (more) {
                 JButton details = new JButton("Show Details");
                 details.setName("toast.showDetails");
+                details.putClientProperty("FlatLaf.style", Colors.ACCENT_BUTTON); // the toast's one action, in blue
                 details.addActionListener(a -> {
                     Toasts.close(this);
                     reveal(entry, this.frame);
@@ -360,16 +361,47 @@ public final class Toasts {
             int w = getWidth();
             int h = getHeight() - gap;
             int arc = Zoom.scale(8);
-            for (int i = 1; i <= 4; i++) { // soft shadow, as VS Code's widget shadow
-                g2.setColor(new Color(0, 0, 0, Colors.isDark() ? 28 : 12));
+            boolean dark = Colors.isDark();
+            for (int i = 1; i <= 4; i++) { // soft shadow, as VS Code's widget shadow; stronger on light ground
+                g2.setColor(new Color(0, 0, 0, dark ? 28 : 22));
                 g2.fillRoundRect(-i + 2, -i + 3, w + 2 * i - 4, h + 2 * i - 4, arc + i, arc + i);
             }
-            g2.setColor(Colors.color("PopupMenu.background", "#1F1F1F", "#FFFFFF"));
-            g2.fillRoundRect(0, 0, w - 1, h - 1, arc, arc);
-            g2.setColor(Colors.color("PopupMenu.borderColor", "#454545", "#C8C8C8"));
-            g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
+            java.awt.Shape card = new java.awt.geom.RoundRectangle2D.Float(0, 0, w - 1, h - 1, arc, arc);
+            g2.setColor(background());
+            g2.fill(card);
+            // the severity at the left edge: red, yellow, else the accent
+            java.awt.Shape clip = g2.getClip();
+            g2.clip(card);
+            g2.setColor(stripe(entry));
+            g2.fillRect(0, 0, Zoom.scale(4), h);
+            g2.setClip(clip);
+            // a frame in the accent, as a focused button: the toast stands out from the panels behind it
+            g2.setStroke(new java.awt.BasicStroke(Math.max(1f, Zoom.scale(1))));
+            g2.setColor(Colors.color("Button.default.background", "#0078D4", "#005FB8"));
+            g2.draw(card);
             g2.dispose();
         }
+    }
+
+    /** A shade above the popups in dark (the editor has their color), white in light. */
+    static Color background() {
+        if (!Colors.isDark()) {
+            return Color.WHITE;
+        }
+        Color c = Colors.color("PopupMenu.background", "#1F1F1F", "#FFFFFF");
+        int up = 14;
+        return new Color(Math.min(255, c.getRed() + up), Math.min(255, c.getGreen() + up), Math.min(255, c.getBlue() + up));
+    }
+
+    /** The color of the severity: red for errors, yellow for warnings, else the accent. */
+    static Color stripe(NotificationLog.Entry e) {
+        if (Category.ERROR.equals(e.category)) {
+            return Colors.color("vscodelook.toast.error", "#F14C4C", "#E51400");
+        }
+        if (Category.WARNING.equals(e.category)) {
+            return Colors.color("vscodelook.toast.warning", "#CCA700", "#BF8803");
+        }
+        return Colors.color("Button.default.background", "#0078D4", "#005FB8");
     }
 
     /** VS Code's severity icons: error and warning by category; else the notification's icon, or info. */
