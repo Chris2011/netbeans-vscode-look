@@ -276,6 +276,48 @@ public final class ViewModeSteps extends E2ESupport {
         return true;
     }
 
+    private static void caretAt(javax.swing.text.JTextComponent editor, String text) throws Exception {
+        onEdt(() -> {
+            int at = editor.getText().replace("\r\n", "\n").indexOf(text);
+            editor.setCaretPosition(at);
+            editor.scrollRectToVisible(editor.modelToView2D(at).getBounds());
+            return null;
+        });
+    }
+
+    /** The method at the cursor keeps its colors, the rest is dim; the cursor moves, the part moves along. */
+    public Boolean focusMode() throws Exception {
+        open(longJava());
+        waitFor(() -> { // on the EDT
+            javax.swing.text.JTextComponent e = org.netbeans.api.editor.EditorRegistry.lastFocusedComponent();
+            return e != null && e.getDocument().getLength() > 10_000;
+        });
+        javax.swing.text.JTextComponent editor = onEdt(() -> org.netbeans.api.editor.EditorRegistry.lastFocusedComponent());
+        caretAt(editor, "counter += value * 200;");
+        onEdt(() -> {
+            Settings.prefs().putBoolean(io.github.chris2011.netbeans.plugins.vscodelook.focus.FocusMode.KEY, true);
+            return null;
+        });
+        String part = waitForValue(() -> onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.focus.FocusMode.probe(editor)),
+                p -> p.contains("method200("));
+        Thread.sleep(800);
+        snapshot(main(), "focus-mode.png");
+        caretAt(editor, "counter += value * 5;");
+        String moved = waitForValue(() -> onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.focus.FocusMode.probe(editor)),
+                p -> p.contains("method5("));
+        onEdt(() -> {
+            Settings.prefs().remove(io.github.chris2011.netbeans.plugins.vscodelook.focus.FocusMode.KEY);
+            return null;
+        });
+        String off = waitForValue(() -> onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.focus.FocusMode.probe(editor)), String::isEmpty);
+        open(java());
+        if (!part.contains("public String method200(int value) {") || part.contains("method199(") || part.contains("method201(")
+                || !moved.contains("method5(") || moved.contains("method200(") || !off.isEmpty()) {
+            throw new AssertionError("in focus: [" + part + "], after the cursor moved: [" + moved + "], switched off: [" + off + "]");
+        }
+        return true;
+    }
+
     /** Line numbers (row header of the editor), rows of the side bar's tree: both must survive the switch. */
     private static String parts() throws Exception {
         return onEdt(() -> {

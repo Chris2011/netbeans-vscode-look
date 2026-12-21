@@ -495,6 +495,46 @@ public final class ViewSteps extends E2ESupport {
         return true;
     }
 
+    /** Behind the line of the cursor: who changed it, when, the message; it can be switched off. */
+    public Boolean lineBlame() throws Exception {
+        File b = projectB();
+        if (b == null) {
+            return null;
+        }
+        org.openide.filesystems.FileObject pom = org.openide.filesystems.FileUtil.toFileObject(new File(b, "pom.xml"));
+        onEdt(() -> {
+            org.openide.loaders.DataObject.find(pom).getLookup().lookup(org.openide.cookies.OpenCookie.class).open();
+            return null;
+        });
+        waitFor(() -> { // on the EDT
+            javax.swing.text.JTextComponent e = org.netbeans.api.editor.EditorRegistry.lastFocusedComponent();
+            Object source = e == null ? null : e.getDocument().getProperty(javax.swing.text.Document.StreamDescriptionProperty);
+            return source instanceof org.openide.loaders.DataObject && pom.equals(((org.openide.loaders.DataObject) source).getPrimaryFile());
+        });
+        javax.swing.text.JTextComponent editor = onEdt(() -> org.netbeans.api.editor.EditorRegistry.lastFocusedComponent());
+        onEdt(() -> {
+            editor.setCaretPosition(1);
+            return null;
+        });
+        String text = waitForValue(() -> onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.scm.LineBlame.probe(editor)), t -> !t.isEmpty());
+        Thread.sleep(800);
+        snapshot(org.openide.windows.WindowManager.getDefault().getMainWindow(), "line-blame.png");
+        onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().putBoolean(io.github.chris2011.netbeans.plugins.vscodelook.scm.LineBlame.KEY, false);
+            return null;
+        });
+        String off = waitForValue(() -> onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.scm.LineBlame.probe(editor)), String::isEmpty);
+        onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().remove(io.github.chris2011.netbeans.plugins.vscodelook.scm.LineBlame.KEY);
+            editor.setCaretPosition(0);
+            return null;
+        });
+        if (!text.matches(".+, (just now|\\d+ \\w+ ago) \u2022 .+") || !off.isEmpty()) {
+            throw new AssertionError("behind the line: [" + text + "], switched off: [" + off + "]");
+        }
+        return true;
+    }
+
     /** The commit button under the mouse: blue with white text in both themes. */
     public Boolean commitButtonColors() throws Exception {
         onEdt(() -> {
