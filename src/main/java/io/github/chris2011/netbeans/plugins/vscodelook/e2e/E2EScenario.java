@@ -171,6 +171,8 @@ public final class E2EScenario {
             step("source control: graph with a merged branch", viewSteps::gitGraph);
             step("source control: the commit of the line behind it", viewSteps::lineBlame);
             step("source control: commit button in both themes", viewSteps::commitButtonColors);
+            step("notifications: toasts at the bottom right, at most three, until closed", new ToastSteps()::toasts);
+            step("language mode: a Markdown file as HTML without reopening it", new LanguageSteps()::languageMode);
             step("source control: header ... menu holds NetBeans' Git actions for the repository", viewSteps::gitHeaderMenu);
             step("plugins view: installed list and search", viewSteps::pluginsView);
             step("plugins: NetBeans' Plugins action opens the view in the side bar", viewSteps::pluginsRedirected);

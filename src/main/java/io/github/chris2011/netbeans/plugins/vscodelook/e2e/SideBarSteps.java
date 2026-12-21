@@ -448,8 +448,18 @@ public final class SideBarSteps extends E2ESupport {
                 if (b == null || !b.contains("[") || !String.valueOf(a).equals(b)) {
                     return "names: " + a + " / " + b;
                 }
-                return samePixels(their[0].getIcon(java.beans.BeanInfo.ICON_COLOR_16x16),
-                        our[0].getIcon(java.beans.BeanInfo.ICON_COLOR_16x16)) ? "same " + b : "icons differ";
+                java.awt.Image ti = their[0].getIcon(java.beans.BeanInfo.ICON_COLOR_16x16);
+                java.awt.Image oi = our[0].getIcon(java.beans.BeanInfo.ICON_COLOR_16x16);
+                if (samePixels(ti, oi)) {
+                    return "same " + b;
+                }
+                for (int i = 0; i < 2; i++) { // to look at
+                    java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(20, 20, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                    img.createGraphics().drawImage(new javax.swing.ImageIcon(i == 0 ? ti : oi).getImage(), 0, 0, null);
+                    javax.imageio.ImageIO.write(img, "png", new File(new File(System.getProperty(E2EScenario.PROP)).getParentFile(),
+                            (logical ? "projects" : "files") + "-icon-" + (i == 0 ? "netbeans" : "ours") + ".png"));
+                }
+                return "icons differ";
             }, r -> r.startsWith("same "));
             if (!report.startsWith("same ")) {
                 bad.append(logical ? "Projects: " : "Files: ").append(report).append("; ");
