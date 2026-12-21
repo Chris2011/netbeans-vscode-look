@@ -40,6 +40,8 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
   Notifications.
 - **Language mode** of an open file, as in VS Code: from the status bar, a Markdown file can be HTML without reopening it;
   syntax colors and code completion follow at once, other files keep their own.
+- **Terminal card**: over a terminal's name, its process ID, command line and shell integration, with its environment and
+  details.
 - **Sticky scroll** in every tree: the parents of the first row stay at the top while scrolling.
 - **Dark and light** without a restart, and a **zoom** for the whole IDE (Alt+Shift with +, -, 0).
 - **Search**: results as a folder tree with file icons and line numbers.

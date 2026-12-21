@@ -801,6 +801,13 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   im Baum an seiner Stelle und wählt ihn aus. Für jeden Baum in einem Scrollbereich, auch NetBeans' eigene: ein Baum bekommt
   es, sobald er gezeigt wird (AWT-Ereignis „gezeigt“, öffentliche Swing-API). Option „Sticky Scroll in Trees“ (an).
 
+- [x] **Karte eines Terminals** (`TerminalCard`, wie VS Codes Hover): nach kurzem Verweilen über dem Namen des Terminals bzw.
+  seiner Zeile in der Liste: Name, Prozess-ID, Befehlszeile (wie gestartet, Argumente mit Leerzeichen in Anführungszeichen),
+  Shell-Integration (Ja, sobald die Shell Prompt-Marken sendet: OSC 633 wie VS Code oder OSC 133; eigene Skripte schleusen wir
+  nicht ein). „Show Environment Contributions“: was das Terminal der Shell in die Umgebung gibt (Profil, `TERM`,
+  `TERM_PROGRAM`). „Show Details“: alles, dazu Startordner, Startzeit und was in der Shell läuft (PID, Programm), zum Kopieren.
+  Beide Fenster sind nicht modal. Die Karte geht, wenn die Maus weder über ihr noch über dem Namen ist; sie ersetzt den Tooltip.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.
