@@ -763,6 +763,38 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   als einem Drittel in den Farben des anderen Themes. Bericht `contrast.txt`.
 - Grenze: geprüft wird, was dabei offen ist; Inhalte, die eine Komponente selbst malt, nur über das Fensterbild.
 
+## 2z. Runde: Benachrichtigungen als Toasts, Sprache einer offenen Datei
+
+- [x] **Toasts** (`Toasts`, wie VS Code): neue Benachrichtigungen unten rechts im aktiven Fenster, über seiner Statusleiste,
+  höchstens drei; die neueste unten, eine vierte schiebt die älteste weg. Sie bleiben, bis man sie schließt (X). Schweregrad
+  als Symbol (Fehler, Warnung, sonst das Symbol der Benachrichtigung oder Info). Hat sie eine Aktion, ist ihr Text ein Link
+  (führt sie aus und schließt den Toast, wie NetBeans' Ballon). Lange Texte (über 180 Zeichen) und Benachrichtigungen mit
+  eigenem Detail-Panel bekommen „Show Details“: öffnet die Notifications des Fensters, im Projektfenster unsere mit der
+  Benachrichtigung ausgewählt, im Hauptfenster NetBeans' eigene (dort ohne Auswahl: keine öffentliche API). Alle bleiben in
+  den Notifications; NetBeans bekommt sie still (`Priority.SILENT`), damit sein Ballon nicht zusätzlich erscheint, und zeigt
+  dort deshalb die stille Priorität. Option „Notifications as Toasts“ (an); aus: NetBeans' Ballon wie vorher.
+- [x] **Sprache einer offenen Datei** (`LanguageMode`, `LanguagePicker`, wie VS Codes „Change Language Mode“): in der
+  Statusleiste die Sprache des Editors (Hauptfenster und Projektfenster); ein Klick oder View › Change Language Mode… öffnet
+  eine Liste zum Tippen (alle Typen, für die NetBeans Editor-Einstellungen hat, dazu Plain Text; beim Tippen zuerst der
+  Name, wie getippt, dann Namen, die so anfangen, dann solche, die es enthalten). Die Wahl gilt nur für dieses Dokument, die Datei bleibt offen:
+  das Dokument bekommt den neuen MIME-Typ (NetBeans' Dokument übernimmt dabei die Einstellungen des Typs), der Lexer startet
+  neu, die Parsing-API legt eine neue Quelle an; der Editor bekommt das Kit des Typs (`JEditorPane.setEditorKit`) und dann
+  sein Dokument zurück, worauf NetBeans Highlighting (auch Ebenen nur eines Typs, z. B. TextMates), Faltungen, Completion und
+  Aktionen für den neuen Typ aufbaut. Cursor und Scrollstelle bleiben. Andere Dateien des Typs bleiben, wie sie sind; der
+  eigene Typ der Datei ist markiert und schaltet zurück. Alles über öffentliche APIs (Swing, Dokument-Eigenschaften,
+  Lexer-SPI `MutableTextInput`, Parsing-API).
+  Grenzen: Beim erneuten Öffnen gilt wieder der Typ der Datei. Fenster, die NetBeans für den Dateityp hat (Navigator,
+  Vorschau von Markdown), bleiben die des Dateityps.
+
+- [x] **Zoom eindeutig benannt**: unsere Befehle heißen „Zoom IDE In“, „Zoom IDE Out“, „Reset IDE Zoom“, die Option „IDE Zoom“. Das
+  andere „View: Zoom In“ der Palette ist NetBeans' Zoom des Bildbetrachters (wirkt nur bei offenem Bild); die Palette zeigt
+  dazu „Image Viewer“. Einen Zoom-Befehl für den Editor hat NetBeans nicht (dort Alt + Mausrad).
+- [x] **Behoben: Klick in die Stufen einer Einstellung in der Palette** (Zoom 70 … 200) schaltete nur eine Stufe weiter; jetzt
+  gilt die angeklickte. Breite und Klickstellen werden mit derselben Schrift gemessen, mit der die Stufen gemalt werden.
+
+- [x] **Gleiche Abstände in der Seitenleiste** (`Spacing`): die Pfeile der obersten Ebene eines Baums (Explorer, Source
+  Control, Suche) stehen unter dem Pfeil des Abschnittskopfs; über dem ersten Abschnitt 4 px Luft zum Tab. Folgt dem Zoom.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.

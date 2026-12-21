@@ -36,6 +36,10 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
   on GitHub, into the branch it split off.
 - **Focus mode**: the class, method or block at the cursor keeps its colors, the rest is dim.
 - **Commit of the line**: behind the line of the cursor, who changed it last, when, and the message, as in VS Code.
+- **Notifications as toasts**: at the bottom right of the window, at most three, until closed; Show Details opens the
+  Notifications.
+- **Language mode** of an open file, as in VS Code: from the status bar, a Markdown file can be HTML without reopening it;
+  syntax colors and code completion follow at once, other files keep their own.
 - **Dark and light** without a restart, and a **zoom** for the whole IDE (Alt+Shift with +, -, 0).
 - **Search**: results as a folder tree with file icons and line numbers.
 - **Command palette**, **burger menu** instead of the menu bar, integrated **terminal**.
