@@ -198,7 +198,7 @@ public final class LanguagePicker {
 
         private void showLanguage() {
             boolean shows = editor != null && editor.getDocument().getProperty(LanguageMode.MIME) != null;
-            setText(shows ? LanguageMode.name(LanguageMode.mime(editor.getDocument())) : "");
+            setText(shows ? LanguageMode.label(LanguageMode.mime(editor.getDocument())) : "");
             setVisible(shows);
         }
     }

@@ -15,7 +15,6 @@ import javax.swing.text.Document;
 import javax.swing.text.EditorKit;
 import javax.swing.text.JTextComponent;
 import javax.swing.text.StyledDocument;
-import org.netbeans.api.editor.mimelookup.MimeLookup;
 import org.netbeans.api.editor.mimelookup.MimePath;
 import org.netbeans.api.lexer.Language;
 import org.netbeans.modules.parsing.api.Source;
@@ -24,6 +23,7 @@ import org.netbeans.spi.lexer.TokenHierarchyControl;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileStateInvalidException;
 import org.openide.filesystems.FileUtil;
+import org.openide.text.CloneableEditorSupport;
 import org.openide.text.NbDocument;
 import org.openide.util.ChangeSupport;
 
@@ -77,15 +77,14 @@ public final class LanguageMode {
         int dot = pane.getCaret().getDot();
         int mark = pane.getCaret().getMark();
         Rectangle seen = pane.getVisibleRect();
+        // the editor has an empty document for a moment: a caret past its end fails in NetBeans' caret highlighting;
+        // moved while the old type still lexes
+        pane.getCaret().setDot(0);
         set(doc, mime);
         try {
             if (pane instanceof JEditorPane) {
-                EditorKit kit = MimeLookup.getLookup(mime).lookup(EditorKit.class);
-                if (kit != null) {
-                    ((JEditorPane) pane).setEditorKit((EditorKit) kit.clone());
-                } else {
-                    pane.setDocument(pane.getUI().getEditorKit(pane).createDefaultDocument());
-                }
+                // the kit of the type, else NetBeans' plain one (a type without its own kit, as C++ without its module)
+                ((JEditorPane) pane).setEditorKit((EditorKit) CloneableEditorSupport.getEditorKit(mime).clone());
             }
         } finally {
             if (pane.getDocument() != doc) {
@@ -169,6 +168,11 @@ public final class LanguageMode {
             }
         }
         return pretty(mime);
+    }
+
+    /** The name with the type, as the status bar shows it: "Java (text/x-java)". */
+    public static String label(String mime) {
+        return name(mime) + " (" + mime + ")";
     }
 
     /** "text/x-java" → "Java", "text/x-ext-md" (a type by file extension) → "MD". */
