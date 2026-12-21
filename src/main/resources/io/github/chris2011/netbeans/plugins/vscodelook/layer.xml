@@ -312,6 +312,10 @@
             <attr name="instanceClass" stringvalue="io.github.chris2011.netbeans.plugins.vscodelook.focus.FocusMode"/>
             <attr name="instanceOf" stringvalue="org.netbeans.spi.editor.highlighting.HighlightsLayerFactory"/>
         </file>
+        <file name="io-github-chris2011-netbeans-plugins-vscodelook-LineBlame.instance">
+            <attr name="instanceClass" stringvalue="io.github.chris2011.netbeans.plugins.vscodelook.scm.LineBlame"/>
+            <attr name="instanceOf" stringvalue="org.netbeans.spi.editor.highlighting.HighlightsLayerFactory"/>
+        </file>
         <!-- the file in small at the right of every editor; next to it NetBeans' error stripe (7000) -->
         <folder name="SideBar">
             <file name="io-github-chris2011-netbeans-plugins-vscodelook-EditorOutline.instance">

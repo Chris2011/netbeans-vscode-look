@@ -130,6 +130,11 @@ final class GitStatusCommand {
 
     /** What a reading git command prints; throws when it fails or there is no git. Not on the EDT. */
     static String output(File root, String... args) throws IOException {
+        return output(root, new byte[0], args);
+    }
+
+    /** The same, with {@code input} for the command to read. */
+    static String output(File root, byte[] input, String... args) throws IOException {
         if (git() == null) {
             throw new IOException("This needs an installed Git.");
         }
@@ -137,7 +142,11 @@ final class GitStatusCommand {
                 "-c", "core.quotePath=false", "-c", "log.showSignature=false"));
         command.addAll(List.of(args));
         Process p = new ProcessBuilder(command).directory(root).redirectError(ProcessBuilder.Redirect.DISCARD).start();
-        p.getOutputStream().close();
+        try (java.io.OutputStream in = p.getOutputStream()) {
+            in.write(input);
+        } catch (IOException ex) {
+            // it did not read all of it
+        }
         p.onExit().orTimeout(LIMIT_MINUTES, TimeUnit.MINUTES).exceptionally(ex -> {
             p.destroyForcibly();
             return p;
