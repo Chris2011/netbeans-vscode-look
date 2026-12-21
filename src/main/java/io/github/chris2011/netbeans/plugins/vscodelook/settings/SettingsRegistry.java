@@ -51,6 +51,9 @@ public final class SettingsRegistry {
                 "Order of the repositories.", "discovery", "Discovery Time", "name", "Name", "path", "Path");
         add(new SettingDef("sourceControl", "viewAsTree", "scm.changes.viewAsTree", SettingDef.Type.BOOLEAN, "true", "Changes as Tree",
                 "Changed files in their folders; off: in one list.", null));
+        add(new SettingDef("view", "notificationToasts", io.github.chris2011.netbeans.plugins.vscodelook.panel.Toasts.KEY,
+                SettingDef.Type.BOOLEAN, "true", "Notifications as Toasts",
+                "New notifications at the bottom right of the window, at most three, until closed. Off: NetBeans' balloon.", null));
         add(new SettingDef("sourceControl", "lineBlame", io.github.chris2011.netbeans.plugins.vscodelook.scm.LineBlame.KEY, SettingDef.Type.BOOLEAN,
                 "true", "Commit of the Line", "Behind the line of the cursor: who changed it last, when, and the message of the commit.", null));
         add(new SettingDef("sourceControl", "graph", "scm.graph", SettingDef.Type.BOOLEAN, "true", "Graph",

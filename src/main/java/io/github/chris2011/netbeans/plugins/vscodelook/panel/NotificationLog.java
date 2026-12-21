@@ -35,6 +35,8 @@ public final class NotificationLog extends NotificationDisplayer {
         final Calendar created = Calendar.getInstance();
         /** The details when they are a component: NetBeans' own, shown here as a {@link DetailsCopy}. Or null. */
         private JComponent details;
+        /** The component NetBeans would show in its balloon: shown in the toast. Or null. */
+        private JComponent balloon;
         private volatile boolean read;
         private Notification original;
 
@@ -47,13 +49,18 @@ public final class NotificationLog extends NotificationDisplayer {
             this.category = category == null ? Category.INFO : category;
         }
 
-        private Entry details(JComponent component) {
-            this.details = component;
+        private Entry details(JComponent balloon, JComponent popup) {
+            this.balloon = balloon;
+            this.details = popup;
             return this;
         }
 
         JComponent details() {
             return details;
+        }
+
+        JComponent balloon() {
+            return balloon;
         }
 
         /** Seen in the Notifications of a window (shown in bold until then). */
@@ -76,6 +83,7 @@ public final class NotificationLog extends NotificationDisplayer {
             if (ENTRIES.remove(this)) {
                 CHANGES.fireChange();
             }
+            Toasts.hideLater(this);
         }
     }
 
@@ -119,14 +127,22 @@ public final class NotificationLog extends NotificationDisplayer {
             ENTRIES.remove(ENTRIES.size() - 1);
         }
         CHANGES.fireChange();
+        if (e.priority != Priority.SILENT && Toasts.enabled()) {
+            Toasts.later(e);
+        }
         return e;
+    }
+
+    /** What NetBeans gets: silent while toasts show them, so its balloon does not show as well. */
+    private static Priority forNetBeans(Priority p) {
+        return Toasts.enabled() ? Priority.SILENT : p;
     }
 
     @Override
     public Notification notify(String title, Icon icon, String detailsText, ActionListener detailsAction, Priority priority) {
         NotificationDisplayer d = next();
         return add(new Entry(title, icon, detailsText, detailsAction, priority, null),
-                d == null ? null : d.notify(title, icon, detailsText, detailsAction, priority));
+                d == null ? null : d.notify(title, icon, detailsText, detailsAction, forNetBeans(priority)));
     }
 
     @Override
@@ -134,7 +150,7 @@ public final class NotificationLog extends NotificationDisplayer {
             Category category) {
         NotificationDisplayer d = next();
         return add(new Entry(title, icon, detailsText, detailsAction, priority, category),
-                d == null ? null : d.notify(title, icon, detailsText, detailsAction, priority, category));
+                d == null ? null : d.notify(title, icon, detailsText, detailsAction, forNetBeans(priority), category));
     }
 
     @Override
@@ -142,31 +158,32 @@ public final class NotificationLog extends NotificationDisplayer {
             String categoryName) {
         NotificationDisplayer d = next();
         return add(new Entry(title, icon, detailsText, detailsAction, priority, category(categoryName)),
-                d == null ? null : d.notify(title, icon, detailsText, detailsAction, priority, categoryName));
+                d == null ? null : d.notify(title, icon, detailsText, detailsAction, forNetBeans(priority), categoryName));
     }
 
-    // with components for the details: they can be in one place only, NetBeans' own; the windows show copies
+    // with components for the details: they can be in one place only; the popup one is NetBeans' own (the windows show
+    // copies), the balloon one is the toast's
 
     @Override
     public Notification notify(String title, Icon icon, JComponent balloonDetails, JComponent popupDetails, Priority priority) {
         NotificationDisplayer d = next();
-        return add(new Entry(title, icon, null, null, priority, null).details(popupDetails),
-                d == null ? null : d.notify(title, icon, balloonDetails, popupDetails, priority));
+        return add(new Entry(title, icon, null, null, priority, null).details(balloonDetails, popupDetails),
+                d == null ? null : d.notify(title, icon, balloonDetails, popupDetails, forNetBeans(priority)));
     }
 
     @Override
     public Notification notify(String title, Icon icon, JComponent balloonDetails, JComponent popupDetails, Priority priority,
             Category category) {
         NotificationDisplayer d = next();
-        return add(new Entry(title, icon, null, null, priority, category).details(popupDetails),
-                d == null ? null : d.notify(title, icon, balloonDetails, popupDetails, priority, category));
+        return add(new Entry(title, icon, null, null, priority, category).details(balloonDetails, popupDetails),
+                d == null ? null : d.notify(title, icon, balloonDetails, popupDetails, forNetBeans(priority), category));
     }
 
     @Override
     public Notification notify(String title, Icon icon, JComponent balloonDetails, JComponent popupDetails, Priority priority,
             String categoryName) {
         NotificationDisplayer d = next();
-        return add(new Entry(title, icon, null, null, priority, category(categoryName)).details(popupDetails),
-                d == null ? null : d.notify(title, icon, balloonDetails, popupDetails, priority, categoryName));
+        return add(new Entry(title, icon, null, null, priority, category(categoryName)).details(balloonDetails, popupDetails),
+                d == null ? null : d.notify(title, icon, balloonDetails, popupDetails, forNetBeans(priority), categoryName));
     }
 }

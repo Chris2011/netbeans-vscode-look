@@ -120,6 +120,7 @@ final class ProjectLayout extends JPanel {
         add(new Tool(TERMINAL, "Terminal", "terminal", terminal, Place.BOTTOM));
         add(new Tool(NOTIFICATIONS, "Notifications", "bell", notifications, Place.RIGHT));
         notifications.dispatchCount();
+        notifications.onReveal(() -> show(NOTIFICATIONS));
         terminal.setHost(new TerminalPanel.Host() {
             @Override
             public boolean isShown() {

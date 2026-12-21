@@ -606,6 +606,17 @@ public final class NotificationsView extends JPanel {
         return out;
     }
 
+    /** Shows the area of this view (Show Details of a toast). */
+    private Runnable reveal = () -> { };
+
+    public void onReveal(Runnable r) {
+        reveal = r;
+    }
+
+    public void reveal() {
+        reveal.run();
+    }
+
     /** Selects the notification with this title and shows its details now; false when there is none (tests, E2E). */
     public boolean select(String title) {
         for (int r = 0; r < table.getRowCount(); r++) {
