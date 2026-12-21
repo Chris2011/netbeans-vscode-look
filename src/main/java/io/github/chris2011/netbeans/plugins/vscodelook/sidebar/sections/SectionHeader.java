@@ -79,7 +79,7 @@ public final class SectionHeader extends JLabel {
     }
 
     private void pad() {
-        setBorder(BorderFactory.createEmptyBorder(0, 6, 0,
+        setBorder(BorderFactory.createEmptyBorder(0, io.github.chris2011.netbeans.plugins.vscodelook.common.Spacing.HEADER_LEFT, 0,
                 6 + (actions.isVisible() ? actions.getPreferredSize().width : 0))); // the title ends before the buttons
     }
 

@@ -35,6 +35,7 @@ public final class Sections extends JPanel {
         this.remember = remember;
         this.view = view;
         setLayout(new StackLayout());
+        io.github.chris2011.netbeans.plugins.vscodelook.common.Spacing.top(this);
     }
 
     /** Preference key of the local order (sections only reordered inside this stack), or null. */

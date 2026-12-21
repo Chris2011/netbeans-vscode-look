@@ -45,9 +45,10 @@ public class SectionsTest {
         Sections stack = stack(s);
         stack.setExpanded(s[1], false);
         stack.doLayout();
-        assertEquals("first section at the top", 0, s[0].getY());
+        int top = stack.getInsets().top; // the room below the tab (Spacing)
+        assertEquals("first section at the top", top, s[0].getY());
         assertEquals("headers follow each other", s[0].getY() + s[0].getHeight(), s[1].getY());
-        assertEquals("the last open section takes the rest", 500, s[0].getHeight() + s[1].getHeight());
+        assertEquals("the last open section takes the rest", 500 - top, s[0].getHeight() + s[1].getHeight());
     }
 
     @Test

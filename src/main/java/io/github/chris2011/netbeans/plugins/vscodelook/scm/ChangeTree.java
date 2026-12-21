@@ -268,6 +268,7 @@ public final class ChangeTree {
                 menu.show(tree, e.getX(), e.getY());
             }
         });
+        io.github.chris2011.netbeans.plugins.vscodelook.common.Spacing.tree(tree);
         JScrollPane scroll = new JScrollPane(tree);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         return scroll;

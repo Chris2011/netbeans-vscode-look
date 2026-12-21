@@ -149,6 +149,7 @@ public final class SearchView extends JPanel {
             }
         });
         scroll.setBorder(BorderFactory.createEmptyBorder());
+        io.github.chris2011.netbeans.plugins.vscodelook.common.Spacing.tree(tree);
     }
 
     void showReplace(boolean show) {

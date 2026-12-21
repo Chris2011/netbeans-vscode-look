@@ -35,6 +35,9 @@ public final class NodeTree extends JPanel implements ExplorerManager.Provider, 
         manager.setRootContext(root);
         view.setRootVisible(false);
         view.setBorder(BorderFactory.createEmptyBorder());
+        if (view.getViewport().getView() instanceof javax.swing.JTree) {
+            io.github.chris2011.netbeans.plugins.vscodelook.common.Spacing.tree((javax.swing.JTree) view.getViewport().getView());
+        }
         add(view, BorderLayout.CENTER);
         ActionMap map = getActionMap();
         map.put(DefaultEditorKit.copyAction, ExplorerUtils.actionCopy(manager));
