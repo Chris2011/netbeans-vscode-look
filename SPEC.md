@@ -795,6 +795,12 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 - [x] **Gleiche Abstände in der Seitenleiste** (`Spacing`): die Pfeile der obersten Ebene eines Baums (Explorer, Source
   Control, Suche) stehen unter dem Pfeil des Abschnittskopfs; über dem ersten Abschnitt 4 px Luft zum Tab. Folgt dem Zoom.
 
+- [x] **Sticky Scroll in Bäumen** (`StickyScroll`, wie VS Code): beim Scrollen bleiben die Eltern der ersten Zeile oben stehen,
+  außen zuerst (Großeltern, Eltern …, höchstens sieben), mit Schatten darunter. Endet der Teilbaum eines Elternknotens, schiebt
+  der nächste Knoten ihn hinaus; ein Kind rutscht dabei hinter seinen Elternknoten. Ein Klick auf eine Zeile zeigt den Knoten
+  im Baum an seiner Stelle und wählt ihn aus. Für jeden Baum in einem Scrollbereich, auch NetBeans' eigene: ein Baum bekommt
+  es, sobald er gezeigt wird (AWT-Ereignis „gezeigt“, öffentliche Swing-API). Option „Sticky Scroll in Trees“ (an).
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.
