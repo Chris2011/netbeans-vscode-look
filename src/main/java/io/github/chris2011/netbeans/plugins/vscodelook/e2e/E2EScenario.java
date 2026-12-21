@@ -173,6 +173,7 @@ public final class E2EScenario {
             step("source control: commit button in both themes", viewSteps::commitButtonColors);
             step("notifications: toasts at the bottom right, at most three, until closed", new ToastSteps()::toasts);
             step("language mode: a Markdown file as HTML without reopening it", new LanguageSteps()::languageMode);
+            step("sticky scroll: the parents of the first row stay at the top of every tree", new StickySteps()::sticky);
             step("source control: header ... menu holds NetBeans' Git actions for the repository", viewSteps::gitHeaderMenu);
             step("plugins view: installed list and search", viewSteps::pluginsView);
             step("plugins: NetBeans' Plugins action opens the view in the side bar", viewSteps::pluginsRedirected);

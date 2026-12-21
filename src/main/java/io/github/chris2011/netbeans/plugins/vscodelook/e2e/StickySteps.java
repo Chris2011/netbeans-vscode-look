@@ -1,0 +1,120 @@
+package io.github.chris2011.netbeans.plugins.vscodelook.e2e;
+
+import io.github.chris2011.netbeans.plugins.vscodelook.common.StickyScroll;
+import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Point;
+import java.awt.event.MouseEvent;
+import java.util.List;
+import javax.swing.JFrame;
+import javax.swing.JScrollPane;
+import javax.swing.JTree;
+import javax.swing.JViewport;
+import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.DefaultTreeModel;
+import org.openide.windows.WindowManager;
+
+/** Sticky scroll (SPEC.md 2z): every shown tree gets it; parents at the top, a click shows one, option off. */
+final class StickySteps extends E2ESupport {
+
+    private static JTree inside(Container c) {
+        for (Component child : c.getComponents()) {
+            if (child instanceof JTree && child.isShowing()) {
+                return (JTree) child;
+            }
+            JTree t = child instanceof Container ? inside((Container) child) : null;
+            if (t != null) {
+                return t;
+            }
+        }
+        return null;
+    }
+
+    public Boolean sticky() throws Exception {
+        // the explorer's tree has it
+        click(item("explorer"));
+        boolean explorer = waitFor(() -> {
+            JTree t = inside(((JFrame) WindowManager.getDefault().getMainWindow()).getContentPane());
+            return t != null && StickyScroll.installed(t);
+        });
+        // a tree of any window, shown now
+        JFrame frame = onEdt(() -> {
+            DefaultMutableTreeNode root = new DefaultMutableTreeNode("root");
+            for (String top : new String[] {"src", "test"}) {
+                DefaultMutableTreeNode t = new DefaultMutableTreeNode(top);
+                DefaultMutableTreeNode pkg = new DefaultMutableTreeNode(top + "-demo");
+                for (int i = 1; i <= 30; i++) {
+                    pkg.add(new DefaultMutableTreeNode(top + "-File" + i + ".java"));
+                }
+                t.add(pkg);
+                root.add(t);
+            }
+            JTree tree = new JTree(new DefaultTreeModel(root));
+            tree.setName("sticky.tree");
+            tree.setRootVisible(false);
+            tree.setShowsRootHandles(true);
+            for (int r = 0; r < tree.getRowCount(); r++) {
+                tree.expandRow(r);
+            }
+            JFrame f = new JFrame("Sticky Scroll");
+            f.getContentPane().add(new JScrollPane(tree));
+            f.setSize(320, 300);
+            f.setLocationRelativeTo(null);
+            f.setVisible(true);
+            return f;
+        });
+        try {
+            JTree tree = onEdt(() -> inside(frame.getContentPane()));
+            boolean attached = waitFor(() -> StickyScroll.installed(tree));
+            onEdt(() -> {
+                int row = 12; // src-File10.java at the top
+                java.awt.Rectangle r = tree.getRowBounds(row);
+                ((JViewport) tree.getParent()).setViewPosition(new Point(0, r.y));
+                return null;
+            });
+            String shown = waitForValue(() -> onEdt(() -> StickyScroll.shown(tree).toString()), "[src, src-demo]"::equals);
+            Thread.sleep(300);
+            snapshot(frame, "sticky-scroll.png");
+            // a click on "src-demo" shows it in the tree, selected
+            String clicked = onEdt(() -> {
+                Component sticky = ToastSteps.named(tree, "stickyScroll");
+                int y = tree.getRowBounds(0).height + 2;
+                sticky.dispatchEvent(new MouseEvent(sticky, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(),
+                        MouseEvent.BUTTON1_DOWN_MASK, 40, y, 1, false, MouseEvent.BUTTON1));
+                return String.valueOf(tree.getSelectionPath() == null ? null : tree.getSelectionPath().getLastPathComponent());
+            });
+            // where it stood: here at the top of the tree, nothing above it to stay
+            String afterClick = waitForValue(() -> onEdt(() -> StickyScroll.shown(tree).toString()), "[]"::equals);
+            // near the end of src: test pushes it out
+            onEdt(() -> {
+                int last = 31; // src-File30.java, test below it
+                java.awt.Rectangle r = tree.getRowBounds(last);
+                ((JViewport) tree.getParent()).setViewPosition(new Point(0, r.y + r.height / 2));
+                return null;
+            });
+            String pushed = waitForValue(() -> onEdt(() -> StickyScroll.shown(tree).toString()), "[src]"::equals);
+            // option off
+            onEdt(() -> {
+                Settings.prefs().putBoolean(StickyScroll.KEY, false);
+                return null;
+            });
+            String off = waitForValue(() -> onEdt(() -> StickyScroll.shown(tree).toString()), "[]"::equals);
+            onEdt(() -> {
+                Settings.prefs().remove(StickyScroll.KEY);
+                return null;
+            });
+            List<Object> report = List.of(explorer, attached, shown, clicked, afterClick, pushed, off);
+            if (!explorer || !attached || !"[src, src-demo]".equals(shown) || !"src-demo".equals(clicked)
+                    || !"[]".equals(afterClick) || !"[src]".equals(pushed) || !"[]".equals(off)) {
+                throw new AssertionError("explorer, attached, shown, clicked, after the click, pushed, off: " + report);
+            }
+            return true;
+        } finally {
+            onEdt(() -> {
+                frame.dispose();
+                return null;
+            });
+        }
+    }
+}
