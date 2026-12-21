@@ -187,6 +187,9 @@ dependencies {
     compileOnly fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-netbeans-modules-lexer.jar"])
     testImplementation fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-netbeans-modules-lexer.jar",
         "ide/modules/org-netbeans-modules-editor-util.jar", "ide/modules/org-netbeans-modules-editor-lib2.jar"])
+    // folds: the part of the code at the cursor (Focus Mode)
+    compileOnly fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-netbeans-modules-editor-fold.jar"])
+    testImplementation fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-netbeans-modules-editor-fold.jar"])
     // ETable (Notifications of a project window, like NetBeans' own), also for the tests that make the window's panels
     compileOnly fileTree(dir: netbeansInstallDir, includes: ["platform/modules/org-netbeans-swing-outline.jar"])
     testImplementation fileTree(dir: netbeansInstallDir, includes: ["platform/modules/org-netbeans-swing-outline.jar"])

@@ -82,6 +82,12 @@
                 <attr name="displayName" stringvalue="Compact Mode"/>
                 <attr name="what" stringvalue="compactMode"/>
             </file>
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-focusMode.instance">
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModeAction.create"/>
+                <attr name="instanceOf" stringvalue="javax.swing.Action"/>
+                <attr name="displayName" stringvalue="Focus Mode"/>
+                <attr name="what" stringvalue="focusMode"/>
+            </file>
             <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-outline-shown.instance">
                 <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModeAction.create"/>
                 <attr name="instanceOf" stringvalue="javax.swing.Action"/>
@@ -239,6 +245,10 @@
                     <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-outline-shown.instance"/>
                     <attr name="position" intvalue="310"/>
                 </file>
+                <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-focusMode.shadow">
+                    <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-focusMode.instance"/>
+                    <attr name="position" intvalue="305"/>
+                </file>
                 <file name="vscodelook-view-separator1.instance">
                     <attr name="instanceClass" stringvalue="javax.swing.JSeparator"/>
                     <attr name="position" intvalue="150"/>
@@ -297,6 +307,11 @@
         </folder>
     </folder>
     <folder name="Editors">
+        <!-- for all editors: the part at the cursor in focus, and the commit of the line of the cursor -->
+        <file name="io-github-chris2011-netbeans-plugins-vscodelook-FocusMode.instance">
+            <attr name="instanceClass" stringvalue="io.github.chris2011.netbeans.plugins.vscodelook.focus.FocusMode"/>
+            <attr name="instanceOf" stringvalue="org.netbeans.spi.editor.highlighting.HighlightsLayerFactory"/>
+        </file>
         <!-- the file in small at the right of every editor; next to it NetBeans' error stripe (7000) -->
         <folder name="SideBar">
             <file name="io-github-chris2011-netbeans-plugins-vscodelook-EditorOutline.instance">

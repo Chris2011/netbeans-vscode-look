@@ -81,6 +81,10 @@ public final class SettingsRegistry {
                 "Characters in a line of the centered text (Distraction-Free and Zen Mode).", "80", "100", "120", "140", "160");
         number("view", "presentationFont", "viewModes.presentationFont", "24", "Presentation Font Size",
                 "Size of the editor font in the Presentation Mode.", "18", "20", "24", "28", "32", "40");
+        bool("view", io.github.chris2011.netbeans.plugins.vscodelook.focus.FocusMode.KEY, false, "Focus Mode",
+                "The part of the code at the cursor (class, method, block) keeps its colors; the rest is dim.");
+        add(new SettingDef("view", "focusModeColor", io.github.chris2011.netbeans.plugins.vscodelook.focus.FocusMode.COLOR, SettingDef.Type.TEXT, "",
+                "Focus Mode Color", "Color of the dim code as #RRGGBB; empty: made from the colors of the editor.", null));
         add(new SettingDef("outline", "shown", "outline.shown", SettingDef.Type.BOOLEAN, "true", "Show the Outline",
                 "The file in small at the right of every editor; a click scrolls there.", null));
         add(new SettingDef("outline", "preview", "outline.preview", SettingDef.Type.BOOLEAN, "true", "Preview",
