@@ -95,28 +95,35 @@ public final class SideBar extends TopComponent {
 
     /** Shows a view without toggling (hover); {@code focus} false keeps the keyboard where it is. */
     public static void show(String view, boolean focus) {
-        SideBar bar = get();
-        if (bar != null && !(bar.isOpened() && bar.views.shows(view))) {
-            bar.showView(view, focus);
-        }
+        // in the EDT: views come into the window (NetBeans' scope list of the Search view waits for the EDT then)
+        org.openide.util.Mutex.EVENT.readAccess(() -> {
+            SideBar bar = get();
+            if (bar != null && !(bar.isOpened() && bar.views.shows(view))) {
+                bar.showView(view, focus);
+            }
+        });
     }
 
     /** Shows the Search view with {@code text} searched (palette '%'). */
     public static void searchFor(String text) {
-        show("search", true);
-        SideBar bar = get();
-        if (bar != null) {
-            bar.views.searchFor(text);
-        }
+        org.openide.util.Mutex.EVENT.readAccess(() -> {
+            show("search", true);
+            SideBar bar = get();
+            if (bar != null) {
+                bar.views.searchFor(text);
+            }
+        });
     }
 
     /** Shows the Search view limited to {@code include} ("Find..." in a tree's menu). */
     public static void searchIn(String include) {
-        show("search", true);
-        SideBar bar = get();
-        if (bar != null) {
-            bar.views.searchIn(include);
-        }
+        org.openide.util.Mutex.EVENT.readAccess(() -> {
+            show("search", true);
+            SideBar bar = get();
+            if (bar != null) {
+                bar.views.searchIn(include);
+            }
+        });
     }
 
     /** The node selection of the focused tree in the side bar, for context actions. */
