@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import javax.swing.LookAndFeel;
 import javax.swing.UIDefaults;
 import javax.swing.UIManager;
 import javax.swing.plaf.ColorUIResource;
@@ -51,7 +50,7 @@ final class LiveColors {
 
     private static final class Live extends ColorUIResource {
         private final String key;
-        private transient LookAndFeel theme;
+        private transient UIDefaults theme;
         private int rgb;
 
         Live(String key, Color now) {
@@ -62,10 +61,10 @@ final class LiveColors {
 
         @Override
         public int getRGB() {
-            LookAndFeel now = UIManager.getLookAndFeel();
+            UIDefaults now = UIManager.getLookAndFeelDefaults(); // not the look and feel: it is set before its colors are
             if (theme != now && key != null) { // null: in the super constructor
                 theme = now;
-                Object c = UIManager.getLookAndFeelDefaults().get(key);
+                Object c = now.get(key);
                 rgb = c instanceof Color && c != this ? ((Color) c).getRGB() : rgb;
             }
             return rgb;
