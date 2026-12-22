@@ -820,6 +820,28 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   Cursor zurück (Kinder erben ihn sonst). Sticky-Scroll-Zeilen zeigen die Hand. Eigene Links, Karten und Kopfzeilen setzen
   sie schon selbst.
 
+- [x] **Toasts deutlicher**: Rahmen in der Akzentfarbe (wie ein fokussierter Button), links ein Streifen in der Farbe der
+  Schwere (Fehler rot, Warnung gelb, sonst Akzent), im Dunkeln ein Ton heller als die Popups (die Editorfarbe haben),
+  im Hellen weiß mit kräftigerem Schatten. „Show Details“ ist ein Akzent-Button.
+
+- [x] **Löschen rückgängig** (`UndoDelete`): Delete in einem Baum der Seitenleiste kopiert die ausgewählten Dateien und
+  Ordner eines Projekts vorher (nicht Build-Ausgaben: Sharability; höchstens 50 MB). Sind sie wirklich weg (nach
+  NetBeans' Bestätigung oder Safe Delete; ein Datei-Listener meldet es), bietet eine Benachrichtigung „Undo“ an, so lange
+  wie eingestellt; danach geht sie samt Kopie. Löschungen kurz nacheinander: eine Benachrichtigung. Optionen „Undo Delete“
+  (an) und „Undo Delete Time“ (10 … 300 s, 30). Öffentliche APIs: die Delete-Aktion des Explorers, umhüllt. Grenze: Löschen
+  in NetBeans' eigenen Fenstern (Projects, Files) bleibt ohne Undo; der Eingriff dort ginge nur über die Interception-SPI
+  von masterfs, die NetBeans nur befreundeten Modulen öffnet.
+
+- [x] **Find in Projects in der Seitenleiste** (`FindInProjects`): Strg+Umschalt+F und Edit › Find in Projects öffnen die
+  Suche der Seitenleiste des Fensters statt NetBeans' Dialog; markierter Text (eine Zeile) kommt ins Suchfeld. Darunter
+  die Auswahl des Bereichs wie im Dialog, mit NetBeans' eigenen Bereichen (`ComponentUtils.adjustComboForScope`, öffentliche
+  API): Open Projects (im Projektfenster: dessen Projekte), Main Project, Current Project, Selection, Open Files, Browse….
+  Dateien zum Ein-/Ausschließen gelten weiter.
+
+- **Nicht nachstellbar: Mausrad im Editor einer Datei viel weiter.** Im Test-IDE scrollt eine Raste in `E2EScenario.java`
+  und `ExplorerViews.java` gleich weit (54 px = 3 Zeilen); am Mausrad des Editors hängt nur NetBeans' eigener Handler
+  (`DocumentViewOp$MouseWheelDelegator`), wir ändern dort nichts.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.

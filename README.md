@@ -44,6 +44,8 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
   details.
 - **Sticky scroll** in every tree: the parents of the first row stay at the top while scrolling.
 - **Hand cursor** over everything clickable: buttons, drop-downs, tabs, list and tree rows.
+- **Undo delete**: a file deleted in the side bar comes back from a notification within 30 seconds (adjustable).
+- **Find in Projects** (Ctrl+Shift+F) opens the side bar search, with NetBeans' scopes (open, main, current project, selection, folders).
 - **Dark and light** without a restart, and a **zoom** for the whole IDE (Alt+Shift with +, -, 0).
 - **Search**: results as a folder tree with file icons and line numbers.
 - **Command palette**, **burger menu** instead of the menu bar, integrated **terminal**.
