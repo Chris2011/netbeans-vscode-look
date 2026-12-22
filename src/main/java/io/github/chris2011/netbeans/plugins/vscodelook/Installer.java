@@ -99,6 +99,7 @@ public final class Installer extends ModuleInstall {
         step("last touched projects", io.github.chris2011.netbeans.plugins.vscodelook.explorer.LastTouched::install, times);
         step("tool bar icons", io.github.chris2011.netbeans.plugins.vscodelook.titlebar.ToolbarIcons::install, times);
         step("viewing modes", io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModes::install, times);
+        step("pinned tabs", io.github.chris2011.netbeans.plugins.vscodelook.tabs.PinnedTabs::install, times);
         step("submenu way back", io.github.chris2011.netbeans.plugins.vscodelook.menu.SubMenuReturn::install, times);
         LOG.info(() -> "VS Code Look ready (" + when + ") " + (System.nanoTime() - startNanos) / 1_000_000
                 + " ms after module start:" + times);
@@ -145,6 +146,7 @@ public final class Installer extends ModuleInstall {
             io.github.chris2011.netbeans.plugins.vscodelook.common.HandCursor.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.titlebar.ToolbarIcons.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.menu.SubMenuReturn.uninstall();
+            io.github.chris2011.netbeans.plugins.vscodelook.tabs.PinnedTabs.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.navigator.NavigatorWindow.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionHeader.uninstallHover();
             BurgerMenu.Mode.uninstall();
