@@ -1,7 +1,14 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.e2e;
 
+import javax.swing.JPopupMenu;
+import java.util.Arrays;
+import java.util.List;
+import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionLayout;
+import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar;
+import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar;
 import io.github.chris2011.netbeans.plugins.vscodelook.focus.FocusMode;
-import io.github.chris2011.netbeans.plugins.vscodelook.navigator.NavigatorWindow;
+import io.github.chris2011.netbeans.plugins.vscodelook.navigator.GoToSymbol;
+import io.github.chris2011.netbeans.plugins.vscodelook.navigator.NavigatorView;
 import io.github.chris2011.netbeans.plugins.vscodelook.panel.Toasts;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
@@ -312,45 +319,124 @@ final class TabSteps extends E2ESupport {
         return String.valueOf(Toasts.shown().stream().filter(t -> t.contains("Exception")).count());
     }
 
-    public Boolean navigator() throws Exception {
+    private static JPopupMenu symbols() {
+        return Arrays.stream(javax.swing.MenuSelectionManager.defaultManager().getSelectedPath()).filter(JPopupMenu.class::isInstance)
+                .map(JPopupMenu.class::cast).filter(p -> "navigator.symbols".equals(p.getName())).findFirst().orElse(null);
+    }
+
+    private static String line(JTextComponent e) {
+        int at = e.getCaretPosition();
+        String text = e.getText().replace("\r\n", "\n");
+        return text.substring(at, Math.min(text.length(), text.indexOf('\n', at)));
+    }
+
+    public Boolean goToSymbol() throws Exception {
         String errors = onEdt(TabSteps::errors);
         ViewModeSteps.open(ViewModeSteps.longJava());
         JTextComponent e = editor("class Outline");
-        onEdt(() -> {
-            Actions.forID("Window", "io.github.chris2011.netbeans.plugins.vscodelook.FloatingNavigator")
-                    .actionPerformed(new ActionEvent(main(), ActionEvent.ACTION_PERFORMED, ""));
-            return null;
-        });
-        NavigatorWindow w = onEdt(() -> NavigatorWindow.open(main()));
+        NavigatorView w = onEdt(GoToSymbol::open);
         String all = waitForValue(() -> onEdt(() -> w.probe("")), t -> t.contains("method399"));
         boolean same = onEdt(() -> w.probe("").equals(w.original()));
         Thread.sleep(500);
-        snapshot(w, "navigator-window.png");
+        snapshot(onEdt(() -> javax.swing.SwingUtilities.getWindowAncestor(symbols())), "go-to-symbol.png");
         String some = onEdt(() -> w.probe("METHOD37"));
+        int off = onEdt(() -> { // from the middle of the window
+            JPopupMenu p = symbols();
+            java.awt.Point at = p.getLocationOnScreen();
+            java.awt.Rectangle in = main().getBounds();
+            return Math.abs(at.x + p.getWidth() / 2 - in.x - in.width / 2) + Math.abs(at.y + p.getHeight() / 2 - in.y - in.height / 2);
+        });
         Thread.sleep(500);
-        snapshot(w, "navigator-filter.png");
+        snapshot(onEdt(() -> javax.swing.SwingUtilities.getWindowAncestor(symbols())), "go-to-symbol-filter.png");
         onEdt(() -> {
             w.press(KeyEvent.VK_DOWN); // from method37 to method370
             w.press(KeyEvent.VK_ENTER);
             return null;
         });
-        String there = waitForValue(() -> onEdt(() -> {
-            int at = e.getCaretPosition();
-            String text = e.getText().replace("\r\n", "\n");
-            return text.substring(at, Math.min(text.length(), text.indexOf('\n', at)));
-        }), t -> t.contains("method370"));
+        boolean closed = onEdt(() -> symbols() == null);
+        String there = waitForValue(() -> onEdt(() -> line(e)), t -> t.contains("method370"));
+        int rows = some.split("\n").length;
+        if (!all.contains("method399") || !same || rows != 12 || off > 60 || !closed || !there.contains("method370")
+                || !errors.equals(onEdt(TabSteps::errors))) {
+            throw new AssertionError("all: " + all.length() + " characters, as NetBeans' " + same + ", filtered " + rows + ": " + some + ", " + off
+                    + " px from the middle, closed " + closed + ", cursor at [" + there + "], exceptions " + errors + " then " + onEdt(TabSteps::errors));
+        }
+        return true;
+    }
+
+    private static NavigatorView navigator() {
+        return (NavigatorView) SectionLayout.open(ProjectScope.MAIN, "navigator.symbols");
+    }
+
+    private static List<String> column() {
+        return Arrays.stream(WindowManager.getDefault().getOpenedTopComponents(WindowManager.getDefault().findMode("vscodeSideBar")))
+                .map(org.openide.windows.TopComponent::getName).collect(java.util.stream.Collectors.toList());
+    }
+
+    public Boolean navigatorView() throws Exception {
+        String errors = onEdt(TabSteps::errors);
+        ViewModeSteps.open(ViewModeSteps.longJava());
+        editor("class Outline");
+        click(item("explorer"));
+        waitFor(() -> SideBar.isShowing("explorer"));
+        StringBuilder bad = new StringBuilder();
+        click(item("navigator"));
+        if (!waitFor(() -> SideBar.isShowing("navigator") && !SideBar.isShowing("explorer"))) {
+            bad.append("does not replace the Explorer; ");
+        }
+        String java = waitForValue(() -> onEdt(() -> navigator().state() + "\n" + navigator().probe("")), t -> t.contains("method399"));
+        Thread.sleep(500);
+        snapshot(main(), "navigator-view.png");
+        String some = onEdt(() -> navigator().probe("METHOD37"));
+        snapshot(main(), "navigator-view-filter.png");
+        onEdt(() -> navigator().probe(""));
+        List<String> column = onEdt(TabSteps::column);
         // another kind of file: follows the editor
         ViewModeSteps.open(FileUtil.toFileObject(new File(projectB(), "pom.xml")));
-        String xml = waitForValue(() -> onEdt(() -> w.probe("")), t -> t.contains("ArtifactId"));
-        String title = onEdt(w::getTitle);
+        String xml = waitForValue(() -> onEdt(() -> navigator().state() + "\n" + navigator().probe("")), t -> t.contains("ArtifactId"));
+        // as the other sections: into another view and back
+        try {
+            onEdt(() -> {
+                SectionLayout.move("navigator.symbols", "explorer", 1);
+                SideBar.show("explorer", false);
+                return null;
+            });
+            boolean moved = waitFor(() -> SideBar.get().sectionKeys("explorer").contains("navigator.symbols"));
+            String there = waitForValue(() -> onEdt(() -> navigator().state()), t -> t.startsWith("pom.xml"));
+            Thread.sleep(500);
+            snapshot(main(), "navigator-in-explorer.png");
+            if (!moved || !there.startsWith("pom.xml")) {
+                bad.append("moved into the Explorer ").append(moved).append(", shows ").append(there).append("; ");
+            }
+        } finally {
+            onEdt(() -> {
+                SectionLayout.move("navigator.symbols", "navigator", 0);
+                SideBar.show("explorer", false);
+                return null;
+            });
+        }
+        // NetBeans' own command
         onEdt(() -> {
-            w.dispose();
+            FileUtil.getConfigObject("Actions/Window/org-netbeans-modules-navigator-ShowNavigatorAction.instance", javax.swing.Action.class)
+                    .actionPerformed(new ActionEvent(main(), ActionEvent.ACTION_PERFORMED, ""));
             return null;
         });
-        int rows = some.split("\n").length;
-        if (!all.contains("method399") || !same || rows != 12 || !there.contains("method370") || !xml.contains("ArtifactId") || !errors.equals(onEdt(TabSteps::errors)) || !title.startsWith("pom.xml")) {
-            throw new AssertionError("all: " + all.length() + " characters, as NetBeans' " + same + ", filtered " + rows + ": " + some + ", cursor at [" + there
-                    + "], pom.xml: [" + xml.substring(0, Math.min(200, xml.length())) + "], title " + title + ", exceptions " + errors + " then " + onEdt(TabSteps::errors));
+        boolean command = waitFor(() -> SideBar.isShowing("navigator"));
+        // Debugging alone in the column, too
+        click(ActivityBar.TOP.stream().filter(i -> "debuggingView".equals(i.windowId)).findFirst().orElseThrow());
+        waitFor(() -> column().size() == 1 && !column().contains("Navigator"));
+        List<String> debug = onEdt(TabSteps::column);
+        click(item("explorer"));
+        waitFor(() -> SideBar.isShowing("explorer"));
+        onEdt(() -> active().close());
+        if (!java.startsWith("Outline") || !java.contains(" panel") || !java.contains("method399") || some.split("\n").length != 12 || !xml.startsWith("pom.xml panel")
+                || !column.equals(List.of("Navigator")) || !command || debug.size() != 1 || !errors.equals(onEdt(TabSteps::errors))) {
+            bad.append("java [").append(java, 0, Math.min(80, java.length())).append("], filtered ").append(some).append(", xml [").append(xml, 0, Math.min(80, xml.length()))
+                    .append("], column ").append(column).append(", then ").append(debug).append(", command ").append(command)
+                    .append(", exceptions ").append(errors).append(" then ").append(onEdt(TabSteps::errors));
+        }
+        if (bad.length() > 0) {
+            throw new AssertionError(bad.toString());
         }
         return true;
     }
@@ -360,32 +446,45 @@ final class TabSteps extends E2ESupport {
         return root.getClientProperty("JRootPane.titleBarBackground") + " " + WorkspaceColors.of(root);
     }
 
+    private static void main(boolean colored) throws Exception {
+        onEdt(() -> {
+            Settings.prefs().putBoolean(WorkspaceColors.MAIN, colored);
+            return null;
+        });
+    }
+
     public Boolean workspaceColors() throws Exception {
-        String none = onEdt(TabSteps::colors);
+        org.netbeans.api.project.ui.OpenProjects.getDefault().open(new org.netbeans.api.project.Project[] {
+            io.github.chris2011.netbeans.plugins.vscodelook.project.OpenProjectAction.findProject(projectB())}, false); // a color comes from a project
+        String automatic = waitForValue(() -> onEdt(TabSteps::colors), t -> !t.contains("null"));
         StringBuilder bad = new StringBuilder();
+        String none = "";
         try {
             for (int i = 0; i < 2; i++) { // both themes
                 onEdt(() -> {
                     WorkspaceColors.choose(ProjectScope.MAIN, "#A34A12");
                     return null;
                 });
-                String own = waitForValue(() -> onEdt(TabSteps::colors), t -> !t.contains("null"));
+                String own = waitForValue(() -> onEdt(TabSteps::colors), t -> !t.contains("null") && !t.equals(automatic));
                 Thread.sleep(500);
                 snapshot(main(), "workspace-color-" + i + ".png");
-                if (own.contains("null")) {
+                if (own.contains("null") || own.equals(automatic)) {
                     bad.append("theme ").append(i).append(": ").append(own).append("; ");
                 }
                 switchTheme();
             }
+            main(false); // whatever its project
+            none = waitForValue(() -> onEdt(TabSteps::colors), "null null"::equals);
         } finally {
             onEdt(() -> {
                 WorkspaceColors.choose(ProjectScope.MAIN, null);
+                Settings.prefs().remove(WorkspaceColors.MAIN);
                 return null;
             });
         }
-        String after = waitForValue(() -> onEdt(TabSteps::colors), "null null"::equals);
-        if (!"null null".equals(none) || !"null null".equals(after) || bad.length() > 0) {
-            throw new AssertionError("before " + none + ", " + bad + "after " + after);
+        String after = waitForValue(() -> onEdt(TabSteps::colors), automatic::equals);
+        if (automatic.contains("null") || !"null null".equals(none) || !automatic.equals(after) || bad.length() > 0) {
+            throw new AssertionError("by itself " + automatic + ", " + bad + "main window without " + none + ", after " + after);
         }
         return true;
     }

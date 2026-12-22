@@ -40,12 +40,12 @@ public final class ContrastSteps extends E2ESupport {
         });
         boolean palette = waitFor(() -> shownWindow("CommonPalette"));
         onEdt(() -> {
-            for (String id : new String[] {"properties", "navigatorTC"}) {
-                TopComponent tc = WindowManager.getDefault().findTopComponent(id);
-                if (tc != null) {
-                    tc.open();
-                }
+            TopComponent tc = WindowManager.getDefault().findTopComponent("properties");
+            if (tc != null) {
+                tc.open();
             }
+            io.github.chris2011.netbeans.plugins.vscodelook.explorer.Reveal.section(
+                    io.github.chris2011.netbeans.plugins.vscodelook.explorer.Reveal.NAVIGATOR);
             return null;
         });
         Thread.sleep(3000);
@@ -180,7 +180,9 @@ public final class ContrastSteps extends E2ESupport {
     /** What is behind a component: its own color when it paints it, else that of the next one that does. */
     private static Color background(Component c) {
         for (Component p = c; p != null; p = p.getParent()) {
-            if (p instanceof JComponent && ((JComponent) p).isOpaque() && p.getBackground() != null
+            boolean button = p instanceof javax.swing.JButton && ((javax.swing.JButton) p).isContentAreaFilled()
+                    && ((JComponent) p).getClientProperty("FlatLaf.style") != null; // one in blue paints it itself, though not opaque
+            if (p instanceof JComponent && (((JComponent) p).isOpaque() || button) && p.getBackground() != null
                     || !(p instanceof JComponent) && p.getBackground() != null) {
                 return p.getBackground();
             }

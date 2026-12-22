@@ -160,7 +160,7 @@ public final class E2EScenario {
             step("open project in a new window of the same instance: own window, its documents go there", lifecycleSteps::openInProjectWindow);
             step("open project: added to this window", lifecycleSteps::addToThisWindow);
             step("new window (Ctrl+Shift+Alt+N): start page, projects open there", lifecycleSteps::newEmptyWindow);
-            step("window commands: Ctrl+1, 2, 3, 5 open our sections with room", sideBarSteps::windowShortcuts);
+            step("window commands: Ctrl+1, 2, 3, 5, 7 open our sections with room", sideBarSteps::windowShortcuts);
             step("window commands: Select in Projects and Files", sideBarSteps::selectIn);
             step("window commands: right click on the free area shows the Projects menu", sideBarSteps::freeAreaMenu);
             step("explorer lists the open project", sideBarSteps::explorerLists);
@@ -197,8 +197,10 @@ public final class E2EScenario {
             step("editor: code folding in a Java test file as in any other", new TabSteps()::folds);
             step("editor tabs: pinned ones stay at the left and open", new TabSteps()::pinned);
             step("editor tabs: a dot instead of the cross while not saved", new TabSteps()::unsaved);
-            step("floating navigator: NetBeans' members, filtered while typing", new TabSteps()::navigator);
-            step("workspace colors: title bar and activity bar of a window", new TabSteps()::workspaceColors);
+            step("go to symbol: NetBeans' members in the middle of the window, Enter goes there and closes", new TabSteps()::goToSymbol);
+            step("navigator: a view of the side bar like the others, its section moves", new TabSteps()::navigatorView);
+            step("workspace colors: title bar and activity bar of a window, none for the main window", new TabSteps()::workspaceColors);
+            step("project groups: dialog, section, several projects, a project in two groups", new GroupSteps()::groups);
             step("compact mode: lower rows, and back", viewModeSteps::compact);
             step("theme: dark to light and back without a restart", viewModeSteps::themeSwitch);
             step("theme: themes of FlatLaf from the options without a restart, and back", themeSteps::flatLafThemes);
