@@ -81,6 +81,16 @@ public final class StructureNodes {
         return Settings.prefs().getBoolean(OPTION, true);
     }
 
+    /** What is in a file, as the children of a node; null: not known for this kind of file. */
+    public static Node symbols(FileObject file) {
+        if (!FileStructure.canRead(file)) {
+            return null;
+        }
+        AbstractNode root = new AbstractNode(new SymbolChildren(new Model(file), ""));
+        root.setDisplayName(file.getNameExt());
+        return root;
+    }
+
     /** The children of {@code original}, whose files can be opened, at every depth. */
     public static Children of(Node original) {
         return original.isLeaf() ? Children.LEAF : new Files(original);
