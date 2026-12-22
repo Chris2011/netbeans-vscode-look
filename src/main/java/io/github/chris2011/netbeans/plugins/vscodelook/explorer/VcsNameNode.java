@@ -118,6 +118,15 @@ final class VcsNameNode extends FilterNode {
         return logical.isLeaf() ? null : io.github.chris2011.netbeans.plugins.vscodelook.structure.StructureNodes.of(logical);
     }
 
+    /** With "Project Groups", also for several projects. */
+    @Override
+    public javax.swing.Action[] getActions(boolean context) {
+        java.util.List<javax.swing.Action> all = new java.util.ArrayList<>(java.util.Arrays.asList(super.getActions(context)));
+        all.add(null);
+        all.add(io.github.chris2011.netbeans.plugins.vscodelook.groups.GroupsMenu.INSTANCE);
+        return all.toArray(new javax.swing.Action[0]);
+    }
+
     /** The project's folder, shown with the project's name. */
     static VcsNameNode files(Node folder, org.openide.nodes.Children children, Project project) {
         return new VcsNameNode(folder, children, project, true);

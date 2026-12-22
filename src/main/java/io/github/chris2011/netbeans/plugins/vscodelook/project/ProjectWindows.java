@@ -123,31 +123,85 @@ public final class ProjectWindows {
     }
 
     /**
-     * Puts {@code project} into the window of {@code scope} (the main window: out of every other) and opens it; its
+     * Puts projects into the window of {@code scope} (the main window: out of every other) and opens them; their
      * documents follow. Call on the EDT.
      */
-    static void moveInto(ProjectScope scope, Project project) {
+    static void moveInto(ProjectScope scope, Project... projects) {
         listen();
-        File dir = dirOf(project);
+        Set<File> moved = new LinkedHashSet<>();
+        Arrays.stream(projects).map(ProjectWindows::dirOf).forEach(moved::add);
         for (String name : new ArrayList<>(WINDOWS.keySet())) {
             Set<File> dirs = WINDOWS.get(name);
-            if (!name.equals(scope.mode) && dirs != null && dirs.contains(dir)) {
+            if (!name.equals(scope.mode) && dirs != null && dirs.stream().anyMatch(moved::contains)) {
                 Set<File> less = new LinkedHashSet<>(dirs);
-                less.remove(dir);
+                less.removeAll(moved);
                 setDirs(name, less);
             }
         }
         if (scope.mode != null && WINDOWS.containsKey(scope.mode)) {
             Set<File> more = new LinkedHashSet<>(WINDOWS.get(scope.mode));
-            more.add(dir);
+            more.addAll(moved);
             setDirs(scope.mode, more);
         }
-        if (scope == ProjectScope.MAIN && !KNOWN.contains(dir)) {
-            FOR_MAIN.add(dir);
+        if (scope == ProjectScope.MAIN) {
+            moved.stream().filter(d -> !KNOWN.contains(d)).forEach(FOR_MAIN::add);
         }
         projectsChanged();
-        OpenProjects.getDefault().open(new Project[] {project}, false, true);
+        OpenProjects.getDefault().open(projects, false, true);
         relocateDocuments();
+    }
+
+    /**
+     * Opens the projects of a group in the window of {@code scope} (null: a new window), with {@code only} instead of the
+     * projects there, which close. They are looked up in the background. Any thread.
+     */
+    public static void openAll(ProjectScope scope, java.util.Collection<File> dirs, boolean only) {
+        RP.post(() -> {
+            List<Project> found = new ArrayList<>();
+            List<String> gone = new ArrayList<>();
+            for (File dir : dirs) {
+                Project p = null;
+                try {
+                    p = OpenProjectAction.findProject(dir);
+                } catch (java.io.IOException | IllegalArgumentException ex) {
+                    java.util.logging.Logger.getLogger(ProjectWindows.class.getName()).log(java.util.logging.Level.INFO, "No project " + dir, ex);
+                }
+                if (p == null) {
+                    gone.add(dir.getPath());
+                } else {
+                    found.add(p);
+                }
+            }
+            SwingUtilities.invokeLater(() -> {
+                if (!found.isEmpty()) {
+                    openAll(scope, found.toArray(new Project[0]), only);
+                }
+                if (!gone.isEmpty()) {
+                    org.openide.DialogDisplayer.getDefault().notifyLater(new org.openide.NotifyDescriptor.Message(
+                            "Not there anymore, or not a project:\n" + String.join("\n", gone), org.openide.NotifyDescriptor.WARNING_MESSAGE));
+                }
+            });
+        });
+    }
+
+    private static void openAll(ProjectScope scope, Project[] projects, boolean only) {
+        listen();
+        ProjectScope in = scope;
+        if (in == null) {
+            Mode mode = newWindow(Set.of());
+            show(mode);
+            in = new ProjectScope(mode.getName());
+        }
+        List<Project> others = new ArrayList<>(Arrays.asList(in.projects()));
+        others.removeAll(Arrays.asList(projects));
+        moveInto(in, projects);
+        if (only && !others.isEmpty()) {
+            boolean main = in == ProjectScope.MAIN && others.contains(OpenProjects.getDefault().getMainProject());
+            OpenProjects.getDefault().close(others.toArray(new Project[0]));
+            if (main) {
+                OpenProjects.getDefault().setMainProject(projects[0]);
+            }
+        }
     }
 
     /** A new window: a separated editor mode of NetBeans' window system with the given projects. */

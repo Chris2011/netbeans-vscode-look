@@ -29,6 +29,10 @@ public final class ExplorerHeaderActions {
                         "Open Project...", null), "openProject"),
                 HeaderActions.withIcon(newWindow(), "new-window"),
                 HeaderActions.collapseAll()), ExplorerHeaderActions::projectsMenu));
+        HeaderActions.register("explorer.groups", scope -> new HeaderActions(List.of(
+                HeaderActions.action("New Group...", "add", () -> io.github.chris2011.netbeans.plugins.vscodelook.groups.GroupPanel.show(
+                        scope, null, List.of())),
+                HeaderActions.collapseAll()), null));
         HeaderActions.register("explorer.files", () -> new HeaderActions(List.of(HeaderActions.collapseAll()),
                 () -> List.of(sortMenu())));
     }

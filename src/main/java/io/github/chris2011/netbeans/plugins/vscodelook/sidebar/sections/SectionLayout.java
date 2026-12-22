@@ -72,6 +72,8 @@ public final class SectionLayout {
         List<Contributions.Section> explorer = new ArrayList<>();
         explorer.add(new Contributions.Section("explorer.projects", "Projects", true,
                 scope -> new NodeTree(ExplorerViews.projectsRoot(true, scope))));
+        explorer.add(new Contributions.Section("explorer.groups", "Project Groups", false,
+                scope -> new NodeTree(io.github.chris2011.netbeans.plugins.vscodelook.groups.GroupNodes.root(scope))));
         explorer.add(new Contributions.Section("explorer.files", "Files", false,
                 scope -> new NodeTree(ExplorerViews.projectsRoot(false, scope))));
         explorer.add(new Contributions.Section("explorer.favorites", "Favorites", false,

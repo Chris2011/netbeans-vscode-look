@@ -169,20 +169,24 @@ public final class ExplorerViews {
 
         @Override
         protected Node createNodeForKey(Project project) {
-            if (logical) {
-                LogicalViewProvider view = project.getLookup().lookup(LogicalViewProvider.class);
-                if (view != null) {
-                    return new VcsNameNode(view.createLogicalView(), project);
-                }
-            }
-            try {
-                DataFolder folder = (DataFolder) DataObject.find(project.getProjectDirectory());
-                Node node = folder.getNodeDelegate();
-                return VcsNameNode.files(node, new ProjectIcons(new FilterNode(node, folder.createNodeChildren(VISIBLE))),
-                        project);
-            } catch (DataObjectNotFoundException ex) {
-                return null;
-            }
+            return logical ? projectNode(project) : filesNode(project);
+        }
+    }
+
+    /** A project as in the section Projects. */
+    public static Node projectNode(Project project) {
+        LogicalViewProvider view = project.getLookup().lookup(LogicalViewProvider.class);
+        return view != null ? new VcsNameNode(view.createLogicalView(), project) : filesNode(project);
+    }
+
+    private static Node filesNode(Project project) {
+        try {
+            DataFolder folder = (DataFolder) DataObject.find(project.getProjectDirectory());
+            Node node = folder.getNodeDelegate();
+            return VcsNameNode.files(node, new ProjectIcons(new FilterNode(node, folder.createNodeChildren(VISIBLE))),
+                    project);
+        } catch (DataObjectNotFoundException ex) {
+            return null;
         }
     }
 
