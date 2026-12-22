@@ -16,6 +16,7 @@ import org.openide.util.NbBundle.Messages;
 @ActionRegistration(displayName = "#CTL_NewWindow")
 @ActionReferences({
     @ActionReference(path = "Menu/File", position = 150),
+    @ActionReference(path = "ProjectsTabActions", position = 450),
     @ActionReference(path = "Shortcuts", name = "DSA-N")
 })
 @Messages("CTL_NewWindow=New &Window")

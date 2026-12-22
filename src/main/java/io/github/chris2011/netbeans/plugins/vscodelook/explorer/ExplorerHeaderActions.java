@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * Header actions of the explorer sections (SPEC.md 2j), after VS Code's explorer: Projects has New Project, Open
- * Project and Collapse All as buttons; its "..." menu sorts the projects (also in Files), opens recent projects and
+ * Project, New Window and Collapse All as buttons; its "..." menu sorts the projects (also in Files), opens recent projects and
  * project groups and closes all projects.
  */
 public final class ExplorerHeaderActions {
@@ -27,9 +27,14 @@ public final class ExplorerHeaderActions {
                         null), "add"),
                 HeaderActions.withIcon(HeaderActions.layer("io-github-chris2011-netbeans-plugins-vscodelook-OpenProjectAction",
                         "Open Project...", null), "openProject"),
+                HeaderActions.withIcon(newWindow(), "new-window"),
                 HeaderActions.collapseAll()), ExplorerHeaderActions::projectsMenu));
         HeaderActions.register("explorer.files", () -> new HeaderActions(List.of(HeaderActions.collapseAll()),
                 () -> List.of(sortMenu())));
+    }
+
+    private static javax.swing.Action newWindow() {
+        return HeaderActions.layer("io-github-chris2011-netbeans-plugins-vscodelook-NewWindowAction", "New Window (without projects)", null);
     }
 
     private static List<Object> projectsMenu() {
