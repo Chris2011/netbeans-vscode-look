@@ -13,13 +13,25 @@ like Visual Studio Code. It is not a VS Code extension: it installs into NetBean
 | --- | --- |
 | ![Changes as a folder tree](docs/media/source-control.png) | ![Search results with line numbers](docs/media/search.png) |
 
-| Options | Options, light |
+| Dark and light without a restart | Themes of FlatLaf |
 | --- | --- |
-| ![All NetBeans options as a tree](docs/media/options.png) | ![All NetBeans options as a tree, light](docs/media/options-light.png) |
+| ![The switch from dark to light and back](docs/media/theme-switch.gif) | ![Arc, Cobalt 2, Dracula, Nord, One Dark](docs/media/color-themes.gif) |
 
-| Light theme | Source Control, light |
+| Project groups | A color for each window |
 | --- | --- |
-| ![NetBeans with VS Code Look, light](docs/media/overview-light.png) | ![Changes as a folder tree, light](docs/media/source-control-light.png) |
+| ![Groups with their projects in the Explorer](docs/media/project-groups.png) | ![Title bar and activity bar in several colors](docs/media/workspace-colors.gif) |
+
+| Pinned editor tabs | Focus mode |
+| --- | --- |
+| ![A tab moves into the pinned area](docs/media/editor-tabs.gif) | ![Only the method at the cursor keeps its colors](docs/media/focus-mode.gif) |
+
+| Go to Symbol in Editor | Commit of the line |
+| --- | --- |
+| ![Members of the file, filtered while typing](docs/media/go-to-symbol.gif) | ![Who changed the line, with a card](docs/media/line-commit.gif) |
+
+| Undo delete | Options |
+| --- | --- |
+| ![A deleted file comes back from a notification](docs/media/undo-delete.gif) | ![All NetBeans options as a tree](docs/media/options.png) |
 
 The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 
@@ -40,12 +52,19 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
   a card with the whole message, author, date, changed files and lines, and links to the changes and to GitHub.
 - **Notifications as toasts**: at the bottom right of the window, at most three, until closed; Show Details opens the
   Notifications. Exceptions of the IDE are among them.
-- **Editor tabs**: pin one in its context menu, and it stays at the left and open; a dot in place of the cross says a file is
-  not saved.
-- **Floating Navigator** (Ctrl+Alt+F12): the content of NetBeans' Navigator in a window of its own, with a field that filters
-  while typing.
-- **Workspace colors** (*View › Workspace Color…*): title bar and activity bar of a window in a color of its own, by hand or
-  for every project automatically.
+- **Editor tabs**: pin one in its context menu, and it stays open, in an area of its own at the left; a dot in place of the cross
+  says a file is not saved. The area stays while the other tabs scroll if an option of *Document Tabs*, such as the folder
+  name, is on; with NetBeans' plain tabs it scrolls along.
+- **Go to Symbol in Editor** (Ctrl+Alt+F12): the members of the file in the middle of the window. Typing filters, Enter goes
+  there and closes the list, Escape only closes it.
+- **Navigator** as a view of the side bar like the others: it follows the editor, has a search field, and its section can be
+  dragged into another view.
+- **Project groups**: a section of the Explorer with every group and its projects. A project can be in several groups; projects
+  in none are under *Workspace*. Select projects and choose *Project Groups* in their menu, or *File › Project Groups…* for the
+  whole workspace. A group opens in this window or in one of its own.
+- **New window**: an empty project window (Ctrl+Shift+Alt+N, or the button in the header of Projects) to open projects in.
+- **Workspace colors** (*View › Workspace Color…*): title bar and activity bar of each window have a color of their own, by hand
+  or from the project; the main window can stay without one.
 - **Language mode** of an open file, as in VS Code: from the status bar, a Markdown file can be HTML without reopening it (name and MIME type shown);
   syntax colors and code completion follow at once, other files keep their own.
 - **Terminal card**: over a terminal's name, its process ID, command line and shell integration, with its environment and
@@ -54,16 +73,21 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 - **Hand cursor** over everything clickable: buttons, drop-downs, tabs, list and tree rows.
 - **Undo delete**: a file deleted in the side bar comes back from a notification within 30 seconds (adjustable).
 - **Find in Projects** (Ctrl+Shift+F) opens the side bar search, with NetBeans' scopes (open, main, current project, selection, folders).
+- **Color themes**: besides VS Code's, 52 themes that come with FlatLaf (Arc, Dracula, Nord, One Dark, Solarized, Material and
+  more), chosen in the options or the palette, without a restart. Editors keep the dark or light syntax colors.
 - **Dark and light** without a restart, and a **zoom** for the whole IDE (Alt+Shift with +, -, 0).
 - **Search**: results as a folder tree with file icons and line numbers.
-- **Command palette**, **burger menu** instead of the menu bar, integrated **terminal**.
+- **Command palette**: Ctrl+P shows the open and the recently closed files; typing finds open files first, then those of the
+  selected project, then all others, and a name as typed before one that only has its letters. Ctrl+Shift+P has the commands.
+- **Smooth scrolling of editor tabs** with a touchpad or wheel, when they have an option of *Document Tabs*.
+- **Burger menu** instead of the menu bar, integrated **terminal**.
 - **Project windows**: open a project in its own window with activity bar, side bar, editors, a panel below and one at
   the right, each window with its own Output, Terminal and Notifications.
 - **Viewing modes** like IntelliJ's: full screen, distraction-free, zen, presentation and compact; buttons in the title bar
   hide the side bar, the panel, the right panel, or everything but the editor.
-- **Editor outline**: the file in small at the right of every editor, in exactly its colors, with a preview next to the
-  mouse.
-- **Options** as a tree of all NetBeans option pages.
+- **Editor outline**: the file in small at the right of every editor, in exactly its colors, with a preview with line
+  numbers next to the mouse.
+- **Options** as a tree of all NetBeans option pages, with one search over all of them.
 
 Every part can be switched in *Tools › Options › Appearance › VS Code Look*.
 
@@ -91,6 +115,9 @@ gradlew :vscode-look:e2e          # end-to-end checks in a real NetBeans
   [grammars](grammars/README.md).
 - [pty4j](https://github.com/JetBrains/pty4j) (EPL 1.0) and [JediTerm](https://github.com/JetBrains/jediterm) (LGPL 3.0)
   by JetBrains.
+- Color themes from [FlatLaf IntelliJ Themes Pack](https://github.com/JFormDesigner/FlatLaf/tree/main/flatlaf-intellij-themes),
+  most of them MIT or Apache License 2.0; the license of each is
+  [next to it](src/main/resources/io/github/chris2011/netbeans/plugins/vscodelook/theme/flatlaf).
 
 ## More
 

@@ -75,7 +75,7 @@ Ecken (Radius ~6 px) und ~4 px Abstand auf dem Fensterrahmen.
   der Editor-Bereich greift.
 - [x] **Keine zweite NetBeans-Spalte links**: Fenster in den Modes `explorer` und `navigator`, auch von Fremd-Plugins
   wie „Opened Files“, wandern beim Start und beim späteren Öffnen als Tab in die Seitenleisten-Spalte.
-  Debugging und Navigator (Activity-Icons) nehmen dort im Einzelmodus den Platz des Bereichs ein, wie Run & Debug in VS Code.
+  Debugging und Test Results (Activity-Icons) nehmen dort im Einzelmodus den Platz des Bereichs ein, wie Run & Debug in VS Code.
   Der Original-Mode wird gemerkt, und die Deinstallation stellt ihn wieder her.
 - [~] Die Seitenleiste ist nicht minimierbar, nicht abdockbar und nicht maximierbar
   (`PROP_SLIDING_DISABLED`, `PROP_UNDOCKING_DISABLED`, `PROP_MAXIMIZATION_DISABLED`).
@@ -100,7 +100,7 @@ Elemente
 | services | Services (Datenbanken, Server, …) | Bereich |
 | debug | Debugging-Fenster | NetBeans-Fenster (Toggle) |
 | testing | Test Results | NetBeans-Fenster in der Seitenleiste |
-| navigator | Navigator | NetBeans-Fenster (Toggle) |
+| navigator | Navigator | eigener Bereich mit Abschnitt (2za) |
 | plugins | Plugins (Installed, Updates, Available, Suche, lokale .nbm) | Bereich |
 | settings (unten) | Options | Aktion |
 
@@ -162,7 +162,7 @@ Elemente
 - [~] Badge am Plugins-Icon zeigt die Anzahl der verfügbaren Updates.
 
 ### 2.5c Test Results als Panel
-- [x] Test Results liegt wie Debugging und Navigator in der Seitenleisten-Spalte (VS Code: Testing).
+- [x] Test Results liegt wie Debugging in der Seitenleisten-Spalte (VS Code: Testing).
   Im Einzelmodus ersetzt es den Bereich. Der Original-Mode wird für die Deinstallation gemerkt.
 
 ### 2.6 Options (Tools → Options → Appearance → VS Code Look)
@@ -191,7 +191,7 @@ Palette
   - Datei: Öffnen, im Explorer zeigen, Pfad kopieren.
   - Befehl: Ausführen, Tastenkürzel zuweisen (Keymap), Namen kopieren.
   - Option: Öffnen, Pfad kopieren.
-- [~] Leere Eingabe: zuletzt benutzte Treffer, im Dateimodus die offenen Editoren.
+- [x] Leere Eingabe: bei Befehlen zuletzt benutzte Treffer, im Dateimodus die offenen und die zuletzt geschlossenen Dateien (2z).
 - [x] `↑`/`↓`, `Enter`, `Esc` (zurück bzw. schließen), Klick. Fokusverlust schließt die Palette.
 
 Schnell
@@ -276,8 +276,8 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
   Fenster beträfe und für ein Plugin nur mit Hacks ginge.
 
 ### 2e.3 Neue Options-UI und settings.json
-- [x] Tools › Options › Appearance › VS Code Look: Suche oben, Kategorien als Baum links, alle Einstellungen rechts
-  (Titel, Beschreibung, Key), Suche über alle Kategorien, geänderte Einstellungen mit farbigem Rand und ↺ zum
+- [x] Tools › Options › Appearance › VS Code Look: jede Kategorie ist ein Knoten darunter im Baum der Optionen, mit ihren
+  Einstellungen rechts (Titel, Beschreibung, Key). Gesucht wird mit der Suche des Fensters, geänderte Einstellungen mit farbigem Rand und ↺ zum
   Zurücksetzen, Ja/Nein als Kontrollkästchen, Auswahl als Liste, Text als Feld. Übernehmen erst mit Apply/OK.
 - [x] Gespeichert in `config/VSCodeLook/settings.json`, nach Kategorien gegliedert (`sideBar`, `titleBar`,
   `keyboard`, `projects`, `terminal`), UI-Zustand (aufgeklappte Abschnitte, Reihenfolge, Layout) unter `state`.
@@ -846,19 +846,27 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 
 - [x] **Editor-Tabs anheften** (`PinnedTabs`, `PinTab`): „Pin Tab“ / „Unpin Tab“ im Kontextmenü des Tabs, dazu Window › Pin or
   Unpin Editor Tab. Ein angehefteter Tab steht links, hat eine Nadel vor dem Symbol und kein X; Close, Close All und Close
-  Other lassen ihn offen (`PROP_CLOSING_DISABLED`, öffentlich). Gemerkt je Datei, gilt also nach dem Neustart weiter. Grenze: sortiert
-  NetBeans die Tabs (Options › Appearance › Document Tabs, `editor.sort.tabs`), bleibt ein angehefteter an seiner sortierten
-  Stelle; dafür gibt es keine öffentliche Schnittstelle.
+  Other lassen ihn offen (`PROP_CLOSING_DISABLED`, öffentlich). Gemerkt je Datei, gilt also nach dem Neustart weiter.
+  Angeheftete Tabs sind eine eigene Gruppe: NetBeans' Sortierung (Options › Appearance › Document Tabs, `editor.sort.tabs`)
+  gilt innerhalb der Gruppe und innerhalb der übrigen Tabs.
+
+- [x] **Fester Bereich für angeheftete Tabs** (`PinnedArea`, wie in Chrome): links neben der Tab-Zeile, durch eine Linie
+  getrennt; er bleibt stehen, während die übrigen Tabs scrollen. Gemalt mit dem Renderer der Tab-Zeile, also gleiches
+  Aussehen; Klick, Kontextmenü, Tooltip und der Punkt für Ungespeichertes gehen auch dort. Höchstens die halbe Breite, dann
+  werden die Namen gekürzt. Grenze: nur für NetBeans' Tabs mit Optionen (Ordnername, Projektfarbe …) in einer Zeile. Bei den
+  normalen Tabs und bei mehreren Zeilen steht die Gruppe links, scrollt aber mit.
+
+- [x] **Deaktivierte Plugins ausgegraut** (`PluginCell`): Name, Version und Beschreibung sind zum Hintergrund hin gemischt; der
+  Knopf behält seine Farbe.
+
+- [x] **Focus Mode auf der Kopfzeile**: steht der Cursor in der Zeile, in der eine Methode oder Klasse beginnt, gehört diese zum
+  hellen Teil. Bisher galt dort der Block außen herum.
 
 - [x] **Punkt statt X bei Ungespeichertem** (`UnsavedTabs`, wie VS Code): solange eine Datei nicht gespeichert ist, zeigt ihr Tab
   einen Punkt; mit der Maus auf dem Punkt ist das X da und schließt. Eine eigene Schicht über der Tab-Zeile malt ihn und lässt
   die Maus durch; für NetBeans' normale Tabs und für die mit Optionen (Multi-Row, Ordnername …).
 
-- [x] **Schwebender Navigator** (`NavigatorWindow`, Strg+Alt+F12, Window › Floating Navigator): der Inhalt von NetBeans' Navigator
-  in einem eigenen Fenster mit Suchfeld. Dieselben Panels und Knoten (Symbole, Texte, Kontextmenü), über Navigator-SPI und
-  `FilterNode` gespiegelt. Tippen filtert (Eltern eines Treffers bleiben), Pfeile wählen, Enter springt, Esc leert das Feld,
-  dann schließt es. Folgt dem Editor. Mehrere Panels: Auswahl oben. Ohne Panel: die Struktur aus Tree-sitter. Grenze: die
-  Leiste mit Filter-Buttons unten im Navigator fehlt; was dort eingestellt ist, gilt auch hier.
+- [x] **Schwebender Navigator**: ersetzt durch „Go to Symbol in Editor“ und den Bereich Navigator (2za).
 
 - [x] **Exceptions als Toasts**: alles, was in den Notifications steht, ist auch ein Toast. NetBeans meldet Exceptions mit
   `Priority.SILENT`; solche hatten wir übergangen. Eine lange Meldung endet mit „...“, ihr „Show Details“ gibt es nur einmal.
@@ -877,11 +885,57 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   nach dem Projektnamen. Die Farbe wird so weit abgedunkelt bzw. aufgehellt, dass Text und Symbole lesbar bleiben (WCAG AA);
   gemerkt je Projektordner.
 
+- [x] **Farbthemen von FlatLaf** (`ColorThemes`, `ThemeSwitch`): Option „Color Theme“ mit VS Code (Standard), den sechs Themen aus
+  FlatLaf selbst und 46 aus `flatlaf-intellij-themes` 3.7.2 (als `*.theme.json` samt Lizenzen im Modul, kein weiteres JAR).
+  Apply wechselt ohne Neustart, wie Hell/Dunkel; auch in der Palette („Color Theme: …“). Unsere eigenen Farben leiten sich dann
+  aus denen des Themas ab (`ThemeKeys.properties`), Farben mit Bedeutung (Git, Diff, Debugger) bleiben. Grenze: die
+  Syntaxfarben im Editor sind die von FlatLaf Dark oder Light, je nachdem, ob das Thema dunkel ist. Der Hell/Dunkel-Knopf
+  führt zu VS Codes Farben zurück.
+
+- [x] **Strg+P** (`FileProvider`, `RecentFiles`): ohne Eingabe nur „Open Editors“ und „Recently Closed“ (über Neustarts gemerkt,
+  höchstens 20); „Recently Used“ gibt es nur noch bei Befehlen (Strg+Umschalt+P). Mit Eingabe: offene Dateien, das gewählte
+  Projekt, „Other Projects“, „Other Files“ (geschlossene außerhalb der Projekte). Was den Text so enthält, wie er getippt ist,
+  kommt vor dem, was nur seine Buchstaben hat; das steht dann ganz unten unter „Similar Names“.
+
+- [x] **Optionen**: die Kategorien von VS Code Look sind Knoten im Baum des Optionen-Fensters; die eigene Suche der Seite ist weg.
+  Behoben: `StackOverflowError`, wenn eine Seite (z. B. ColorCodesPreview) in `isValid()` selbst eine Änderung meldet.
+
+- [x] **Editor-Tabs scrollen weich** (`TabScrolling`): NetBeans bewegt die Zeile um ganze Tabs. Jetzt folgt sie dem Touchpad auf den
+  Pixel und gleitet beim Mausrad, wie FlatLafs Tabs. Grenze: nur für Tabs mit Optionen in einer Zeile; NetBeans' normale Tabs
+  können nur ganze Tabs.
+
+- [x] **Zeilennummern in der Vorschau der Outline**, in Schrift und Farbe des Editors; geschlossene Faltungen und umgebrochene
+  Zeilen zählen richtig.
+
 - **Kein Fehler von uns: keine Faltungen in Java-Testdateien.** Faltungen in `src/test` und `src/main` sind mit dem Plugin gleich
   (E2E). In der IDE des Nutzers wartet der Faden, der sie baut (`Editor Parsing Loop`), auf die Parser-Sperre, die
   `RepositoryUpdater` mit dem JavaScript-Indexer hält (Thread-Dumps über mehr als zwei Minuten). Bis das Indexieren fertig ist,
   bekommt keine neu geöffnete Java-Datei Faltungen. Last macht dort auch ein AngularJS-Plugin
   (`com.github.mdolk.ng.netbeans`), das bei jeder geänderten JS-Datei seinen Cache neu baut.
+
+## 2za. Runde: Projektgruppen, Navigator als Bereich, Go to Symbol
+
+- [x] **Projektgruppen** (`groups/`, Abschnitt „Project Groups“ im Explorer): jede Gruppe mit Farbe und ihren Projekten, zuletzt
+  „Workspace“ mit den offenen Projekten ohne Gruppe. Ein Projekt darf in mehreren Gruppen sein; geschlossene bleiben darin und sind
+  blass. Mehrere Projekte wählen, Kontextmenü „Project Groups“: neue Gruppe daraus, oder ein Haken je Gruppe. Menü einer Gruppe:
+  alle öffnen, nur diese öffnen, in einem neuen Fenster öffnen, bearbeiten, löschen. Löschen schließt nichts; die Projekte
+  stehen danach unter „Workspace“.
+- [x] **Dialog** (`GroupPanel`, Matisse) statt NetBeans' Dialog hinter File › Project Groups…: Name, Farbe, dazu der ganze
+  Workspace oder einzelne Projekte. NetBeans' eigene Gruppen haben keine öffentliche Schnittstelle; freie Gruppen werden einmal
+  übernommen, danach sind unsere davon getrennt (`projectGroups` in settings.json).
+- [x] **Leeres Projektfenster**: Knopf „New Window“ im Kopf von Projects, auch ohne offenes Projekt.
+- [x] **Workspace-Farben ab Werk an**; „No Color for the Main Window“ bzw. die Option `view.workspaceColorsMain` lässt das
+  Hauptfenster ohne Farbe, unabhängig vom Projekt.
+- [x] **Navigator** (`NavigatorView`) ist ein Bereich wie die anderen: er öffnet allein und schließt die übrigen, sein Abschnitt
+  lässt sich in andere Bereiche ziehen. Im Hauptfenster zeigt er NetBeans' Panel selbst samt Filter-Knöpfen, beim Suchen und in
+  Projekt-Fenstern einen Baum derselben Knoten. NetBeans' Befehl Window › Navigator (Strg+7) öffnet ihn.
+- [x] **Go to Symbol in Editor** (`GoToSymbol`, Strg+Alt+F12, Navigate-Menü) ersetzt den schwebenden Navigator: Liste in der Mitte des
+  Fensters, aussehend wie die Auswahl der Sprache, ohne Titelleiste und ohne Auswahl des Panels. Tippen filtert, Enter oder Klick springt hin und
+  schließt, Escape und Fokusverlust schließen.
+- [x] **Ein Hauptpunkt zur Zeit**: Debugging, Test Results und Fenster fremder Plugins schließen beim Öffnen alles andere in der Spalte,
+  nicht nur die Bereiche. Ein Fenster, das der Nutzer woandershin gezogen hat, bleibt dort.
+- [x] **Farben nach dem Themenwechsel** (`LiveColors`): die Farben von Tabs und Speicheranzeige hängen jetzt an der Farbtabelle, nicht am
+  Look and Feel. Das wird gesetzt, bevor seine Farben da sind; wer genau dann malte, behielt die alten.
 
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
@@ -929,7 +983,11 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 
 ## 5. Tests
 
-Letzter Lauf (2026-12-22, + Runde 2z): Unit + In-process 187/187 grün, IDE-E2E 103/105 im Gesamtlauf (drei Starts). Die zwei
+Letzter Lauf (2026-12-23, + Runde 2za), nur Betroffenes: sechs Unit-Testklassen (20 Tests) grün, 18 IDE-E2E-Schritte grün. Kein Gesamtlauf.
+Das E2E übernimmt beim ersten Start Einstellungen einer älteren NetBeans-Version, darunter Projektgruppen; der Schritt für die Gruppen
+räumt sie vorher weg.
+
+Davor: Letzter Lauf (2026-12-22, + Runde 2z): Unit + In-process 187/187 grün, IDE-E2E 103/105 im Gesamtlauf (drei Starts). Die zwei
 roten Schritte lagen am Test (Git-Markierung um eine Farbstufe anders gerundet; Shells des vorigen Schritts noch offen),
 danach mit ihren Vorstufen einzeln PASS. Das E2E schreibt Exceptions der IDE nach `result<n>.txt.exceptions.txt`; dort bekannt und
 ohne unsere Beteiligung: `Children$Entry.hashCode()` in NetBeans' `FilterNode`, TextMate-Regex in tm4e.
