@@ -278,10 +278,10 @@ public final class Palette {
         int limit = prefixed || mode == Mode.FILES ? 60 : 6;
         int gen = ++generation;
         List<Object> head = new ArrayList<>();
-        if (query.isEmpty() && !RECENT.isEmpty() && prefix != '?') {
+        if (query.isEmpty() && prefix == '>') { // files have their own: the open and the closed ones
             head.add("Recently Used");
             for (PaletteItem r : RECENT) {
-                if (r.scope == scope && (!prefixed || chosen.stream().anyMatch(p -> p.group().equals(r.group)))) {
+                if (r.scope == scope && chosen.stream().anyMatch(p -> p.group().equals(r.group))) {
                     head.add(r);
                 }
             }
@@ -308,8 +308,14 @@ public final class Palette {
                     items = List.of(); // one broken provider must not break the palette
                 }
                 if (!items.isEmpty()) {
-                    rows.add(items.get(0).group);
-                    rows.addAll(items);
+                    String group = null;
+                    for (PaletteItem i : items) { // files come in several sections
+                        if (!i.group.equals(group)) {
+                            group = i.group;
+                            rows.add(group);
+                        }
+                        rows.add(i);
+                    }
                     List<Object> partial = new ArrayList<>(rows);
                     SwingUtilities.invokeLater(() -> update(gen, partial, false));
                 }

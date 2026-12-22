@@ -49,7 +49,7 @@ public final class FileIndex {
         public final int[] nameStart;
         public final File[] files;
 
-        Snapshot(List<String> paths, List<File> files) {
+        public Snapshot(List<String> paths, List<File> files) {
             int n = paths.size();
             this.paths = paths.toArray(new String[n]);
             this.files = files.toArray(new File[n]);
