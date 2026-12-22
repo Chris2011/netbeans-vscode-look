@@ -237,7 +237,8 @@ dependencies {
 // ============================================================================
 // README pictures: gradlew :vscode-look:demo
 // Fresh userdir, a demo project (copy of these sources as a Maven project in its own Git repository, with a few
-// changes), then three starts: theme install, dark pictures, light picture (DemoScenario). Output: docs/media.
+// changes), then three starts: theme install, pictures, one GIF per feature (DemoScenario).
+// Output: docs/media.
 // ============================================================================
 tasks.register('demo') {
     group = 'documentation'
@@ -271,6 +272,10 @@ tasks.register('demo') {
     <param name="reloadable">false</param>
 </module>
 """
+        // document tabs with an option, for the area of the pinned ones
+        def tabs = new File(userdir, 'config/Preferences/org/netbeans/core/multitabs/multi-tabs.properties')
+        tabs.parentFile.mkdirs()
+        tabs.text = 'same-project-same-color=true\n'
         // demo project: these sources, committed, then a few changes for Source Control
         def demo = new File(root, 'projects/vscode-look')
         project.copy { from('src/main/java'); into new File(demo, 'src/main/java') }
@@ -282,16 +287,53 @@ tasks.register('demo') {
   <properties><maven.compiler.release>21</maven.compiler.release></properties>
 </project>
 '''
-        def git = { List args ->
-            def p = new ProcessBuilder(['git', '-c', 'user.name=Demo', '-c', 'user.email=demo@example.invalid', '-c', 'core.longpaths=true'] + args)
+        def git = { List args, String who = 'Grace' ->
+            def p = new ProcessBuilder(['git', '-c', "user.name=${who}".toString(), '-c', "user.email=${who.toLowerCase()}@example.invalid".toString(),
+                                        '-c', 'core.longpaths=true'] + args)
                     .directory(demo).redirectErrorStream(true).start()
             p.inputStream.text
             if (p.waitFor() != 0) { throw new GradleException("git ${args} failed") }
         }
+        new File(demo, 'scripts').mkdirs()
+        new File(demo, 'scripts/release.go').text = '''package main
+
+import (
+\t"fmt"
+\t"os/exec"
+\t"strings"
+)
+
+func main() {
+\tversion := latestTag()
+\tfor _, file := range []string{"README.md", "vscode-look.nbm"} {
+\t\tfmt.Println("upload", file, "to", version)
+\t}
+}
+
+func latestTag() string {
+\tout, err := exec.Command("git", "describe", "--tags").Output()
+\tif err != nil {
+\t\treturn "v0.0.0"
+\t}
+\treturn strings.TrimSpace(string(out))
+}
+'''
+        // a small history: a commit whose lines and message the line commit shows, on a branch for the graph
+        def pkg = new File(demo, 'src/main/java/io/github/chris2011/netbeans/plugins/vscodelook')
+        def fuzzy = new File(pkg, 'palette/Fuzzy.java')
+        def ranked = fuzzy.text
+        fuzzy.text = ranked.replaceFirst(/(?s) *\/\/ prefer a later occurrence.*?(?= *int s = 1;)/, '')
         git(['init', '-q', '-b', 'main'])
         git(['add', '-A'])
-        git(['commit', '-q', '-m', 'Initial import'])
-        def pkg = new File(demo, 'src/main/java/io/github/chris2011/netbeans/plugins/vscodelook')
+        git(['commit', '-q', '-m', 'Initial import', '--date', '2026-11-02T10:00:00'])
+        git(['checkout', '-q', '-b', 'palette-ranking'])
+        fuzzy.text = ranked
+        git(['commit', '-q', '-a', '--date', '2026-12-01T15:30:00', '-m', 'feat(palette): prefer the start of a word', '-m',
+             'Typing open pro finds Open Project before commands that only\ncontain these letters. A later hit at the start of a word wins as\nlong as the rest of the query still fits behind it.'], 'Ada')
+        git(['checkout', '-q', 'main'])
+        new File(demo, 'README.md') << '\nBuilt with Gradle.\n'
+        git(['commit', '-q', '-a', '--date', '2026-12-03T09:12:00', '-m', 'docs: how it is built'])
+        git(['merge', '-q', '--no-ff', '-m', "Merge branch 'palette-ranking'", 'palette-ranking'])
         ['sidebar/SideBar.java', 'activitybar/ActivityBar.java', 'palette/Palette.java'].each {
             def f = new File(pkg, it)
             f.text = f.text.replaceFirst(/(?m)^(public (final )?class)/, '// demo change\n$1')
@@ -301,11 +343,12 @@ tasks.register('demo') {
 
         def out = new File(root, 'out')
         def exe = new File(nbInstall, System.getProperty('os.name').toLowerCase().contains('win') ? 'bin/netbeans64.exe' : 'bin/netbeans')
-        ['install', 'dark', 'light'].each { stage ->
+        (project.findProperty('demoStages') ?: 'install,dark,features').split(',').each { stage -> // -PdemoStages=install,features
             def cmd = [exe.path, '--userdir', userdir.path, '--cachedir', new File(root, 'cache').path,
                        '--jdkhome', new File(nbInstall, 'jdk').path, '--nosplash',
-                       '--laf', stage == 'light' ? 'com.formdev.flatlaf.FlatLightLaf' : 'com.formdev.flatlaf.FlatDarkLaf',
-                       "-J-Dvscodelook.demo=${out}", "-J-Dvscodelook.demo.project=${demo}", "-J-Dvscodelook.demo.stage=${stage}"]
+                       '--laf', 'com.formdev.flatlaf.FlatDarkLaf',
+                       "-J-Dvscodelook.demo=${out}", "-J-Dvscodelook.demo.project=${demo}", "-J-Dvscodelook.demo.stage=${stage}",
+                       "-J-Dvscodelook.demo.only=${project.findProperty('demoOnly') ?: ''}"] // -PdemoOnly=themeSwitch,projectGroups
             println "Demo start ${stage}"
             def proc = new ProcessBuilder(cmd*.toString()).redirectErrorStream(true)
                     .redirectOutput(new File(root, "netbeans-${stage}.log")).start()
@@ -348,6 +391,7 @@ tasks.register('e2e') {
                 exclude 'var/cache/**', 'var/log/**', 'lock', 'config/Preferences/org/netbeans/modules/projectui.properties'
                 exclude 'config/Preferences/io/github/chris2011/netbeans/plugins/vscodelook.properties', 'config/VSCodeLook/**'
                 exclude 'modules/io-github-chris2011-netbeans-plugins-vscodelook-*.jar'
+                exclude 'update/**' // plugins downloaded there replace this module at the start, and the updater restarts the IDE
                 // modules that would stop the unattended run (exit confirmation dialog)
                 exclude 'config/Modules/org-netbeans-module-confirmexit.xml'
             }
@@ -461,7 +505,7 @@ public class FormProbe extends javax.swing.JPanel {
 
         def failures = []
         def only = project.findProperty('e2eOnly') ?: '' // -Pe2eOnly="terminal;palette": first start, matching steps only
-        (only ? [1] : [1, 2, 3]).each { run -> // 1: install, 2: dark theme active, 3: light theme + uninstall
+        (only ? only.contains('next start') ? [1, 2] : [1] : [1, 2, 3]).each { run -> // 1: install, 2: dark theme active, 3: light theme + uninstall
             def result = new File(root, "result${run}.txt")
             def cmd = [exe.path, '--userdir', userdir.path, '--cachedir', new File(root, 'cache').path,
                        '--jdkhome', new File(nbInstall, 'jdk').path, '--nosplash',
