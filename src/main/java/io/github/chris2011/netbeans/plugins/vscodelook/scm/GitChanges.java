@@ -193,6 +193,11 @@ public final class GitChanges {
         return pages;
     }
 
+    /** The GitHub page of the repository, or null. Not on the EDT. */
+    static String webPage(File root) {
+        return webPage(webPages(root));
+    }
+
     /** The one of origin, else the first, or null. */
     static String webPage(Map<String, String> pages) {
         return pages.isEmpty() ? null : pages.getOrDefault("origin", pages.values().iterator().next());

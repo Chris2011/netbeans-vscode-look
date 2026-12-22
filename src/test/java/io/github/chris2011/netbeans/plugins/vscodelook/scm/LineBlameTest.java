@@ -23,6 +23,18 @@ public class LineBlameTest {
         assertNull(LineBlame.text("", "", now));
     }
 
+    /** From git show --shortstat --format=%P%x00%B%x00. */
+    @Test
+    public void card() {
+        BlameCard.Details d = BlameCard.parse("p1 p2\0Fix the graph\n\nLonger text.\n\0\n\n 3 files changed, 40 insertions(+)\n");
+        assertEquals(java.util.List.of("p1", "p2"), d.parents);
+        assertEquals("Fix the graph\n\nLonger text.", d.message);
+        assertEquals("3 files changed, 40 insertions(+)", d.changed);
+        assertEquals("first commit", java.util.List.of(), BlameCard.parse("\0Start\n\0").parents);
+        assertEquals(java.util.List.of("one two", "three", "", "abcdefgh", "ij"), BlameCard.wrap("one two three\n\nabcdefghij", 8, 9));
+        assertEquals(java.util.List.of("a", "\u2026"), BlameCard.wrap("a\nb\nc", 8, 2));
+    }
+
     @Test
     public void ago() {
         assertEquals("just now", LineBlame.ago(59));
