@@ -47,26 +47,41 @@ public final class WorkspaceColorAction extends AbstractAction {
         menu.setName("workspace.color");
         ButtonGroup group = new ButtonGroup();
         String now = WorkspaceColors.chosen(scope);
-        boolean auto = "auto".equals(Settings.prefs().get(WorkspaceColors.KEY, "off"));
-        add(menu, group, "No Color", null, WorkspaceColors.NONE.equals(now) || now == null && !auto,
-                () -> WorkspaceColors.choose(scope, auto ? WorkspaceColors.NONE : null));
-        add(menu, group, "Automatic for Every Window", null, now == null && auto, () -> {
+        boolean auto = WorkspaceColors.automatic();
+        boolean main = scope == ProjectScope.MAIN;
+        // the main window without a color stays so with every project
+        boolean none = main && !Settings.prefs().getBoolean(WorkspaceColors.MAIN, true);
+        add(menu, group, main ? "No Color for the Main Window" : "No Color", null, none || WorkspaceColors.NONE.equals(now) || now == null && !auto, () -> {
+            if (main) {
+                Settings.prefs().putBoolean(WorkspaceColors.MAIN, false);
+            } else {
+                WorkspaceColors.choose(scope, auto ? WorkspaceColors.NONE : null);
+            }
+        });
+        add(menu, group, "Automatic for Every Window", null, !none && now == null && auto, () -> {
             Settings.prefs().put(WorkspaceColors.KEY, "auto");
-            WorkspaceColors.choose(scope, null);
+            choose(scope, null);
         });
         menu.addSeparator();
-        WorkspaceColors.THEMES.forEach((name, color) -> add(menu, group, name, Color.decode(color), color.equalsIgnoreCase(now),
-                () -> WorkspaceColors.choose(scope, color)));
+        WorkspaceColors.THEMES.forEach((name, color) -> add(menu, group, name, Color.decode(color), !none && color.equalsIgnoreCase(now),
+                () -> choose(scope, color)));
         menu.addSeparator();
-        boolean own = now != null && !WorkspaceColors.NONE.equals(now)
+        boolean own = !none && now != null && !WorkspaceColors.NONE.equals(now)
                 && WorkspaceColors.THEMES.values().stream().noneMatch(now::equalsIgnoreCase);
         add(menu, group, "Other Color…", own ? Color.decode(now) : null, own, () -> {
             Color c = JColorChooser.showDialog(parent, "Workspace Color", own ? Color.decode(now) : new Color(0x0B4F9E));
             if (c != null) {
-                WorkspaceColors.choose(scope, String.format("#%06X", c.getRGB() & 0xFFFFFF));
+                choose(scope, String.format("#%06X", c.getRGB() & 0xFFFFFF));
             }
         });
         return menu;
+    }
+
+    private static void choose(ProjectScope scope, String color) {
+        if (scope == ProjectScope.MAIN) {
+            Settings.prefs().putBoolean(WorkspaceColors.MAIN, true);
+        }
+        WorkspaceColors.choose(scope, color);
     }
 
     private static void add(JPopupMenu menu, ButtonGroup group, String text, Color color, boolean selected, Runnable r) {

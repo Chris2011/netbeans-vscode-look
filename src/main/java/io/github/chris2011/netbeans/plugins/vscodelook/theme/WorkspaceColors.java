@@ -26,6 +26,8 @@ public final class WorkspaceColors {
 
     /** Option: "off": only windows with a color of their own; "auto": every window. */
     public static final String KEY = "workspaceColors";
+    /** Option: false: the main window never has a color, whatever its project. */
+    public static final String MAIN = "workspaceColors.main";
     /** The chosen ones: folder|#RRGGBB|folder|#RRGGBB, "none" for a project without a color. */
     public static final String CHOSEN = "workspaceColors.chosen";
     public static final String NONE = "none";
@@ -128,6 +130,16 @@ public final class WorkspaceColors {
         return out;
     }
 
+    /** {@code c} as a mark on a background: as far from it as a mark has to be (WCAG, 3:1). */
+    public static Color mark(Color c, Color back) {
+        Color out = c;
+        Color away = luminance(back) < 0.18 ? Color.WHITE : Color.BLACK;
+        for (int i = 0; i < 40 && contrast(out, back) < 3; i++) {
+            out = Colors.mix(out, away, 0.9);
+        }
+        return out;
+    }
+
     static double contrast(Color a, Color b) {
         double x = luminance(a) + 0.05;
         double y = luminance(b) + 0.05;
@@ -149,12 +161,20 @@ public final class WorkspaceColors {
 
     /** null: none. */
     private static Color color(ProjectScope scope) {
+        if (scope == ProjectScope.MAIN && !Settings.prefs().getBoolean(MAIN, true)) {
+            return null;
+        }
         String own = chosen(scope);
         if (own != null) {
             return NONE.equals(own) ? null : Color.decode(own);
         }
         String folder = folder(scope.mainProject());
-        return "auto".equals(Settings.prefs().get(KEY, "off")) && !folder.isEmpty() ? Color.decode(automatic(new File(folder).getName())) : null;
+        return automatic() && !folder.isEmpty() ? Color.decode(automatic(new File(folder).getName())) : null;
+    }
+
+    /** Windows without a chosen color have one, too. */
+    static boolean automatic() {
+        return "auto".equals(Settings.prefs().get(KEY, "auto"));
     }
 
     /** One of the offered colors, always the same for a name. */

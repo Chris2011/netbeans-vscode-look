@@ -26,6 +26,13 @@ public class WorkspaceColorsTest {
     }
 
     @Test
+    public void marksAreSeen() {
+        for (Color back : new Color[] {new Color(0x181818), new Color(0xFAFAFD)}) {
+            WorkspaceColors.THEMES.values().forEach(c -> assertTrue(c, WorkspaceColors.contrast(WorkspaceColors.mark(Color.decode(c), back), back) >= 3));
+        }
+    }
+
+    @Test
     public void chosen() {
         assertEquals(Map.of("C:\\a b", "#A34A12", "/x", "none"), WorkspaceColors.parse("C:\\a b|#A34A12|/x|none|/y|red|"));
         assertEquals("always the same", WorkspaceColors.automatic("shop"), WorkspaceColors.automatic("shop"));
