@@ -86,6 +86,9 @@ public final class SettingsRegistry {
                 "24 pixels instead of 16 (always 16 in the Compact Mode).", null));
         bool("titleBar", "submenuWayBack", true, "Keep Submenus Open",
                 "An open submenu stays open while the mouse passes other items on its way back.");
+        choice("view", "workspaceColors", io.github.chris2011.netbeans.plugins.vscodelook.theme.WorkspaceColors.KEY, "off", "Workspace Colors",
+                "Title bar and activity bar of a window in a color of its project. View, Workspace Color… chooses one for a window.",
+                "off", "Only Chosen Ones", "auto", "Every Window");
         bool("view", "compactMode", false, "Compact Mode",
                 "Lower rows and smaller icons for small screens; tabs, menus and fields follow with the next start.");
         bool("view", "roundedPanes", true, "Rounded Panes",

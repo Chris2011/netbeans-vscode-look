@@ -81,10 +81,12 @@ public final class ActivityTab extends JComponent {
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         boolean active = isActive(item, this);
         if (active) {
-            g2.setColor(Colors.color("ActivityBar.activeBorder", "#0078D4", "#000000"));
+            g2.setColor(io.github.chris2011.netbeans.plugins.vscodelook.theme.WorkspaceColors.of(this) != null
+                    ? Colors.color("ActivityBar.foreground", "#D7D7D7", "#202020") : Colors.color("ActivityBar.activeBorder", "#0078D4", "#000000"));
             g2.fillRect(0, 0, 2, getHeight());
         }
-        g2.setColor(active || hover
+        boolean colored = io.github.chris2011.netbeans.plugins.vscodelook.theme.WorkspaceColors.of(this) != null; // needs more contrast
+        g2.setColor(active || hover || colored
                 ? Colors.color("ActivityBar.foreground", "#D7D7D7", "#202020")
                 : Colors.color("ActivityBar.inactiveForeground", "#868686", "#606060"));
         int ix = (getWidth() - icon.getIconWidth()) / 2;

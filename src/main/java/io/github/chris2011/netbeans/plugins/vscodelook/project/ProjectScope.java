@@ -106,6 +106,16 @@ public final class ProjectScope {
         return null;
     }
 
+    /** Every window with its scope, the main window first. Call on the EDT. */
+    public static java.util.Map<Window, ProjectScope> windows() {
+        java.util.Map<Window, ProjectScope> out = new java.util.LinkedHashMap<>();
+        out.put(org.openide.windows.WindowManager.getDefault().getMainWindow(), MAIN);
+        for (ProjectFrame f : ProjectFrame.all()) {
+            out.put(f.window, f.scope);
+        }
+        return out;
+    }
+
     /** Told when a project got or lost its own window: the main window's projects changed. Add weakly. */
     public static void addChangeListener(ChangeListener l) {
         CHANGES.addChangeListener(l);
