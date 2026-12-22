@@ -34,10 +34,18 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 - **Source Control**: changes as a list or a folder tree, stage / unstage / discard, all NetBeans Git actions in the
   section menu, and a graph of the commits with their branches. A branch with commits of its own can become a pull request
   on GitHub, into the branch it split off.
-- **Focus mode**: the class, method or block at the cursor keeps its colors, the rest is dim.
-- **Commit of the line**: behind the line of the cursor, who changed it last, when, and the message, as in VS Code.
+- **Focus mode**: the class, method or block at the cursor keeps its colors, the rest is dim. In every language: where
+  NetBeans has no code folding, as in Go or C#, the indentation tells what belongs together.
+- **Commit of the line**: behind the line of the cursor, who changed it last, when, and the message, as in VS Code. Over it,
+  a card with the whole message, author, date, changed files and lines, and links to the changes and to GitHub.
 - **Notifications as toasts**: at the bottom right of the window, at most three, until closed; Show Details opens the
-  Notifications.
+  Notifications. Exceptions of the IDE are among them.
+- **Editor tabs**: pin one in its context menu, and it stays at the left and open; a dot in place of the cross says a file is
+  not saved.
+- **Floating Navigator** (Ctrl+Alt+F12): the content of NetBeans' Navigator in a window of its own, with a field that filters
+  while typing.
+- **Workspace colors** (*View › Workspace Color…*): title bar and activity bar of a window in a color of its own, by hand or
+  for every project automatically.
 - **Language mode** of an open file, as in VS Code: from the status bar, a Markdown file can be HTML without reopening it (name and MIME type shown);
   syntax colors and code completion follow at once, other files keep their own.
 - **Terminal card**: over a terminal's name, its process ID, command line and shell integration, with its environment and

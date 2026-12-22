@@ -838,9 +838,50 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   API): Open Projects (im Projektfenster: dessen Projekte), Main Project, Current Project, Selection, Open Files, Browse….
   Dateien zum Ein-/Ausschließen gelten weiter.
 
-- **Nicht nachstellbar: Mausrad im Editor einer Datei viel weiter.** Im Test-IDE scrollt eine Raste in `E2EScenario.java`
-  und `ExplorerViews.java` gleich weit (54 px = 3 Zeilen); am Mausrad des Editors hängt nur NetBeans' eigener Handler
-  (`DocumentViewOp$MouseWheelDelegator`), wir ändern dort nichts.
+- [x] **Behoben: Editor scrollt mit dem Touchpad zu weit** (`LookRefresh.wheelOnce`). Gemessen im E2E: zehn kleine
+  Touchpad-Schritte scrollen 50 px, nach zwei Theme-Wechseln 150 px, über Editor und Outline gleich. Ursache ist nicht die
+  Outline: NetBeans' `DocumentViewOp$MouseWheelDelegator` hängt sich bei jedem UI-Wechsel des Scrollbereichs noch einmal an.
+  Ein schon offener Editor scrollte so nach jedem Theme-Wechsel um ein Mal mehr, ein danach geöffneter nicht. Jetzt bleibt
+  nach dem UI-Wechsel ein Handler.
+
+- [x] **Editor-Tabs anheften** (`PinnedTabs`, `PinTab`): „Pin Tab“ / „Unpin Tab“ im Kontextmenü des Tabs, dazu Window › Pin or
+  Unpin Editor Tab. Ein angehefteter Tab steht links, hat eine Nadel vor dem Symbol und kein X; Close, Close All und Close
+  Other lassen ihn offen (`PROP_CLOSING_DISABLED`, öffentlich). Gemerkt je Datei, gilt also nach dem Neustart weiter. Grenze: sortiert
+  NetBeans die Tabs (Options › Appearance › Document Tabs, `editor.sort.tabs`), bleibt ein angehefteter an seiner sortierten
+  Stelle; dafür gibt es keine öffentliche Schnittstelle.
+
+- [x] **Punkt statt X bei Ungespeichertem** (`UnsavedTabs`, wie VS Code): solange eine Datei nicht gespeichert ist, zeigt ihr Tab
+  einen Punkt; mit der Maus auf dem Punkt ist das X da und schließt. Eine eigene Schicht über der Tab-Zeile malt ihn und lässt
+  die Maus durch; für NetBeans' normale Tabs und für die mit Optionen (Multi-Row, Ordnername …).
+
+- [x] **Schwebender Navigator** (`NavigatorWindow`, Strg+Alt+F12, Window › Floating Navigator): der Inhalt von NetBeans' Navigator
+  in einem eigenen Fenster mit Suchfeld. Dieselben Panels und Knoten (Symbole, Texte, Kontextmenü), über Navigator-SPI und
+  `FilterNode` gespiegelt. Tippen filtert (Eltern eines Treffers bleiben), Pfeile wählen, Enter springt, Esc leert das Feld,
+  dann schließt es. Folgt dem Editor. Mehrere Panels: Auswahl oben. Ohne Panel: die Struktur aus Tree-sitter. Grenze: die
+  Leiste mit Filter-Buttons unten im Navigator fehlt; was dort eingestellt ist, gilt auch hier.
+
+- [x] **Exceptions als Toasts**: alles, was in den Notifications steht, ist auch ein Toast. NetBeans meldet Exceptions mit
+  `Priority.SILENT`; solche hatten wir übergangen. Eine lange Meldung endet mit „...“, ihr „Show Details“ gibt es nur einmal.
+
+- [x] **Commit der Zeile: Cursor und Karte** (`LineBlame`, `BlameCard`): der Cursor steht am Ende des Codes, vor dem Hinweis.
+  Dieser ist jetzt eine Komponente hinter dem Zeilenende statt virtuellen Texts. Verweilen zeigt eine Karte wie in VS Code:
+  Autor mit Mail, relatives und genaues Datum, ganze Nachricht, geänderte Dateien und Zeilen, Links Open Changes, Copy Commit ID,
+  Open on GitHub. Terminal-Karte und diese teilen sich `HoverCard`.
+
+- [x] **Focus Mode in allen Sprachen** (`Blocks`): bisher nur aus NetBeans' Faltungen; für Go, C# und andere liefert NetBeans
+  keine. Hat eine Datei keine, gilt die Einrückung: Kopfzeile, Rumpf, schließende Zeile, auch mit `{` in eigener Zeile (C#)
+  oder `end` (Ruby).
+
+- [x] **Workspace-Farben** (`WorkspaceColors`): Titelleiste und Activity Bar eines Fensters in einer Farbe. View › Workspace
+  Color…: zehn Farben, eigene, keine oder automatisch. Option „Workspace Colors“: nur gewählte (Standard) oder jedes Fenster
+  nach dem Projektnamen. Die Farbe wird so weit abgedunkelt bzw. aufgehellt, dass Text und Symbole lesbar bleiben (WCAG AA);
+  gemerkt je Projektordner.
+
+- **Kein Fehler von uns: keine Faltungen in Java-Testdateien.** Faltungen in `src/test` und `src/main` sind mit dem Plugin gleich
+  (E2E). In der IDE des Nutzers wartet der Faden, der sie baut (`Editor Parsing Loop`), auf die Parser-Sperre, die
+  `RepositoryUpdater` mit dem JavaScript-Indexer hält (Thread-Dumps über mehr als zwei Minuten). Bis das Indexieren fertig ist,
+  bekommt keine neu geöffnete Java-Datei Faltungen. Last macht dort auch ein AngularJS-Plugin
+  (`com.github.mdolk.ng.netbeans`), das bei jeder geänderten JS-Datei seinen Cache neu baut.
 
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
@@ -888,7 +929,12 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 
 ## 5. Tests
 
-Letzter Lauf (2026-12-16, + Runde 2s): Unit + In-process 110/110 grün, IDE-E2E zweimal 73/73 (je drei Starts). Bei gesperrtem
+Letzter Lauf (2026-12-22, + Runde 2z): Unit + In-process 187/187 grün, IDE-E2E 103/105 im Gesamtlauf (drei Starts). Die zwei
+roten Schritte lagen am Test (Git-Markierung um eine Farbstufe anders gerundet; Shells des vorigen Schritts noch offen),
+danach mit ihren Vorstufen einzeln PASS. Das E2E schreibt Exceptions der IDE nach `result<n>.txt.exceptions.txt`; dort bekannt und
+ohne unsere Beteiligung: `Children$Entry.hashCode()` in NetBeans' `FilterNode`, TextMate-Regex in tm4e.
+
+Davor: Letzter Lauf (2026-12-16, + Runde 2s): Unit + In-process 110/110 grün, IDE-E2E zweimal 73/73 (je drei Starts). Bei gesperrtem
 Bildschirm gibt Windows niemandem die Zwischenablage; der Options-Test übergeht genau diese Meldung.
 
 Davor: Letzter Lauf (2026-12-16, + Runde 2r): Unit + In-process 104/104 grün, IDE-E2E 72/72 (drei Starts). NetBeans schließt seine
