@@ -77,7 +77,7 @@ public final class ActivityBar extends JPanel {
             new ActivityItem("Debugging", "debug", null, "debuggingView",
                     "Actions/Window/Debug/org-netbeans-modules-debugger-ui-actions-DebuggingViewAction.instance", null, true),
             new ActivityItem("Test Results", "testing", null, "gsf-testrunner-results", null, null, true),
-            new ActivityItem("Navigator", "navigator", null, "navigatorTC", null, null, true),
+            new ActivityItem("Navigator", "navigator", "navigator", null, null, null),
             new ActivityItem("Plugins", "plugins", "plugins", null, null, PluginsView::updateCount));
 
     public static final List<ActivityItem> BOTTOM = List.of(

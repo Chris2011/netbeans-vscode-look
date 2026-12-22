@@ -33,8 +33,8 @@ import org.openide.util.RequestProcessor;
 import org.openide.windows.TopComponent;
 
 /**
- * NetBeans' commands for its explorer windows, on our sections: Window &gt; Projects, Files, Favorites, Services
- * (Ctrl+1, 2, 3, 5) open the section, Select in Projects, Files, Favorites (Ctrl+Shift+1, 2, 3) also select the file
+ * NetBeans' commands for its explorer windows, on our sections: Window &gt; Projects, Files, Favorites, Services,
+ * Navigator (Ctrl+1, 2, 3, 5, 7) open the section, Select in Projects, Files, Favorites (Ctrl+Shift+1, 2, 3) also select the file
  * there. The layer puts these actions in the place of NetBeans' own, so menus, context menus and changed shortcuts use
  * them, too (SPEC.md 2o).
  */
@@ -44,6 +44,7 @@ public final class Reveal {
     public static final String FILES = "explorer.files";
     public static final String FAVORITES = "explorer.favorites";
     public static final String SERVICES = "services.nodes";
+    public static final String NAVIGATOR = "navigator.symbols";
 
     private static final RequestProcessor RP = new RequestProcessor(Reveal.class);
 
@@ -66,6 +67,10 @@ public final class Reveal {
 
     public static ActionListener services() {
         return e -> section(SERVICES);
+    }
+
+    public static ActionListener navigator() {
+        return e -> section(NAVIGATOR);
     }
 
     public static Action selectInProjects(Map<String, ?> attributes) {
@@ -104,6 +109,9 @@ public final class Reveal {
             }
         }
         JComponent content = SectionLayout.open(scope, key);
+        if (content instanceof io.github.chris2011.netbeans.plugins.vscodelook.navigator.NavigatorView) {
+            SwingUtilities.invokeLater(((io.github.chris2011.netbeans.plugins.vscodelook.navigator.NavigatorView) content)::focusFilter);
+        }
         if (!(content instanceof NodeTree)) {
             return null;
         }

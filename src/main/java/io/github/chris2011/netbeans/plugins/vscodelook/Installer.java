@@ -155,7 +155,6 @@ public final class Installer extends ModuleInstall {
             io.github.chris2011.netbeans.plugins.vscodelook.tabs.UnsavedTabs.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.palette.RecentFiles.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.theme.WorkspaceColors.uninstall();
-            io.github.chris2011.netbeans.plugins.vscodelook.navigator.NavigatorWindow.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionHeader.uninstallHover();
             BurgerMenu.Mode.uninstall();
             if (Palette.current() != null) {

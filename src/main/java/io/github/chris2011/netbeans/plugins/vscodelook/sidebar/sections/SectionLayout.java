@@ -79,6 +79,8 @@ public final class SectionLayout {
         explorer.addAll(Contributions.explorerSections(FileUtil.getConfigRoot()));
         map.put("explorer", explorer);
         map.put("services", List.of(new Contributions.Section("services.nodes", "Services", true, () -> ExplorerViews.services())));
+        map.put("navigator", List.of(new Contributions.Section("navigator.symbols", "Navigator", true,
+                scope -> new io.github.chris2011.netbeans.plugins.vscodelook.navigator.NavigatorView(scope))));
         // Source Control and Plugins: their controllers fill fixed panels, so the sections can live in any view
         List<Contributions.Section> scm = new ArrayList<>(List.of(
                 new Contributions.Section("scm.repositories", "Repositories", true,

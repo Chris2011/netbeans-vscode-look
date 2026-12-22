@@ -104,7 +104,7 @@ public class ActivityBarTest {
                 }
             });
             try {
-                assertTrue(bar.topNames().toString(), bar.topNames().contains("Explorer") && !bar.topNames().contains("Navigator"));
+                assertTrue(bar.topNames().toString(), bar.topNames().contains("Explorer") && bar.topNames().contains("Navigator") && !bar.topNames().contains("Test Results"));
                 List<String> all = new ArrayList<>();
                 ActivityBar.ordered(ActivityBar.items(), io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.itemOrder())
                         .forEach(i -> all.add(i.icon));

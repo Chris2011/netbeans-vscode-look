@@ -20,9 +20,10 @@ import org.openide.windows.WindowManager;
  */
 public final class NbWindows {
 
-    public static final String[] REPLACED = {"projectTabLogical_tc", "projectTab_tc", "favorites", "services"};
+    public static final String[] REPLACED = {"projectTabLogical_tc", "projectTab_tc", "favorites", "services", "navigatorTC"};
     /** Our section for each of them. */
-    private static final List<String> SECTIONS = List.of(Reveal.PROJECTS, Reveal.FILES, Reveal.FAVORITES, Reveal.SERVICES);
+    private static final List<String> SECTIONS = List.of(Reveal.PROJECTS, Reveal.FILES, Reveal.FAVORITES, Reveal.SERVICES,
+            Reveal.NAVIGATOR);
     private static final String CLOSED = "closedNbWindows";
 
     private static final PropertyChangeListener REDIRECT = e -> {
@@ -31,14 +32,22 @@ public final class NbWindows {
             String id = WindowManager.getDefault().findTopComponentID(tc);
             if (Arrays.asList(REPLACED).contains(id)) {
                 SwingUtilities.invokeLater(() -> {
+                    // NetBeans opens its Navigator with the first project: nobody asked for it then
+                    boolean wanted = !"navigatorTC".equals(id) || TopComponent.getRegistry().getActivated() == tc;
                     tc.close();
                     remember(List.of(id));
+                    if (!wanted) {
+                        return;
+                    }
                     Reveal.section(SECTIONS.get(Arrays.asList(REPLACED).indexOf(id)));
                 });
             } else {
                 SwingUtilities.invokeLater(() -> { // no second column at the left: into the side bar column
                     if (tc.isOpened() && SideBarWindows.inLeftColumn(tc)) {
                         SideBarWindows.adopt(tc);
+                        if (TopComponent.getRegistry().getActivated() == tc && !Settings.multipleViews()) {
+                            SideBarWindows.closeOthers(tc); // one at a time, as with the icons of the activity bar
+                        }
                     }
                 });
             }

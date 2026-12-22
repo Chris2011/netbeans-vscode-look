@@ -8,7 +8,7 @@ import org.openide.nodes.AbstractNode;
 import org.openide.nodes.Children;
 import org.openide.nodes.Node;
 
-/** What stays in the floating Navigator while typing. */
+/** What stays in the Navigator while typing. */
 public class FilteredNodeTest {
 
     private static Node node(String name, Node... in) {

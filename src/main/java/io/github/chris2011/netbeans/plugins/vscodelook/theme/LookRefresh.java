@@ -166,6 +166,7 @@ public final class LookRefresh {
                 roots.add(c);
             }
         }
+        roots.addAll(io.github.chris2011.netbeans.plugins.vscodelook.navigator.NavigatorView.hidden());
         roots.forEach(c -> update(c, from, to));
         RoundedPanes.decorateEditors();
         io.github.chris2011.netbeans.plugins.vscodelook.tabs.UnsavedTabs.cover();

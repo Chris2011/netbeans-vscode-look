@@ -44,6 +44,7 @@ public final class SideBar extends TopComponent {
         register("search", "Search", SearchView::new);
         register("scm", "Source Control", () -> null); // only movable sections
         register("services", "Services", () -> null);
+        register("navigator", "Navigator", () -> null);
         register("plugins", "Plugins", PluginsView::instance); // search on top, lists as sections
         register(io.github.chris2011.netbeans.plugins.vscodelook.debug.DebugView.ID,
                 io.github.chris2011.netbeans.plugins.vscodelook.debug.DebugView.TITLE, () -> null); // only sections
@@ -143,7 +144,7 @@ public final class SideBar extends TopComponent {
             return;
         }
         if (!Settings.multipleViews()) {
-            SideBarWindows.closeOthers(this); // Debugging/Navigator share the column: one area at a time
+            SideBarWindows.closeOthers(this); // Debugging and other windows share the column: one area at a time
         }
         views.show(view);
         setName(views.title());
