@@ -25,6 +25,12 @@ public final class Colors {
         return Boolean.TRUE.equals(UIManager.get("nb.dark.theme"));
     }
 
+    /** Between two colors; {@code ofA} 1 is {@code a}. */
+    public static Color mix(Color a, Color b, double ofA) {
+        return new Color((int) Math.round(a.getRed() * ofA + b.getRed() * (1 - ofA)), (int) Math.round(a.getGreen() * ofA + b.getGreen() * (1 - ofA)),
+                (int) Math.round(a.getBlue() * ofA + b.getBlue() * (1 - ofA)));
+    }
+
     /** The color as #RRGGBB, for HTML labels. */
     public static String hex(String key, String darkFallback, String lightFallback) {
         return String.format("#%06X", color(key, darkFallback, lightFallback).getRGB() & 0xFFFFFF);

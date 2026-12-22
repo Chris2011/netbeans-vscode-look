@@ -42,7 +42,10 @@ public final class UnsavedTabs {
     private static final List<Dots> ALL = new ArrayList<>();
     private static boolean installed;
 
-    private static final ChangeListener MODIFIED = e -> SwingUtilities.invokeLater(() -> ALL.forEach(Component::repaint));
+    private static final ChangeListener MODIFIED = e -> SwingUtilities.invokeLater(() -> {
+        ALL.forEach(Component::repaint);
+        PinnedArea.update();
+    });
     private static final PropertyChangeListener WINDOWS = e -> {
         if (TopComponent.Registry.PROP_TC_OPENED.equals(e.getPropertyName()) || TopComponent.Registry.PROP_ACTIVATED.equals(e.getPropertyName())) {
             SwingUtilities.invokeLater(UnsavedTabs::cover);
@@ -92,7 +95,7 @@ public final class UnsavedTabs {
     }
 
     /** The component that paints the tabs around {@code tc}. */
-    private static JComponent tabs(TopComponent tc) {
+    static JComponent tabs(TopComponent tc) {
         Component from = tc;
         for (Container c = tc.getParent(); c != null; from = c, c = c.getParent()) {
             for (Component child : c.getComponents()) {
@@ -140,6 +143,19 @@ public final class UnsavedTabs {
         return out;
     }
 
+    /** Width a dot needs in a tab without a cross. */
+    static int space() {
+        return installed ? Zoom.scale(CROSS) : 0;
+    }
+
+    /** The dot of a tab of a table that is painted at another place. */
+    static void paintDot(Graphics g, JTable t, int column, Rectangle at) {
+        Component tab = ((TabData) t.getValueAt(0, column)).getComponent();
+        if (installed && isUnsaved(tab)) {
+            Dots.cell(t, 0, column, at, tab, (c, cross, back, front) -> Dots.paint(g, cross, back, front));
+        }
+    }
+
     private interface Dot {
         void at(Component tab, Rectangle cross, Color back, Color front);
     }
@@ -175,15 +191,17 @@ public final class UnsavedTabs {
 
         @Override
         protected void paintComponent(Graphics g0) {
+            each((tab, r, back, front) -> paint(g0, r, back, front));
+        }
+
+        static void paint(Graphics g0, Rectangle r, Color back, Color front) {
             Graphics2D g = (Graphics2D) g0.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            each((tab, r, back, front) -> {
-                g.setColor(back);
-                g.fillRect(r.x, r.y, r.width, r.height);
-                g.setColor(front);
-                double d = Zoom.scale(9);
-                g.fill(new Ellipse2D.Double(r.getCenterX() - d / 2, r.getCenterY() - d / 2, d, d));
-            });
+            g.setColor(back);
+            g.fillRect(r.x, r.y, r.width, r.height);
+            g.setColor(front);
+            double d = Zoom.scale(9);
+            g.fill(new Ellipse2D.Double(r.getCenterX() - d / 2, r.getCenterY() - d / 2, d, d));
             g.dispose();
         }
 
@@ -194,8 +212,9 @@ public final class UnsavedTabs {
                 for (int r = 0; r < t.getRowCount(); r++) {
                     for (int c = 0; c < t.getColumnCount(); c++) {
                         Object v = t.getValueAt(r, c);
-                        if (v instanceof TabData && isUnsaved(((TabData) v).getComponent())) {
-                            cell(t, r, c, ((TabData) v).getComponent(), dot);
+                        Rectangle at = t.getCellRect(r, c, true);
+                        if (at.width > 0 && v instanceof TabData && isUnsaved(((TabData) v).getComponent())) { // else in the area of the pinned ones
+                            cell(t, r, c, at, ((TabData) v).getComponent(), dot);
                         }
                     }
                 }
@@ -222,9 +241,8 @@ public final class UnsavedTabs {
         }
 
         /** Asks the renderer of the table: it knows its colors and where the cross is. */
-        private static void cell(JTable t, int r, int c, Component tab, Dot dot) {
+        private static void cell(JTable t, int r, int c, Rectangle at, Component tab, Dot dot) {
             Component painted = t.prepareRenderer(t.getCellRenderer(r, c), r, c);
-            Rectangle at = t.getCellRect(r, c, true);
             if (!(painted instanceof Container)) {
                 return;
             }

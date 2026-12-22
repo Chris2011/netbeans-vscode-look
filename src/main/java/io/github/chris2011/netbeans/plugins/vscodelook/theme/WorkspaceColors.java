@@ -116,21 +116,16 @@ public final class WorkspaceColors {
 
     /** Of the activity bar: a little darker than the title bar in the dark theme, a little paler in the light one. */
     static Color bar(Color c, boolean dark) {
-        return mix(fit(c, dark), dark ? Color.BLACK : Color.WHITE, 0.75);
+        return Colors.mix(fit(c, dark), dark ? Color.BLACK : Color.WHITE, 0.75);
     }
 
     /** {@code c} so dark, or so pale, that the text of the theme is readable on it (WCAG AA). */
     static Color fit(Color c, boolean dark) {
-        Color out = dark ? c : mix(c, Color.WHITE, 0.35);
+        Color out = dark ? c : Colors.mix(c, Color.WHITE, 0.35);
         for (int i = 0; i < 40 && contrast(out, text(dark)) < (dark ? 6 : 8); i++) {
-            out = mix(out, dark ? Color.BLACK : Color.WHITE, 0.9);
+            out = Colors.mix(out, dark ? Color.BLACK : Color.WHITE, 0.9);
         }
         return out;
-    }
-
-    static Color mix(Color a, Color b, double ofA) {
-        return new Color((int) Math.round(a.getRed() * ofA + b.getRed() * (1 - ofA)), (int) Math.round(a.getGreen() * ofA + b.getGreen() * (1 - ofA)),
-                (int) Math.round(a.getBlue() * ofA + b.getBlue() * (1 - ofA)));
     }
 
     static double contrast(Color a, Color b) {
