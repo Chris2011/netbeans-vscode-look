@@ -1,8 +1,6 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.sidebar;
 
-import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityItem;
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Windows;
-import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
 
 import java.util.prefs.BackingStoreException;
@@ -11,7 +9,7 @@ import org.openide.windows.TopComponent;
 import org.openide.windows.WindowManager;
 
 /**
- * NetBeans windows that VS Code shows in its side bar (Debugging, Navigator) are docked into the side bar column,
+ * NetBeans windows that VS Code shows in its side bar (Debugging, Test Results) are docked into the side bar column,
  * so no second column opens at the left (SPEC.md 2.1). In single-view mode the column shows one of them or the
  * SideBar views at a time. Their original modes are remembered and restored on uninstall.
  */
@@ -23,18 +21,23 @@ public final class SideBarWindows {
     private SideBarWindows() {
     }
 
-    /** Docks {@code tc} into the side bar column and shows it; in single-view mode the rest of the column closes. */
+    /**
+     * Docks {@code tc} into the side bar column and shows it; in single-view mode the rest of the column closes. One the
+     * user has moved elsewhere opens there.
+     */
     public static void show(TopComponent tc, String id) {
         WindowManager wm = WindowManager.getDefault();
         Mode column = wm.findMode(MODE);
         Mode current = wm.findMode(tc);
-        if (column != null && current != column) {
-            if (current != null && Settings.prefs().get(ORIGINAL + id, null) == null) {
+        String home = Settings.prefs().get(ORIGINAL + id, null);
+        boolean moved = home != null && current != null && current != column && !home.equals(current.getName()) && !inLeftColumn(tc);
+        if (column != null && current != column && !moved) {
+            if (current != null && home == null) {
                 Settings.prefs().put(ORIGINAL + id, current.getName());
             }
             column.dockInto(tc);
         }
-        if (!Settings.multipleViews()) {
+        if (!moved && !Settings.multipleViews()) {
             closeOthers(tc);
         }
         tc.open();
@@ -65,17 +68,13 @@ public final class SideBarWindows {
         column.dockInto(tc);
     }
 
-    /** Closes everything in the side bar column except {@code keep}: the SideBar views and the side bar windows. */
+    /** Closes everything in the side bar column except {@code keep}, also windows of other plugins. */
     static void closeOthers(TopComponent keep) {
-        for (ActivityItem item : ActivityBar.items()) {
-            TopComponent tc = item.sideBar ? Windows.opened(item.windowId) : null;
-            if (tc != null && tc != keep) {
+        Mode column = WindowManager.getDefault().findMode(MODE);
+        for (TopComponent tc : column == null ? new TopComponent[0] : WindowManager.getDefault().getOpenedTopComponents(column)) {
+            if (tc != keep) {
                 tc.close();
             }
-        }
-        TopComponent sideBar = Windows.opened(SideBar.ID);
-        if (sideBar != null && sideBar != keep) {
-            sideBar.close();
         }
     }
 
