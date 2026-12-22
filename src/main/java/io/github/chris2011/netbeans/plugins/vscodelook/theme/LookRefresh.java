@@ -168,6 +168,7 @@ public final class LookRefresh {
         }
         roots.forEach(c -> update(c, from, to));
         RoundedPanes.decorateEditors();
+        io.github.chris2011.netbeans.plugins.vscodelook.tabs.UnsavedTabs.cover();
         ActivityBar.sizeChanged();
         for (Component c : roots) {
             c.invalidate();
