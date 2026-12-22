@@ -116,8 +116,12 @@ public final class ViewStack extends JPanel {
     public void searchFor(String text) {
         if (owns.get("search") instanceof SearchView) {
             SearchView view = (SearchView) owns.get("search");
-            view.query.setText(text);
-            view.search();
+            if (text != null) { // null: the text as it is (Find in Projects without a selection)
+                view.query.setText(text);
+                view.search();
+            }
+            view.query.selectAll();
+            view.query.requestFocusInWindow();
         }
     }
 

@@ -50,6 +50,10 @@ public final class SearchView extends JPanel {
 
     public static final RequestProcessor RP = new RequestProcessor(SearchView.class.getName(), 1, true);
     public static final int MAX_RESULTS = 10_000;
+    /** NetBeans' scope of all open projects: here the projects of this window. */
+    public static final String OPEN_PROJECTS = "open projects";
+    public final javax.swing.JComboBox<Object> scopeBox = new javax.swing.JComboBox<>();
+    private org.netbeans.api.search.ui.ScopeController scope;
 
     public final DefaultMutableTreeNode root = new DefaultMutableTreeNode();
     final DefaultTreeModel model = new DefaultTreeModel(root);
@@ -102,6 +106,7 @@ public final class SearchView extends JPanel {
             }
         });
         showReplace(false);
+        scopes();
 
 
         tree.setCellRenderer(new ResultCell());
@@ -271,9 +276,12 @@ public final class SearchView extends JPanel {
         String inc = includes.getText();
         String exc = excludes.getText();
         Project[] projects = ProjectScope.of(this).projects(); // only this window's
+        // NetBeans' other scopes (Find in Projects): their files; open projects stay this window's
+        org.netbeans.api.search.provider.SearchInfo info = scope == null || OPEN_PROJECTS.equals(scope.getSelectedScopeId())
+                ? null : scope.getSearchInfo();
         java.util.Queue<FileHit> into = found;
         flush.start();
-        running = RP.post(() -> run(projects, pattern, inc, exc, gen, into));
+        running = RP.post(() -> run(projects, info, pattern, inc, exc, gen, into));
     }
 
     /** A file to look into. */
@@ -288,11 +296,11 @@ public final class SearchView extends JPanel {
     }
 
     /** Runs off the EDT: lists the files, then reads them in parallel (most of the time goes into opening them). */
-    private void run(Project[] projects, Pattern pattern, String inc, String exc, int gen,
-            java.util.Queue<FileHit> into) {
+    private void run(Project[] projects, org.netbeans.api.search.provider.SearchInfo info, Pattern pattern, String inc,
+            String exc, int gen, java.util.Queue<FileHit> into) {
         java.util.concurrent.atomic.AtomicInteger total = new java.util.concurrent.atomic.AtomicInteger();
         java.util.concurrent.atomic.AtomicInteger files = new java.util.concurrent.atomic.AtomicInteger();
-        candidates(projects, inc, exc, gen).parallelStream().forEach(c -> {
+        (info == null ? candidates(projects, inc, exc, gen) : candidates(info, inc, exc, gen)).parallelStream().forEach(c -> {
             int left = MAX_RESULTS - total.get();
             if (gen != generation || left <= 0) {
                 return;
@@ -338,6 +346,65 @@ public final class SearchView extends JPanel {
             }
         }
         return out;
+    }
+
+    /** The files of one of NetBeans' scopes, by project and folder as the others. */
+    private List<Candidate> candidates(org.netbeans.api.search.provider.SearchInfo info, String inc, String exc, int gen) {
+        List<Candidate> out = new ArrayList<>();
+        if (!info.canSearch()) {
+            return out;
+        }
+        java.util.concurrent.atomic.AtomicBoolean stop = new java.util.concurrent.atomic.AtomicBoolean();
+        for (FileObject fo : info.getFilesToSearch(org.netbeans.api.search.SearchScopeOptions.create(),
+                new org.netbeans.api.search.provider.SearchListener() {
+                }, stop)) {
+            if (gen != generation) {
+                stop.set(true);
+                break;
+            }
+            Project p = org.netbeans.api.project.FileOwnerQuery.getOwner(fo);
+            FileObject base = p != null ? p.getProjectDirectory() : fo.getParent();
+            String rel = base == null ? null : FileUtil.getRelativePath(base, fo);
+            if (rel == null || fo.isFolder() || fo.getSize() > TextSearch.MAX_FILE_SIZE
+                    || !TextSearch.included(base.getNameExt(), rel, inc, exc)) {
+                continue;
+            }
+            String name = p != null ? ProjectUtils.getInformation(p).getDisplayName() : base.getNameExt();
+            int slash = rel.lastIndexOf('/');
+            out.add(new Candidate(fo, name + "/" + (slash < 0 ? "" : rel.substring(0, slash))));
+        }
+        return out;
+    }
+
+    /** NetBeans' scopes of Find in Projects: open projects, main and current project, selection, open files, folders. */
+    private void scopes() {
+        scopeBox.setName("search.scope");
+        scopeBox.setToolTipText("Scope");
+        scope = org.netbeans.api.search.ui.ComponentUtils.adjustComboForScope(scopeBox, OPEN_PROJECTS);
+        scopeBox.addActionListener(e -> {
+            if (!query.getText().isEmpty()) {
+                search();
+            }
+        });
+        java.awt.GridBagLayout grid = (java.awt.GridBagLayout) form.getLayout();
+        for (Component c : new Component[] {includes, excludes, status}) { // below the scope
+            java.awt.GridBagConstraints g = grid.getConstraints(c);
+            g.gridy++;
+            grid.setConstraints(c, g);
+        }
+        java.awt.GridBagConstraints g = new java.awt.GridBagConstraints();
+        g.gridx = 1;
+        g.gridy = 2;
+        g.gridwidth = 4;
+        g.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        g.weightx = 1.0;
+        g.insets = new java.awt.Insets(2, 0, 2, 0);
+        form.add(scopeBox, g);
+    }
+
+    /** The scope chosen (E2E). */
+    public String scopeId() {
+        return scope == null ? OPEN_PROJECTS : scope.getSelectedScopeId();
     }
 
     private void finished(int count, int fileCount, int gen) {

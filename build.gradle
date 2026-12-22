@@ -176,6 +176,8 @@ dependencies {
     compileOnly "org.netbeans.api:org-netbeans-modules-settings:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-netbeans-modules-options-api:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-netbeans-modules-queries:${moduleNetbeansVersion}"
+    compileOnly fileTree(dir: netbeansInstallDir, includes: ["platform/modules/org-netbeans-api-search.jar"]) // scopes of Find in Projects
+    testImplementation fileTree(dir: netbeansInstallDir, includes: ["platform/modules/org-netbeans-api-search.jar"])
     compileOnly "org.netbeans.api:org-netbeans-libs-git:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-netbeans-modules-diff:${moduleNetbeansVersion}"
     compileOnly "org.netbeans.api:org-netbeans-modules-autoupdate-services:${moduleNetbeansVersion}"

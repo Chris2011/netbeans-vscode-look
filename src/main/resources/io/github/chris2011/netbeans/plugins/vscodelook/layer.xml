@@ -288,6 +288,12 @@
                 <attr name="position" intvalue="1199"/>
             </file>
         </folder>
+        <folder name="Edit">
+            <!-- Edit > Find in Projects: the Search view of the side bar; same name as NetBeans' entry, so it replaces it -->
+            <file name="org-netbeans-modules-search-FindInFilesAction.shadow">
+                <attr name="originalFile" stringvalue="Actions/Edit/io-github-chris2011-netbeans-plugins-vscodelook-FindInProjects.instance"/>
+            </file>
+        </folder>
         <folder name="Tools">
             <!-- Tools > Options: the dialog with the tree of all pages; same name as NetBeans' entry, so it replaces it -->
             <file name="org-netbeans-modules-options-OptionsWindowAction.shadow">
@@ -368,6 +374,9 @@
         </file>
         <file name="D-P.shadow">
             <attr name="originalFile" stringvalue="Actions/Edit/io-github-chris2011-netbeans-plugins-vscodelook-QuickOpenFile.instance"/>
+        </file>
+        <file name="DS-F.shadow">
+            <attr name="originalFile" stringvalue="Actions/Edit/io-github-chris2011-netbeans-plugins-vscodelook-FindInProjects.instance"/>
         </file>
         <file name="DS-P.shadow">
             <attr name="originalFile" stringvalue="Actions/Edit/io-github-chris2011-netbeans-plugins-vscodelook-CommandPalette.instance"/>
