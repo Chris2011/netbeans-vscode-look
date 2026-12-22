@@ -27,8 +27,9 @@ import org.openide.util.WeakListeners;
 
 /**
  * Like JetBrains' Focus Mode 2: the part of the code the cursor is in (class, method, block) keeps its colors, everything
- * else is in one dim color. The part is the innermost fold around the cursor that is not a comment or the imports, so it
- * works for every language NetBeans folds. Registered for all editors in the layer.
+ * else is in one dim color. The part is the innermost fold around the cursor that is not a comment or the imports. Files
+ * without such folds (Go, C#, Python, every language of a TextMate grammar) have the block their indentation shows
+ * ({@link Blocks}). Registered for all editors in the layer.
  */
 public final class FocusMode implements HighlightsLayerFactory {
 
@@ -118,7 +119,7 @@ public final class FocusMode implements HighlightsLayerFactory {
         }
 
         private void update() {
-            int[] part = isOn() && editor.getDocument() == doc ? part() : null;
+            int[] part = isOn() && editor.getDocument() == doc && editor.getCaret() != null ? part() : null; // no caret: closed
             shown = part;
             if (part == null) {
                 bag.clear();
@@ -142,6 +143,7 @@ public final class FocusMode implements HighlightsLayerFactory {
         private int[] part() {
             int dot = editor.getCaretPosition();
             int[][] out = {null};
+            boolean[] folded = {false};
             doc.render(() -> {
                 FoldHierarchy h = FoldHierarchy.get(editor);
                 h.lock();
@@ -153,11 +155,28 @@ public final class FocusMode implements HighlightsLayerFactory {
                     if (f != null && f != h.getRootFold()) {
                         out[0] = wholeLines(doc, f.getStartOffset(), f.getEndOffset());
                     }
+                    folded[0] = hasCode(h.getRootFold());
                 } finally {
                     h.unlock();
                 }
+                if (!folded[0]) {
+                    try {
+                        out[0] = Blocks.around(doc.getText(0, doc.getLength()), dot);
+                    } catch (javax.swing.text.BadLocationException ex) {
+                        // the next move of the cursor
+                    }
+                }
             });
             return out[0];
+        }
+
+        private static boolean hasCode(Fold root) {
+            for (int i = 0; i < root.getFoldCount(); i++) {
+                if (isCode(root.getFold(i)) || hasCode(root.getFold(i))) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static boolean isCode(Fold f) {
