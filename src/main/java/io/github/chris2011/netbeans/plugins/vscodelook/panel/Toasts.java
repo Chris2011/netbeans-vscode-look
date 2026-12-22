@@ -271,6 +271,8 @@ public final class Toasts {
             body.add(message);
             boolean more = e.details() != null;
             if (e.balloon() != null) {
+                more &= !hasDetails(e.balloon());
+                narrow(e.balloon(), Zoom.scale(440));
                 e.balloon().setAlignmentX(LEFT_ALIGNMENT);
                 body.add(e.balloon());
             } else if (!e.text.isEmpty()) {
@@ -319,6 +321,33 @@ public final class Toasts {
             }
             setAlignmentX(RIGHT_ALIGNMENT);
             LookRefresh.with(this, this::colors);
+        }
+
+        /** NetBeans' panel of an exception has its own link to the details. */
+        private static boolean hasDetails(java.awt.Component c) {
+            String text = c instanceof javax.swing.AbstractButton ? ((javax.swing.AbstractButton) c).getText()
+                    : c instanceof JLabel ? ((JLabel) c).getText() : null;
+            if (text != null && text.replaceAll("<[^>]*>", "").trim().equalsIgnoreCase("Show Details")) {
+                return true;
+            }
+            for (java.awt.Component child : c instanceof java.awt.Container ? ((java.awt.Container) c).getComponents() : new java.awt.Component[0]) {
+                if (hasDetails(child)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** A long line in it (the message of an exception) ends with "..." instead of making the toast wide. */
+        private static void narrow(java.awt.Component c, int width) {
+            java.awt.Dimension d = c.getPreferredSize();
+            if (c instanceof JLabel && ((JLabel) c).getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey) == null && d.width > width) {
+                c.setPreferredSize(new java.awt.Dimension(width, d.height));
+                ((JLabel) c).setToolTipText(((JLabel) c).getText());
+            }
+            for (java.awt.Component child : c instanceof java.awt.Container ? ((java.awt.Container) c).getComponents() : new java.awt.Component[0]) {
+                narrow(child, width);
+            }
         }
 
         private JLabel text(String html) {

@@ -127,7 +127,7 @@ public final class NotificationLog extends NotificationDisplayer {
             ENTRIES.remove(ENTRIES.size() - 1);
         }
         CHANGES.fireChange();
-        if (e.priority != Priority.SILENT && Toasts.enabled()) {
+        if (Toasts.enabled()) { // silent ones, too: NetBeans reports exceptions that way
             Toasts.later(e);
         }
         return e;
