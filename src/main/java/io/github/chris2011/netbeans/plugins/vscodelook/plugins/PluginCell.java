@@ -2,6 +2,7 @@ package io.github.chris2011.netbeans.plugins.vscodelook.plugins;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
 import io.github.chris2011.netbeans.plugins.vscodelook.search.SearchView;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import javax.swing.JList;
@@ -9,6 +10,9 @@ import javax.swing.ListCellRenderer;
 
 /** One plugin in the Plugins view (Matisse form): name and version, description, the main action on the right. */
 public final class PluginCell extends javax.swing.JPanel implements ListCellRenderer<PluginModel.Entry> {
+
+    /** How much is left of the text colors of a disabled plugin. */
+    private static final double OFF = 0.7;
 
     public PluginCell() {
         initComponents();
@@ -21,10 +25,13 @@ public final class PluginCell extends javax.swing.JPanel implements ListCellRend
             int index, boolean selected, boolean focus) {
         String version = e.installed() ? e.installedVersion : e.availableVersion;
         setBackground(selected ? list.getSelectionBackground() : list.getBackground());
-        nameLabel.setForeground(selected ? list.getSelectionForeground() : list.getForeground());
+        boolean off = e.installed() && !e.enabled;
+        Color name = selected ? list.getSelectionForeground() : list.getForeground();
+        Color muted = off ? Colors.mix(SearchView.mutedColor(), getBackground(), OFF) : SearchView.mutedColor();
+        nameLabel.setForeground(off ? Colors.mix(name, getBackground(), OFF) : name);
         nameLabel.setFont(list.getFont());
-        nameLabel.clear(null).add(e.name, null, true).add("  " + version, SearchView.mutedColor(), false);
-        descriptionLabel.setForeground(SearchView.mutedColor());
+        nameLabel.clear(null).add(e.name, null, true).add("  " + version, muted, false);
+        descriptionLabel.setForeground(muted);
         descriptionLabel.setText(e.summary);
         actionLabel.setForeground(Colors.color("Component.linkColor", "#4DAAFC", "#0069CC"));
         actionLabel.setText(e.primaryAction());
