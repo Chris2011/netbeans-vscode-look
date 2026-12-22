@@ -6,11 +6,11 @@ import static org.junit.Assert.assertTrue;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.SettingsRegistry;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import javax.swing.JCheckBox;
 import javax.swing.SwingUtilities;
-import javax.swing.tree.TreeModel;
 import org.junit.After;
 import org.junit.Test;
 
@@ -23,25 +23,18 @@ public class SettingsPageTest {
     }
 
     @Test
-    public void treeSearchEditApplyReset() throws Exception {
+    public void pagesEditApplyReset() throws Exception {
         int[] changes = {0};
-        SettingsPage page = edt(() -> new SettingsPage(Map.of(), () -> changes[0]++));
-        TreeModel tree = edt(() -> page.view.categoryTree.getModel());
-        assertEquals(SettingsRegistry.CATEGORIES.size(), tree.getChildCount(tree.getRoot()));
+        List<AllOptions.Page> pages = VSCodeLookOptions.pages();
+        assertEquals("a page for each category", SettingsRegistry.CATEGORIES.size(), pages.size());
+        assertEquals("the search of the dialog finds a setting by its text", List.of("Keyboard"),
+                pages.stream().filter(p -> p.matches("twice")).map(p -> p.title).collect(java.util.stream.Collectors.toList()));
 
-        // search across categories: only "Shift Shift" (Keyboard) stays
-        edt(() -> {
-            page.filter("twice");
-            return null;
-        });
-        long visible = edt(() -> page.rows().values().stream().filter(java.awt.Component::isVisible).count());
-        assertEquals(1, visible);
-        assertTrue(edt(() -> page.rows().get(Settings.KEYS_SHIFT_SHIFT).isVisible()));
-
+        SettingsPage page = edt(() -> new SettingsPage(List.of("sideBar"), Map.of(), () -> changes[0]++));
+        assertEquals("only the settings of its category", SettingsRegistry.inCategory("sideBar").size(), page.rows().size());
         // edit: pending until applied, the row gets the reset button
         SettingRow hover = page.rows().get(Settings.MULTIPLE_VIEWS);
         edt(() -> {
-            page.filter("");
             ((JCheckBox) hover.editorHolder.getComponent(0)).doClick();
             return null;
         });

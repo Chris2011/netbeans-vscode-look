@@ -25,6 +25,7 @@ public class OptionsWindowTest {
     static final class Fake extends OptionsPanelController {
         final String name;
         private JLabel panel;
+        private PropertyChangeListener listener;
 
         Fake(String name) {
             this.name = name;
@@ -48,6 +49,9 @@ public class OptionsWindowTest {
 
         @Override
         public boolean isValid() {
+            if (listener != null) { // as a page of another plugin does: it once ended in a StackOverflowError
+                listener.propertyChange(new java.beans.PropertyChangeEvent(this, PROP_VALID, null, null));
+            }
             return true;
         }
 
@@ -69,6 +73,7 @@ public class OptionsWindowTest {
 
         @Override
         public void addPropertyChangeListener(PropertyChangeListener l) {
+            listener = l;
         }
 
         @Override
@@ -87,11 +92,14 @@ public class OptionsWindowTest {
         AllOptions.Page editor = page("Editor", "Editor", "");
         editor.pages.add(page("Editor/Formatting", "Formatting", "indent tabs"));
         editor.pages.add(page("Editor/CodeCompletion", "Code Completion", "auto popup"));
+        AllOptions.Page look = page("Editor/Look", "Look", "");
+        look.pages.add(page("Editor/Look/view", "View", "zoom"));
+        editor.pages.add(look);
         OptionsWindow w = edt(() -> new OptionsWindow(List.of(general, editor)));
 
         TreeModel tree = edt(() -> w.view.tree.getModel());
         assertEquals(2, tree.getChildCount(tree.getRoot()));
-        assertEquals("each page is a node of its own", 2, tree.getChildCount(tree.getChild(tree.getRoot(), 1)));
+        assertEquals("each page is a node of its own", 3, tree.getChildCount(tree.getChild(tree.getRoot(), 1)));
         assertEquals("only the first page is created", List.of("update General"), calls);
 
         edt(() -> {
@@ -111,8 +119,16 @@ public class OptionsWindowTest {
         assertEquals("Code Completion", filtered.getChild(filtered.getChild(filtered.getRoot(), 0), 0).toString());
         assertEquals("the search shows the page it found", "Editor/CodeCompletion", edt(w::shownPath));
 
+        edt(() -> {
+            w.filter("zoom");
+            return null;
+        });
+        assertEquals("pages below a page", "Editor/Look/view", edt(w::shownPath));
+        assertEquals("a page with pages shows the first", "Editor/Look/view", AllOptions.find(List.of(general, editor), "Editor/Look").path);
+
         calls.clear();
         edt(() -> {
+            w.filter("");
             w.applyAll();
             w.select("Editor/Formatting");
             w.cancelAll();
@@ -120,7 +136,7 @@ public class OptionsWindowTest {
             return null;
         });
         assertEquals("saved pages have nothing to cancel", List.of("apply General", "apply Editor/Formatting",
-                "apply Editor/CodeCompletion"), calls);
+                "apply Editor/CodeCompletion", "apply Editor/Look/view"), calls);
     }
 
     private static <T> T edt(Callable<T> c) throws Exception {

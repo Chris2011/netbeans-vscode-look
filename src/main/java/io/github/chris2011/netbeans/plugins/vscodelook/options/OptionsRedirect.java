@@ -46,8 +46,9 @@ public final class OptionsRedirect extends DialogDisplayer {
         classicNext = true;
         if (path == null) {
             OptionsDisplayer.getDefault().open();
-        } else {
-            OptionsDisplayer.getDefault().open(path);
+        } else { // it knows only categories and their pages
+            String[] names = path.split("/");
+            OptionsDisplayer.getDefault().open(names.length < 3 ? path : names[0] + "/" + names[1]);
         }
     }
 

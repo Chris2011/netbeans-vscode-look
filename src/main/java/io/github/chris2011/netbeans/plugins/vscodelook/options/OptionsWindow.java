@@ -95,8 +95,7 @@ public final class OptionsWindow {
         view.tree.addTreeSelectionListener(e -> {
             Object o = ((DefaultMutableTreeNode) e.getPath().getLastPathComponent()).getUserObject();
             if (o instanceof AllOptions.Page) {
-                AllOptions.Page p = (AllOptions.Page) o;
-                show(p.pages.isEmpty() ? p : p.pages.get(0));
+                show(((AllOptions.Page) o).first());
             }
         });
         typing.setRepeats(false);
@@ -135,14 +134,8 @@ public final class OptionsWindow {
         this.query = query;
         DefaultMutableTreeNode root = new DefaultMutableTreeNode("Options");
         for (AllOptions.Page c : categories) {
-            DefaultMutableTreeNode cn = new DefaultMutableTreeNode(c);
-            boolean all = c.matches(query);
-            for (AllOptions.Page p : c.pages) {
-                if (all || p.matches(query)) {
-                    cn.add(new DefaultMutableTreeNode(p));
-                }
-            }
-            if (all || cn.getChildCount() > 0) {
+            DefaultMutableTreeNode cn = node(c, query, false);
+            if (cn != null) {
                 root.add(cn);
             }
         }
@@ -169,6 +162,19 @@ public final class OptionsWindow {
             view.tree.scrollPathToVisible(best);
             markShown();
         }
+    }
+
+    /** The page with those of its pages that match, all of them when it matches itself; null when nothing does. */
+    private static DefaultMutableTreeNode node(AllOptions.Page page, String query, boolean all) {
+        boolean matches = all || page.matches(query);
+        DefaultMutableTreeNode n = new DefaultMutableTreeNode(page);
+        for (AllOptions.Page p : page.pages) {
+            DefaultMutableTreeNode child = node(p, query, matches);
+            if (child != null) {
+                n.add(child);
+            }
+        }
+        return matches || n.getChildCount() > 0 ? n : null;
     }
 
     /** Marks the query on the shown page, once it has laid out (a page fills itself when it is first shown). */
@@ -268,11 +274,22 @@ public final class OptionsWindow {
         page.component = new javax.swing.JLabel("  This page could not be opened: " + ex);
     }
 
+    /** A page is being asked for its state: some tell a change when they are asked, which must not ask them again. */
+    private boolean asking;
+
     /** OK and Apply need every shown page to be valid; Apply also something changed. */
     private void updateButtons() {
-        boolean valid = shown.stream().allMatch(p -> p.controller.isValid());
-        ok.setEnabled(valid);
-        apply.setEnabled(valid && shown.stream().anyMatch(p -> p.controller.isChanged()));
+        if (asking) {
+            return;
+        }
+        asking = true;
+        try {
+            boolean valid = shown.stream().allMatch(p -> p.controller.isValid());
+            ok.setEnabled(valid);
+            apply.setEnabled(valid && shown.stream().anyMatch(p -> p.controller.isChanged()));
+        } finally {
+            asking = false;
+        }
     }
 
     public void applyAll() {

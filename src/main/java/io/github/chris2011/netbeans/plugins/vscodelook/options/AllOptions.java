@@ -46,6 +46,11 @@ public final class AllOptions {
             this.factory = factory;
         }
 
+        /** The page shown for this one: itself, or the first of its pages. */
+        Page first() {
+            return pages.isEmpty() ? this : pages.get(0).first();
+        }
+
         /** A controller of its own for this page. */
         public OptionsPanelController create() {
             return factory.get();
@@ -92,8 +97,12 @@ public final class AllOptions {
                 for (FileObject so : FileUtil.getOrder(Arrays.asList(sub.getChildren()), false)) {
                     AdvancedOption option = so.isFolder() ? null : instance(so, AdvancedOption.class);
                     if (option != null) {
-                        page.pages.add(new Page(fo.getName() + "/" + so.getName(), option.getDisplayName(), null,
-                                keywords(so), option::create));
+                        Page p = new Page(fo.getName() + "/" + so.getName(), option.getDisplayName(), null,
+                                keywords(so), option::create);
+                        if (VSCodeLookOptions.PATH.equals(p.path)) {
+                            p.pages.addAll(VSCodeLookOptions.pages());
+                        }
+                        page.pages.add(p);
                     }
                 }
             }
@@ -102,16 +111,12 @@ public final class AllOptions {
         return categories;
     }
 
-    /** The page with this path (a category path selects its first page if it has pages). */
+    /** The page with this path (one with pages selects its first page). */
     public static Page find(List<Page> categories, String path) {
         for (Page c : categories) {
-            if (c.path.equals(path)) {
-                return c.pages.isEmpty() ? c : c.pages.get(0);
-            }
-            for (Page p : c.pages) {
-                if (p.path.equals(path)) {
-                    return p;
-                }
+            Page p = c.path.equals(path) ? c.first() : find(c.pages, path);
+            if (p != null) {
+                return p;
             }
         }
         return null;

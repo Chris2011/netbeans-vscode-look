@@ -1,8 +1,8 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.options;
 
 /**
- * Layout of the VS Code Look settings page (Matisse form): search on top, categories as a tree on the left, the
- * settings on the right, a button for settings.json. Behavior: {@link SettingsPage}.
+ * Layout of a page of VS Code Look settings (Matisse form): a button for settings.json on top, the settings below.
+ * Behavior: {@link SettingsPage}.
  */
 public final class SettingsPanel extends javax.swing.JPanel {
 
@@ -17,18 +17,14 @@ public final class SettingsPanel extends javax.swing.JPanel {
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
         top = new javax.swing.JPanel();
-        searchField = new javax.swing.JTextField();
         openJsonButton = new javax.swing.JButton();
-        split = new javax.swing.JSplitPane();
-        categoryScroll = new javax.swing.JScrollPane();
-        categoryTree = new javax.swing.JTree();
         settingsScroll = new javax.swing.JScrollPane();
+        holder = new javax.swing.JPanel();
         settingsList = new javax.swing.JPanel();
 
         setLayout(new java.awt.BorderLayout());
 
         top.setLayout(new java.awt.BorderLayout());
-        top.add(searchField, java.awt.BorderLayout.CENTER);
 
         openJsonButton.setText("{ } settings.json");
         openJsonButton.setToolTipText("Open settings.json (all settings, grouped by category)");
@@ -37,28 +33,21 @@ public final class SettingsPanel extends javax.swing.JPanel {
 
         add(top, java.awt.BorderLayout.NORTH);
 
-        categoryTree.setRootVisible(false);
-        categoryTree.setShowsRootHandles(false);
-        categoryScroll.setViewportView(categoryTree);
-
-        split.setLeftComponent(categoryScroll);
+        holder.setLayout(new java.awt.BorderLayout());
 
         settingsList.setLayout(new javax.swing.BoxLayout(settingsList, 3));
-        settingsScroll.setViewportView(settingsList);
+        holder.add(settingsList, java.awt.BorderLayout.NORTH);
 
-        split.setRightComponent(settingsScroll);
+        settingsScroll.setViewportView(holder);
 
-        add(split, java.awt.BorderLayout.CENTER);
+        add(settingsScroll, java.awt.BorderLayout.CENTER);
     }// </editor-fold>//GEN-END:initComponents
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     javax.swing.JPanel top;
-    javax.swing.JTextField searchField;
     javax.swing.JButton openJsonButton;
-    javax.swing.JSplitPane split;
-    javax.swing.JScrollPane categoryScroll;
-    javax.swing.JTree categoryTree;
     javax.swing.JScrollPane settingsScroll;
+    javax.swing.JPanel holder;
     javax.swing.JPanel settingsList;
     // End of variables declaration//GEN-END:variables
 }
