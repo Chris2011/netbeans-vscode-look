@@ -3,6 +3,7 @@ package io.github.chris2011.netbeans.plugins.vscodelook.focus;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
 import java.awt.Color;
 import javax.swing.text.PlainDocument;
@@ -30,13 +31,13 @@ public class FocusModeTest {
 
     @Test
     public void dimColor() {
-        assertEquals("between text and background", new Color(0x74, 0x74, 0x74), FocusMode.mix(Color.WHITE, new Color(0x1F, 0x1F, 0x1F), 0.38));
-        assertEquals("without an own color", FocusMode.mix(Color.WHITE, Color.BLACK, 0.38), FocusMode.color(Color.WHITE, Color.BLACK));
+        assertEquals("between text and background", new Color(0x74, 0x74, 0x74), Colors.mix(Color.WHITE, new Color(0x1F, 0x1F, 0x1F), 0.38));
+        assertEquals("without an own color", Colors.mix(Color.WHITE, Color.BLACK, 0.38), FocusMode.color(Color.WHITE, Color.BLACK));
         Settings.prefs().put(FocusMode.COLOR, "#123456");
         assertEquals(new Color(0x12, 0x34, 0x56), FocusMode.color(Color.WHITE, Color.BLACK));
         Settings.prefs().put(FocusMode.COLOR, "abcdef");
         assertEquals(new Color(0xAB, 0xCD, 0xEF), FocusMode.color(Color.WHITE, Color.BLACK));
         Settings.prefs().put(FocusMode.COLOR, "red");
-        assertEquals("not a color: made from the editor", FocusMode.mix(Color.WHITE, Color.BLACK, 0.38), FocusMode.color(Color.WHITE, Color.BLACK));
+        assertEquals("not a color: made from the editor", Colors.mix(Color.WHITE, Color.BLACK, 0.38), FocusMode.color(Color.WHITE, Color.BLACK));
     }
 }

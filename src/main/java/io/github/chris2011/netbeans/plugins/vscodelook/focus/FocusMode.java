@@ -1,5 +1,6 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.focus;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
 import java.awt.Color;
 import java.beans.PropertyChangeListener;
@@ -57,12 +58,7 @@ public final class FocusMode implements HighlightsLayerFactory {
         if (own.matches("#?[0-9a-fA-F]{6}")) {
             return Color.decode(own.startsWith("#") ? own : "#" + own);
         }
-        return mix(text, background, 0.38);
-    }
-
-    static Color mix(Color a, Color b, double ofA) {
-        return new Color((int) Math.round(a.getRed() * ofA + b.getRed() * (1 - ofA)), (int) Math.round(a.getGreen() * ofA + b.getGreen() * (1 - ofA)),
-                (int) Math.round(a.getBlue() * ofA + b.getBlue() * (1 - ofA)));
+        return Colors.mix(text, background, 0.38);
     }
 
     /** From the start of the line of {@code from} to the end of the line of {@code to}, with its line break. */
@@ -148,11 +144,12 @@ public final class FocusMode implements HighlightsLayerFactory {
                 FoldHierarchy h = FoldHierarchy.get(editor);
                 h.lock();
                 try {
-                    Fold f = FoldUtilities.findOffsetFold(h, dot);
-                    while (f != null && f != h.getRootFold() && !isCode(f)) {
-                        f = f.getParent();
+                    Element line = doc.getDefaultRootElement().getElement(doc.getDefaultRootElement().getElementIndex(dot));
+                    Fold f = code(h, line.getEndOffset() - 1);
+                    if (f == null || f.getStartOffset() < line.getStartOffset()) { // else it begins at the end of the cursor's line
+                        f = code(h, dot);
                     }
-                    if (f != null && f != h.getRootFold()) {
+                    if (f != null) {
                         out[0] = wholeLines(doc, f.getStartOffset(), f.getEndOffset());
                     }
                     folded[0] = hasCode(h.getRootFold());
@@ -168,6 +165,15 @@ public final class FocusMode implements HighlightsLayerFactory {
                 }
             });
             return out[0];
+        }
+
+        /** The innermost fold of code around {@code offset}, or null. */
+        private static Fold code(FoldHierarchy h, int offset) {
+            Fold f = FoldUtilities.findOffsetFold(h, offset);
+            while (f != null && f != h.getRootFold() && !isCode(f)) {
+                f = f.getParent();
+            }
+            return f == h.getRootFold() ? null : f;
         }
 
         private static boolean hasCode(Fold root) {
