@@ -1,10 +1,13 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.outline;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
 import io.github.chris2011.netbeans.plugins.vscodelook.theme.LookRefresh;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
@@ -29,10 +32,15 @@ import javax.swing.Timer;
 import javax.swing.event.ChangeListener;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
 import javax.swing.text.Element;
 import javax.swing.text.JTextComponent;
+import javax.swing.text.StyleConstants;
+import org.netbeans.api.editor.mimelookup.MimeLookup;
+import org.netbeans.api.editor.settings.FontColorNames;
+import org.netbeans.api.editor.settings.FontColorSettings;
 import org.netbeans.spi.editor.SideBarFactory;
 import org.openide.util.RequestProcessor;
 
@@ -497,7 +505,10 @@ public final class EditorOutline extends JComponent {
         }
     }
 
-    /** The part of the file at the mouse, painted by the editor itself. The mouse goes through it. */
+    /** Beside the line numbers of the preview. */
+    private static final int GAP = 8;
+
+    /** The part of the file at the mouse with its line numbers, painted by the editor itself. The mouse goes through it. */
     private final class Preview extends JComponent {
 
         @Override
@@ -516,8 +527,9 @@ public final class EditorOutline extends JComponent {
                     int line = Math.min(lineAt(mouseY), root.getElementCount() - 1);
                     Rectangle at = editor.modelToView2D(root.getElement(line).getStartOffset()).getBounds();
                     int top = Math.max(0, Math.min(editor.getHeight() - getHeight(), at.y + at.height / 2 - getHeight() / 2));
-                    g.translate(0, -top);
-                    g.clipRect(0, top, getWidth(), getHeight());
+                    int numbers = numbers(g, root, top);
+                    g.translate(numbers, -top);
+                    g.clipRect(0, top, getWidth() - numbers, getHeight());
                     paintEditor(g);
                 } catch (BadLocationException | NullPointerException ex) {
                     // the text changed just now, or is not laid out yet
@@ -527,6 +539,30 @@ public final class EditorOutline extends JComponent {
             Color fg = editor.getForeground();
             g0.setColor(new Color(fg.getRed(), fg.getGreen(), fg.getBlue(), 70));
             g0.drawRect(0, 0, getWidth() - 1, getHeight() - 1);
+        }
+
+        /** The line numbers beside the text; {@code top}: what of the editor is at the upper edge. Returns their width. */
+        private int numbers(Graphics2D g, Element root, int top) throws BadLocationException {
+            Object zoom = editor.getClientProperty("text-zoom"); // of the editor, in points
+            Font font = editor.getFont();
+            g.setFont(zoom instanceof Integer ? font.deriveFont(Math.max(2f, font.getSize2D() + (Integer) zoom)) : font);
+            FontMetrics fm = g.getFontMetrics();
+            int right = GAP + fm.stringWidth(String.valueOf(root.getElementCount()));
+            FontColorSettings colors = MimeLookup.getLookup(String.valueOf(document.getProperty("mimeType"))).lookup(FontColorSettings.class);
+            AttributeSet a = colors == null ? null : colors.getFontColors(FontColorNames.LINE_NUMBER_COLORING);
+            Object c = a == null ? null : a.getAttribute(StyleConstants.Foreground);
+            g.setColor(c instanceof Color ? (Color) c : Colors.mix(editor.getForeground(), editor.getBackground(), 0.5));
+            for (int y = top; y < Math.min(top + getHeight(), editor.getHeight());) {
+                int at = editor.viewToModel2D(new Point(0, y));
+                int line = root.getElementIndex(at);
+                Rectangle row = editor.modelToView2D(at).getBounds();
+                if (at == root.getElement(line).getStartOffset()) { // else the rest of a wrapped line
+                    String number = String.valueOf(line + 1);
+                    g.drawString(number, right - fm.stringWidth(number), row.y - top + (row.height - fm.getHeight()) / 2 + fm.getAscent());
+                }
+                y = Math.max(y + 1, row.y + row.height); // a closed fold is one row
+            }
+            return right + GAP;
         }
     }
 
