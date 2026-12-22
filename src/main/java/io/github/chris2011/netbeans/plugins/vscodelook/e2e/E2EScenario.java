@@ -139,6 +139,7 @@ public final class E2EScenario {
             step("explorer: project menu: every item enabled that NetBeans' Projects window enables", sideBarSteps::menusLikeNetBeans);
             step("explorer: every project in a Git repository shows its branch", sideBarSteps::branchesShown);
             step("explorer: project menu: Find... searches the project", sideBarSteps::findInProject);
+            step("find in projects: Ctrl+Shift+F opens the Search view with NetBeans' scopes", sideBarSteps::findInProjects);
             step("a section dropped on the activity bar becomes its own view with its group's icon", sideBarSteps::sectionToActivityBar);
             step("large icons: main tool bar 24 px; installed theme keeps FlatLaf's scroll bar size", () -> {
                 int size = org.openide.awt.ToolbarPool.getDefault().getPreferredIconSize();
@@ -173,6 +174,7 @@ public final class E2EScenario {
             step("source control: commit button in both themes", viewSteps::commitButtonColors);
             step("notifications: toasts at the bottom right, at most three, until closed", new ToastSteps()::toasts);
             step("language mode: a Markdown file as HTML without reopening it", new LanguageSteps()::languageMode);
+            step("undo delete: a notification gives a deleted file back", new UndoSteps()::undoDelete);
             step("sticky scroll: the parents of the first row stay at the top of every tree", new StickySteps()::sticky);
             step("source control: header ... menu holds NetBeans' Git actions for the repository", viewSteps::gitHeaderMenu);
             step("plugins view: installed list and search", viewSteps::pluginsView);

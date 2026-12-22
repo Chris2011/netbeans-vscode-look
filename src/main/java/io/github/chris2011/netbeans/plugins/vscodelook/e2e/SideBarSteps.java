@@ -686,6 +686,54 @@ public final class SideBarSteps extends E2ESupport {
         return true;
     }
 
+    /** Find in Projects (Ctrl+Shift+F): our Search view, with NetBeans' scopes to choose. */
+    public Boolean findInProjects() throws Exception {
+        String shortcut = String.valueOf(FileUtil.getConfigFile("Shortcuts/DS-F.shadow").getAttribute("originalFile"));
+        onEdt(() -> {
+            SideBar.show("explorer", false);
+            Object a = FileUtil.getConfigObject("Actions/Edit/io-github-chris2011-netbeans-plugins-vscodelook-FindInProjects.instance",
+                    Object.class);
+            ((java.awt.event.ActionListener) a).actionPerformed(new java.awt.event.ActionEvent(this, 0, "find"));
+            return null;
+        });
+        boolean shown = waitFor(() -> SideBar.isShowing("search"));
+        io.github.chris2011.netbeans.plugins.vscodelook.search.SearchView view = onEdt(() -> find(SideBar.get(),
+                io.github.chris2011.netbeans.plugins.vscodelook.search.SearchView.class));
+        // the scopes by name; Browse... would open NetBeans' folder chooser
+        String scopes = onEdt(() -> {
+            java.util.List<String> names = new java.util.ArrayList<>();
+            for (int i = 0; i < view.scopeBox.getItemCount(); i++) {
+                names.add(String.valueOf(view.scopeBox.getItemAt(i)));
+            }
+            String open = view.scopeId();
+            for (int i = 0; i < names.size(); i++) {
+                if (names.get(i).toLowerCase(java.util.Locale.ROOT).contains("main project")) {
+                    view.scopeBox.setSelectedIndex(i);
+                }
+            }
+            view.query.setText("artifactId");
+            view.search();
+            return open + " " + names;
+        });
+        String current = waitForValue(() -> onEdt(() -> view.scopeId() + " " + view.root.getChildCount()),
+                s -> s.matches("main project [1-9].*"));
+        onEdt(() -> {
+            for (int i = 0; i < view.scopeBox.getItemCount(); i++) {
+                if (String.valueOf(view.scopeBox.getItemAt(i)).toLowerCase(java.util.Locale.ROOT).contains("open projects")) {
+                    view.scopeBox.setSelectedIndex(i);
+                }
+            }
+            return null;
+        });
+        SideBar.show("explorer", false);
+        if (!shortcut.contains("FindInProjects") || !shown || !scopes.startsWith("open projects ")
+                || !current.matches("main project [1-9].*")) {
+            throw new AssertionError("Ctrl+Shift+F " + shortcut + ", search shown " + shown + ", first scope and all " + scopes
+                    + ", main project: " + current);
+        }
+        return true;
+    }
+
     /** "Find..." on the project: our Search view, limited to the project. */
     public Boolean findInProject() throws Exception {
         SideBar.searchFor("artifactId");
