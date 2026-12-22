@@ -18,6 +18,7 @@ import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
+import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTree;
 import javax.swing.SwingUtilities;
@@ -261,6 +262,19 @@ public final class LookRefresh {
         }
     }
 
+    /**
+     * NetBeans' editor puts its own mouse wheel listener before the one of the UI, and with each new UI once more: an open
+     * file scrolled twice as far after another theme, then three times. Each listener stays once.
+     */
+    static void wheelOnce(JScrollPane pane) {
+        java.util.Set<java.awt.event.MouseWheelListener> seen = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        for (java.awt.event.MouseWheelListener l : pane.getMouseWheelListeners()) {
+            if (!seen.add(l)) {
+                pane.removeMouseWheelListener(l); // one of them
+            }
+        }
+    }
+
     private static void update(Component c, float from, float to) {
         if (isEditor(c)) {
             return;
@@ -274,6 +288,9 @@ public final class LookRefresh {
             } else if (!keepsUI(j)) {
                 Component[] old = j instanceof TabDisplayer ? j.getComponents() : new Component[0];
                 j.updateUI();
+                if (j instanceof JScrollPane) {
+                    wheelOnce((JScrollPane) j);
+                }
                 if (j.getComponentCount() > old.length) { // its new UI has added buttons, the old one left its own
                     for (Component c1 : old) {
                         j.remove(c1);
