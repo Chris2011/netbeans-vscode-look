@@ -10,6 +10,7 @@ import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.JsonPreferences;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.SettingDef;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.SettingsRegistry;
+import io.github.chris2011.netbeans.plugins.vscodelook.theme.ColorThemes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -48,7 +49,12 @@ public final class ViewProvider implements PaletteItem.Provider {
                     .icon(ActivityIcons.text(item.icon, 18)));
         }
         for (SettingDef d : SettingsRegistry.ALL) { // every setting with fixed choices toggles in place
-            if (d.type != SettingDef.Type.TEXT) {
+            if (d.key.equals(ColorThemes.KEY)) { // too many for a row
+                if (!query.isEmpty()) {
+                    d.choices().forEach((id, name) -> all.add(new PaletteItem(group(), "Color Theme: " + name, "VS Code Look", "", 0, null,
+                            List.of(new PaletteItem.Action("Use", () -> d.set(id)))).icon(ActivityIcons.text("settings", 18))));
+                }
+            } else if (d.type != SettingDef.Type.TEXT) {
                 all.add(setting(SettingsRegistry.CATEGORIES.get(d.category) + ": " + d.title, toggle(d)));
             }
         }

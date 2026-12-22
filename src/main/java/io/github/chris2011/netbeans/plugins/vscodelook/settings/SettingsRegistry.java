@@ -80,6 +80,9 @@ public final class SettingsRegistry {
                 "Side bar, panel, right panel and editor only, at the right of the title bar.");
         bool("titleBar", "themeButton", true, "Dark / Light Button",
                 "Switches between the dark and the light theme, at the right of the title bar.");
+        add(new SettingDef("view", "colorTheme", io.github.chris2011.netbeans.plugins.vscodelook.theme.ColorThemes.KEY, SettingDef.Type.CHOICE, "",
+                "Color Theme", "Colors of the whole IDE: VS Code's, or a theme of FlatLaf. Text in the editor stays dark or light as it is with VS Code's.",
+                io.github.chris2011.netbeans.plugins.vscodelook.theme.ColorThemes::choices));
         number("view", "zoom", "zoom", "100", "IDE Zoom", "Size of the whole IDE in percent: fonts, rows, bars, editors, terminals.",
                 "70", "80", "90", "100", "110", "125", "150", "175", "200");
         add(new SettingDef("titleBar", "largeIcons", "toolbarIcons.large", SettingDef.Type.BOOLEAN, "true", "Large Tool Bar Icons",

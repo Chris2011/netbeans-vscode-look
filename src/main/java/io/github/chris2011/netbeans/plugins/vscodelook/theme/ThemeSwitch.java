@@ -1,14 +1,17 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.theme;
 
 import com.formdev.flatlaf.FlatDarkLaf;
+import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
 import io.github.chris2011.netbeans.plugins.vscodelook.options.AllOptions;
+import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
 import java.awt.Component;
 import java.awt.Container;
 import java.io.IOException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.prefs.PreferenceChangeListener;
 import javax.swing.JComboBox;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -26,8 +29,9 @@ import org.openide.util.NbPreferences;
 import org.openide.util.RequestProcessor;
 
 /**
- * Dark or light without a restart. NetBeans listens to the look and feel and puts its own values in again; the editor
- * colors change with the profile of Options &gt; Fonts &amp; Colors. Both are kept for the next start.
+ * Dark or light, or another theme ({@link ColorThemes}), without a restart. NetBeans listens to the look and feel and puts
+ * its own values in again; the editor colors change with the profile of Options &gt; Fonts &amp; Colors. Both are kept for
+ * the next start.
  */
 public final class ThemeSwitch {
 
@@ -39,6 +43,45 @@ public final class ThemeSwitch {
     private ThemeSwitch() {
     }
 
+    /** The theme in use, an id of {@link ColorThemes}. */
+    private static String shown = ColorThemes.VS_CODE;
+
+    private static final PreferenceChangeListener OPTION = e -> {
+        if (ColorThemes.KEY.equals(e.getKey())) {
+            SwingUtilities.invokeLater(ThemeSwitch::follow);
+        }
+    };
+
+    /** At module start, before NetBeans builds its windows: it has loaded FlatLaf Dark or Light, now the chosen theme. */
+    public static void install() {
+        uninstall();
+        Settings.prefs().addPreferenceChangeListener(OPTION);
+        FlatLaf laf = chosen().equals(ColorThemes.VS_CODE) ? null : ColorThemes.create(chosen(), true);
+        if (laf != null && use(laf, chosen())) {
+            shown = chosen();
+        }
+    }
+
+    public static void uninstall() {
+        try {
+            Settings.prefs().removePreferenceChangeListener(OPTION);
+        } catch (IllegalArgumentException ex) {
+            // was not listening
+        }
+    }
+
+    private static String chosen() {
+        return Settings.prefs().get(ColorThemes.KEY, ColorThemes.VS_CODE);
+    }
+
+    /** The option changed. */
+    private static void follow() {
+        if (!busy && !chosen().equals(shown)) {
+            change(chosen(), Colors.isDark());
+        }
+    }
+
+    /** VS Code's dark or light theme, the one that is not shown; also from another theme. */
     public static void toggle() {
         set(!Colors.isDark());
     }
@@ -48,12 +91,30 @@ public final class ThemeSwitch {
         return busy;
     }
 
+    /** VS Code's dark or light theme. Call on the EDT. */
+    public static void set(boolean dark) {
+        if (!busy) {
+            shown = ColorThemes.VS_CODE;
+            Settings.prefs().remove(ColorThemes.KEY);
+            change(ColorThemes.VS_CODE, dark);
+        }
+    }
+
     /**
      * Writing the editor colors takes NetBeans some seconds (a file for each kind of mark in the editor). That is done in the
-     * background, as its options dialog does it; then everything changes at once. Call on the EDT.
+     * background, as its options dialog does it; then everything changes at once. From one dark theme to another there is
+     * nothing to write.
      */
-    public static void set(boolean dark) {
-        if (busy) {
+    private static void change(String id, boolean vsCodeDark) {
+        shown = id;
+        FlatLaf laf = ColorThemes.create(id, vsCodeDark);
+        if (laf == null) {
+            LOG.log(Level.WARNING, "There is no theme {0}", id);
+            return;
+        }
+        boolean dark = laf.isDark();
+        if (dark == Colors.isDark()) {
+            windows(laf, id);
             return;
         }
         busy = true;
@@ -98,27 +159,36 @@ public final class ThemeSwitch {
             } finally {
                 SwingUtilities.invokeLater(() -> {
                     try {
-                        windows(dark);
+                        windows(laf, id);
                     } finally {
                         busy = false;
                         tasks.removeListDataListener(front);
                         progress.finish();
                     }
+                    follow(); // chosen meanwhile
                 });
             }
         });
     }
 
-    private static void windows(boolean dark) {
+    private static void windows(FlatLaf laf, String id) {
         LookRefresh.remember();
+        if (use(laf, id)) {
+            // NetBeans starts with one of its own themes, as the options do; ours comes after it
+            NbPreferences.root().node("laf").put("laf", (laf.isDark() ? FlatDarkLaf.class : FlatLightLaf.class).getName());
+            Zoom.apply(); // the font of the new look and feel, then all windows
+        }
+    }
+
+    private static boolean use(FlatLaf laf, String id) {
+        ColorThemes.vsCodeColors(id.equals(ColorThemes.VS_CODE));
         try {
-            UIManager.setLookAndFeel(dark ? new FlatDarkLaf() : new FlatLightLaf());
+            UIManager.setLookAndFeel(laf);
+            return true;
         } catch (UnsupportedLookAndFeelException ex) {
             LOG.log(Level.WARNING, "The theme cannot be changed", ex);
-            return;
+            return false;
         }
-        NbPreferences.root().node("laf").put("laf", (dark ? FlatDarkLaf.class : FlatLightLaf.class).getName()); // as the options do
-        Zoom.apply(); // the font of the new look and feel, then all windows
     }
 
     /** Chooses the profile on the options page, which the public options API hands out; null: there is none. */

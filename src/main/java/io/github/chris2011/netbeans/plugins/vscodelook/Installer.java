@@ -39,6 +39,7 @@ public final class Installer extends ModuleInstall {
         startNanos = System.nanoTime();
         ThemeInstaller.installOnce();
         RoundedPanes.install(); // before the window system builds its panes
+        step("theme", io.github.chris2011.netbeans.plugins.vscodelook.theme.ThemeSwitch::install, new StringBuilder());
         step("zoom", io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom::install, new StringBuilder());
         step("compact mode", io.github.chris2011.netbeans.plugins.vscodelook.viewmode.CompactMode::install, new StringBuilder());
         step("sticky scroll", io.github.chris2011.netbeans.plugins.vscodelook.common.StickyScroll::install, new StringBuilder());
@@ -100,6 +101,7 @@ public final class Installer extends ModuleInstall {
         step("tool bar icons", io.github.chris2011.netbeans.plugins.vscodelook.titlebar.ToolbarIcons::install, times);
         step("viewing modes", io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModes::install, times);
         step("pinned tabs", io.github.chris2011.netbeans.plugins.vscodelook.tabs.PinnedTabs::install, times);
+        step("recent files", io.github.chris2011.netbeans.plugins.vscodelook.palette.RecentFiles::install, times);
         step("unsaved tabs", io.github.chris2011.netbeans.plugins.vscodelook.tabs.UnsavedTabs::install, times);
         step("workspace colors", io.github.chris2011.netbeans.plugins.vscodelook.theme.WorkspaceColors::install, times);
         step("submenu way back", io.github.chris2011.netbeans.plugins.vscodelook.menu.SubMenuReturn::install, times);
@@ -143,6 +145,7 @@ public final class Installer extends ModuleInstall {
             WindowTitle.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModes.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.viewmode.CompactMode.uninstall();
+            io.github.chris2011.netbeans.plugins.vscodelook.theme.ThemeSwitch.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.common.StickyScroll.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.common.HandCursor.uninstall();
@@ -150,6 +153,7 @@ public final class Installer extends ModuleInstall {
             io.github.chris2011.netbeans.plugins.vscodelook.menu.SubMenuReturn.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.tabs.PinnedTabs.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.tabs.UnsavedTabs.uninstall();
+            io.github.chris2011.netbeans.plugins.vscodelook.palette.RecentFiles.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.theme.WorkspaceColors.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.navigator.NavigatorWindow.uninstall();
             io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionHeader.uninstallHover();
