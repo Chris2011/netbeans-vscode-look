@@ -43,7 +43,8 @@ public final class NodeTree extends JPanel implements ExplorerManager.Provider, 
         map.put(DefaultEditorKit.copyAction, ExplorerUtils.actionCopy(manager));
         map.put(DefaultEditorKit.cutAction, ExplorerUtils.actionCut(manager));
         map.put(DefaultEditorKit.pasteAction, ExplorerUtils.actionPaste(manager));
-        map.put("delete", ExplorerUtils.actionDelete(manager, true));
+        map.put("delete", io.github.chris2011.netbeans.plugins.vscodelook.explorer.UndoDelete.wrap( // undo from a notification
+                ExplorerUtils.actionDelete(manager, true), manager::getSelectedNodes));
         map.put(SystemAction.get(FindAction.class).getActionMapKey(),
                 new io.github.chris2011.netbeans.plugins.vscodelook.search.FindInSelection(this, manager::getSelectedNodes));
         lookup = ExplorerUtils.createLookup(manager, map);

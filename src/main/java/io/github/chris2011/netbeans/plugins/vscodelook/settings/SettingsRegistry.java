@@ -45,6 +45,11 @@ public final class SettingsRegistry {
         add(new SettingDef("explorer", "fileNestingRules", io.github.chris2011.netbeans.plugins.vscodelook.structure.FileNesting.RULES,
                 SettingDef.Type.TEXT, io.github.chris2011.netbeans.plugins.vscodelook.structure.FileNesting.DEFAULT_RULES, "File Nesting Rules",
                 "\"file: files in it\", separated by \";\". * is any text; $1 is what * was in the first file.", null));
+        add(new SettingDef("explorer", "undoDelete", io.github.chris2011.netbeans.plugins.vscodelook.explorer.UndoDelete.KEY,
+                SettingDef.Type.BOOLEAN, "true", "Undo Delete",
+                "After a file or folder of an open project is deleted, a notification offers it back for some seconds.", null));
+        number("explorer", "undoDeleteSeconds", io.github.chris2011.netbeans.plugins.vscodelook.explorer.UndoDelete.SECONDS, "30",
+                "Undo Delete Time", "Seconds the notification of a delete offers the file back.", "10", "15", "30", "60", "120", "300");
         choice("explorer", "sortProjects", "explorer.projects.sort", "name", "Sort Projects By", "Order of the projects in the Explorer.",
                 "name", "Name", "touched", "Last Touched", "type", "Project Type", "path", "Path", "open", "Open Order");
         choice("sourceControl", "sortRepositories", "scm.repositories.sort", "discovery", "Sort Repositories By",
