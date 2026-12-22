@@ -273,6 +273,7 @@ public final class ViewModeSteps extends E2ESupport {
             long start = System.currentTimeMillis();
             String left = waitForValue(ViewModeSteps::wrongColors, String::isEmpty);
             long ms = System.currentTimeMillis() - start;
+            System.err.println("E2E outline in the new colors after ms: " + ms);
             snapshot(main(), "outline-theme-" + i + ".png");
             if (!left.isEmpty() || ms > 3000) {
                 themes.append(ms).append(" ms: ").append(left).append(" | ");
@@ -332,7 +333,7 @@ public final class ViewModeSteps extends E2ESupport {
         }, p -> p.contains("method200("));
         Thread.sleep(800);
         snapshot(main(), "focus-mode.png");
-        caretAt(editor, "counter += value * 5;");
+        caretAt(editor, "public String method5("); // the line where the method begins is in it, too
         String moved = waitForValue(() -> onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.focus.FocusMode.probe(editor)),
                 p -> p.contains("method5("));
         onEdt(() -> {

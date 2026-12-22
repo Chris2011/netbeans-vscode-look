@@ -88,6 +88,30 @@ public final class PaletteSteps extends E2ESupport {
         return paletteFinds(Palette.Mode.FILES, "pom", "pom.xml"::equals);
     }
 
+    /** Ctrl+P without a query: the open files, below them those closed last, nothing else. */
+    public Boolean paletteOpenAndClosed() throws Exception {
+        org.openide.windows.TopComponent[] tabs = new org.openide.windows.TopComponent[2];
+        for (int i = 0; i < 2; i++) {
+            ViewModeSteps.open(TabSteps.file(i == 0 ? "PaletteOpen.txt" : "PaletteClosed.txt", "text\n"));
+            tabs[i] = onEdt(() -> org.openide.windows.TopComponent.getRegistry().getActivated());
+        }
+        onEdt(tabs[1]::close);
+        onEdt(() -> {
+            Palette.open(Palette.Mode.FILES);
+            return null;
+        });
+        String rows = waitForValue(() -> String.valueOf(paletteRows()), r -> r.contains("PaletteOpen.txt") && r.contains("PaletteClosed.txt"));
+        snapshot(onEdt(() -> javax.swing.SwingUtilities.getWindowAncestor(Palette.current().field)), "palette-files.png");
+        onEdt(() -> {
+            Palette.current().close();
+            return tabs[0].close();
+        });
+        if (!rows.matches("\\[\\[Open Editors\\], .*PaletteOpen\\.txt.*\\[Recently Closed\\], PaletteClosed\\.txt.*") || rows.contains("Recently Used")) {
+            throw new AssertionError(rows);
+        }
+        return true;
+    }
+
     public Boolean paletteJava() throws Exception {
         if (System.getProperty(E2EScenario.PROP + ".projects") == null) {
             return null;

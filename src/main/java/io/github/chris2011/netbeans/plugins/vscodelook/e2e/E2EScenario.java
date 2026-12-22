@@ -120,6 +120,7 @@ public final class E2EScenario {
         step("activity bar in main window", themeSteps::barInstalled);
         step("theme files installed", themeSteps::themeInstalled);
         if (second) {
+            step("theme: a theme of FlatLaf for the next start, there from its beginning", themeSteps::themeFromTheStart);
             step("explorer: Favorites lists NetBeans' favorites", sideBarSteps::favoritesShown);
             step("compact mode: from the start", viewModeSteps::compactStart);
             step("theme active after restart", themeSteps::themeActive);
@@ -137,7 +138,7 @@ public final class E2EScenario {
             step("window panes are rounded cards", themeSteps::roundedPanes);
             step("screenshot of the main window (dark)", () -> E2ESupport.snapshot("screenshot-dark.png"));
         } else {
-            step("settings: settings.json by category, settings page with category tree", themeSteps::settingsJson);
+            step("settings: settings.json by category, an options page for each", themeSteps::settingsJson);
             step("options: new dialog with every category and page, Tools > Options opens it", themeSteps::optionsDialog);
             step("options: picture and tree outline", themeSteps::optionsPicture);
             step("options: links and buttons of NetBeans open the new dialog at their page", themeSteps::optionsRedirected);
@@ -200,6 +201,7 @@ public final class E2EScenario {
             step("workspace colors: title bar and activity bar of a window", new TabSteps()::workspaceColors);
             step("compact mode: lower rows, and back", viewModeSteps::compact);
             step("theme: dark to light and back without a restart", viewModeSteps::themeSwitch);
+            step("theme: themes of FlatLaf from the options without a restart, and back", themeSteps::flatLafThemes);
             step("zoom: the whole IDE larger, and back", viewModeSteps::zoom);
             step("a document opens while projects load, without freezing the IDE (Markdown)", viewSteps::documentOpensWithoutFreezing);
             step("search: Replace All changes the file in the open project", viewSteps::replaceAll);
@@ -223,6 +225,7 @@ public final class E2EScenario {
             step("palette: search box in the title bar, Quick Search replaced, keys installed", paletteSteps::paletteEntry);
             step("palette: '>' finds commands (Open Project) and preferences", paletteSteps::paletteCommands);
             step("palette: Ctrl+P mode finds files (pom.xml)", paletteSteps::paletteFiles);
+            step("palette: Ctrl+P shows the open and the closed files", paletteSteps::paletteOpenAndClosed);
             step("palette: '#' finds a Java type from the index", paletteSteps::paletteJava);
             step("third-party plugin (Opened Files) contributed to the activity bar", sideBarSteps::contribution);
             step("compact menu: burger shown, menus hidden, burger holds all menus, option switches back", paletteSteps::burger);
@@ -235,6 +238,7 @@ public final class E2EScenario {
             step("terminal: open the repository in the integrated terminal, context actions registered", terminalSteps::terminalOpenIn);
             step("contrast: everything readable after dark and light (WCAG AA), nothing in the old theme", new ContrastSteps()::audit);
             step("compact mode: on for the next start", viewModeSteps::compactForNextStart);
+            step("theme: a theme of FlatLaf for the next start", themeSteps::themeForNextStart);
             if (System.getProperty(PROP + ".only", "").contains("perf")) {
                 step("perf: times of everyday actions", new PerfSteps()::run);
             }

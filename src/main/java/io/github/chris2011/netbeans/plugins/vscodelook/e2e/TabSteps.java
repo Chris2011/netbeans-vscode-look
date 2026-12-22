@@ -5,6 +5,7 @@ import io.github.chris2011.netbeans.plugins.vscodelook.navigator.NavigatorWindow
 import io.github.chris2011.netbeans.plugins.vscodelook.panel.Toasts;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
+import io.github.chris2011.netbeans.plugins.vscodelook.tabs.PinnedArea;
 import io.github.chris2011.netbeans.plugins.vscodelook.tabs.PinnedTabs;
 import io.github.chris2011.netbeans.plugins.vscodelook.tabs.UnsavedTabs;
 import io.github.chris2011.netbeans.plugins.vscodelook.theme.WorkspaceColors;
@@ -35,7 +36,7 @@ final class TabSteps extends E2ESupport {
         return WindowManager.getDefault().getMainWindow();
     }
 
-    private static FileObject file(String name, String text) throws Exception {
+    static FileObject file(String name, String text) throws Exception {
         File f = new File(new File(System.getProperty(E2EScenario.PROP)).getParentFile(), name);
         Files.writeString(f.toPath(), text);
         return FileUtil.toFileObject(FileUtil.normalizeFile(f));
@@ -136,11 +137,104 @@ final class TabSteps extends E2ESupport {
     public Boolean pinned() throws Exception {
         java.util.prefs.Preferences windows = org.openide.util.NbPreferences.root().node("org/netbeans/core/windows");
         String sort = windows.get("editor.sort.tabs", "None");
-        windows.put("editor.sort.tabs", "None"); // sorted tabs stay sorted, also the pinned ones
+        windows.put("editor.sort.tabs", "None");
+        onEdt(() -> { // the copied profile may have pinned ones
+            new java.util.ArrayList<>(TopComponent.getRegistry().getOpened()).forEach(tc -> PinnedTabs.set(tc, false));
+            return null;
+        });
         try {
-            return pinnedAtTheLeft();
+            pinnedAtTheLeft();
+            for (String by : new String[] {"FullFilePath", "FileName"}) {
+                windows.put("editor.sort.tabs", by);
+                pinnedSorted();
+                if (!by.equals(windows.get("editor.sort.tabs", ""))) {
+                    throw new AssertionError("NetBeans' option is " + windows.get("editor.sort.tabs", "") + ", was " + by);
+                }
+            }
+            return true;
         } finally {
             windows.put("editor.sort.tabs", sort);
+        }
+    }
+
+    /** The tabs of this test in their order, pinned ones with a star. */
+    private static String order(TopComponent tc) {
+        StringBuilder out = new StringBuilder();
+        boolean others = false;
+        for (TopComponent t : WindowManager.getDefault().getOpenedTopComponents(WindowManager.getDefault().findMode(tc))) {
+            DataObject d = t.getLookup().lookup(DataObject.class);
+            String name = d == null ? "" : d.getPrimaryFile().getName();
+            others |= !PinnedTabs.isPinned(t);
+            if (name.startsWith("Sorted")) {
+                out.append(name.substring(6)).append(PinnedTabs.isPinned(t) ? others ? "(not at the left)" : "*" : "").append(' ');
+            }
+        }
+        return out.toString().trim();
+    }
+
+    /** NetBeans sorts the tabs: the pinned ones among themselves, and the others. */
+    private void pinnedSorted() throws Exception {
+        java.util.Map<String, TopComponent> tabs = new java.util.TreeMap<>();
+        for (String name : new String[] {"D", "B", "A", "C"}) {
+            ViewModeSteps.open(file("Sorted" + name + ".txt", name + "\n"));
+            tabs.put(name, onEdt(TabSteps::active));
+        }
+        TopComponent any = tabs.get("A");
+        StringBuilder is = new StringBuilder(onEdt(() -> order(any)));
+        for (String name : new String[] {"D", "B"}) {
+            onEdt(() -> {
+                PinnedTabs.set(tabs.get(name), true);
+                return null;
+            });
+            is.append(" | ").append(waitForValue(() -> onEdt(() -> order(any)), t -> t.contains(name + "*")));
+        }
+        ViewModeSteps.open(file("SortedAa.txt", "Aa\n")); // NetBeans sorts all tabs again
+        TopComponent last = onEdt(TabSteps::active);
+        is.append(" | ").append(waitForValue(() -> onEdt(() -> order(any)), "B* D* A Aa C"::equals));
+        boolean active = onEdt(() -> last == active());
+        // their area is beside the others, stays when those are scrolled, and a click there does not scroll them
+        String area = waitForValue(() -> onEdt(() -> PinnedArea.probe(any)), "[SortedB, SortedD] at the left, without width 2"::equals);
+        onEdt(() -> {
+            PinnedArea.scrollToEnd(any);
+            return null;
+        });
+        int scrolled = onEdt(() -> PinnedArea.scrolled(any));
+        onEdt(() -> {
+            PinnedArea.press(any, 1);
+            return null;
+        });
+        boolean pressed = waitFor(() -> active() == tabs.get("D"));
+        Thread.sleep(500);
+        snapshot(main(), "tab-pinned-sorted.png");
+        int after = onEdt(() -> PinnedArea.scrolled(any));
+        onEdt(() -> {
+            PinnedArea.wheel(any, -0.05); // a touchpad: a few pixels, not a whole tab
+            return null;
+        });
+        int fine = after - onEdt(() -> PinnedArea.scrolled(any));
+        if (after > 0 && (fine < 1 || fine > 15)) {
+            throw new AssertionError("a small move of the touchpad scrolls the tabs by " + fine + " of " + after);
+        }
+        onEdt(last::close);
+        is.append(" | ").append(waitForValue(() -> onEdt(() -> order(any)), "B* D* A C"::equals));
+        for (String name : new String[] {"B", "D"}) {
+            onEdt(() -> {
+                PinnedTabs.set(tabs.get(name), false);
+                return null;
+            });
+            is.append(" | ").append(waitForValue(() -> onEdt(() -> order(any)), t -> !t.contains(name + "*")));
+        }
+        String gone = waitForValue(() -> onEdt(() -> PinnedArea.probe(any)), "[] hidden, without width 0"::equals);
+        onEdt(() -> {
+            tabs.values().forEach(TopComponent::close);
+            return null;
+        });
+        String expected = "A B C D | D* A B C | B* D* A C | B* D* A Aa C | B* D* A C | D* A B C | A B C D";
+        if (!expected.equals(is.toString()) || !active) {
+            throw new AssertionError("tabs " + is + ", expected " + expected + ", the opened one is active " + active);
+        }
+        if (!"[SortedB, SortedD] at the left, without width 2".equals(area) || !"[] hidden, without width 0".equals(gone) || !pressed || after != scrolled) {
+            throw new AssertionError("area " + area + ", without pinned tabs " + gone + ", a click selects " + pressed + ", scrolled " + scrolled + " then " + after);
         }
     }
 

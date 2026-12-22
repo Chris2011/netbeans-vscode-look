@@ -115,7 +115,84 @@ public final class ThemeSteps extends E2ESupport {
         return waitFor(io.github.chris2011.netbeans.plugins.vscodelook.titlebar.WindowTitle::isHidden);
     }
 
-    /** settings.json holds every category; the settings page builds its tree; the palette toggles a setting. */
+    private static String use(String theme) throws Exception {
+        onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.settings.SettingsRegistry.byKey(
+                    io.github.chris2011.netbeans.plugins.vscodelook.theme.ColorThemes.KEY).set(theme); // as Apply in the options
+            return null;
+        });
+        Thread.sleep(300);
+        waitFor(() -> !io.github.chris2011.netbeans.plugins.vscodelook.theme.ThemeSwitch.busy());
+        Thread.sleep(1500);
+        return onEdt(() -> {
+            Color panel = UIManager.getColor("Panel.background");
+            ActivityBar bar = ActivityBar.installed();
+            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(bar.getWidth(), bar.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
+            bar.paint(img.createGraphics());
+            java.awt.Window main = org.openide.windows.WindowManager.getDefault().getMainWindow();
+            javax.swing.JTree tree = find(main, javax.swing.JTree.class);
+            return String.format("%s dark=%s panel=%06X bar=%06X tree=%s", UIManager.getLookAndFeel().getName(), Colors.isDark(), panel.getRGB() & 0xFFFFFF,
+                    img.getRGB(2, bar.getHeight() / 2) & 0xFFFFFF, tree == null ? "none" : tree.getBackground().getRGB() == UIManager.getColor("Tree.background").getRGB());
+        });
+    }
+
+    public Boolean themeForNextStart() throws Exception {
+        return use("arc_theme_dark").startsWith("Arc Theme Dark ");
+    }
+
+    /** What {@link #themeForNextStart} chose in the start before; then VS Code's again, for the steps that follow. */
+    public Boolean themeFromTheStart() throws Exception {
+        String id = io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().get(
+                io.github.chris2011.netbeans.plugins.vscodelook.theme.ColorThemes.KEY, "");
+        if (id.isEmpty()) {
+            return null;
+        }
+        Thread.sleep(3000);
+        snapshot(org.openide.windows.WindowManager.getDefault().getMainWindow(), "flatlaf-start.png");
+        String is = onEdt(() -> UIManager.getLookAndFeel().getName() + String.format(" panel=%06X bar=%06X", UIManager.getColor("Panel.background").getRGB()
+                & 0xFFFFFF, UIManager.getColor("ActivityBar.background").getRGB() & 0xFFFFFF));
+        String after = use("");
+        if (!is.equals("Arc Theme Dark panel=383C4A bar=383C4A") || !after.contains("dark=true panel=181818 bar=181818")) {
+            throw new AssertionError(id + ": " + is + ", VS Code again: " + after);
+        }
+        return true;
+    }
+
+    /** Themes of FlatLaf, chosen in the options, without a restart; then VS Code's again. */
+    public Boolean flatLafThemes() throws Exception {
+        boolean dark = onEdt(Colors::isDark);
+        onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar.show("explorer", false); // a tree to look at
+            return null;
+        });
+        waitFor(() -> io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar.isShowing("explorer"));
+        String before = use("");
+        StringBuilder bad = new StringBuilder();
+        String[][] expected = {{"arc_theme_dark", "Arc Theme Dark dark=true panel=383C4A bar=383C4A tree=true"},
+            {"Cobalt_2", "Cobalt 2 dark=true panel=001B36 bar=001B36 tree=true"},
+            {"SolarizedLight", "Solarized Light dark=false panel=EEE8D5 bar=EEE8D5 tree=true"},
+            {"FlatLaf macOS Dark", "FlatLaf macOS Dark dark=true panel=1E1E1E bar=1E1E1E tree=true"}};
+        for (String[] e : expected) {
+            String is = use(e[0]);
+            snapshot(org.openide.windows.WindowManager.getDefault().getMainWindow(), "flatlaf-" + e[0].replace(' ', '-') + ".png");
+            if (!is.equals(e[1])) {
+                bad.append(is).append(", expected ").append(e[1]).append("; ");
+            }
+        }
+        String after = use("");
+        if (!after.equals(before) && dark) {
+            bad.append("VS Code again: ").append(after).append(", was ").append(before);
+        }
+        if (onEdt(Colors::isDark) != dark) {
+            switchTheme();
+        }
+        if (bad.length() > 0) {
+            throw new AssertionError(bad);
+        }
+        return true;
+    }
+
+    /** settings.json holds every category; the options dialog has a page for each below VS Code Look. */
     public Boolean settingsJson() throws Exception {
         String text = io.github.chris2011.netbeans.plugins.vscodelook.settings.JsonPreferences.get().file().asText("UTF-8");
         for (String c : io.github.chris2011.netbeans.plugins.vscodelook.settings.SettingsRegistry.CATEGORIES.keySet()) {
@@ -123,11 +200,8 @@ public final class ThemeSteps extends E2ESupport {
                 throw new AssertionError("category " + c + " missing in settings.json:\n" + text);
             }
         }
-        int nodes = onEdt(() -> {
-            io.github.chris2011.netbeans.plugins.vscodelook.options.SettingsPage page =
-                    new io.github.chris2011.netbeans.plugins.vscodelook.options.SettingsPage(java.util.Map.of(), () -> { });
-            return page.categoryCount();
-        });
+        int nodes = io.github.chris2011.netbeans.plugins.vscodelook.options.AllOptions.load(FileUtil.getConfigRoot()).stream()
+                .flatMap(c -> c.pages.stream()).filter(p -> p.path.equals("Appearance/VSCodeLook")).mapToInt(p -> p.pages.size()).sum();
         return nodes == io.github.chris2011.netbeans.plugins.vscodelook.settings.SettingsRegistry.CATEGORIES.size();
     }
 
@@ -143,7 +217,7 @@ public final class ThemeSteps extends E2ESupport {
                 pages += c.pages.size();
             }
             w.select("Appearance/VSCodeLook");
-            boolean opened = w.isShown("Appearance/VSCodeLook");
+            boolean opened = w.isShown("Appearance/VSCodeLook/sideBar"); // the first of its pages
             w.cancelAll();
             return names.size() + " categories, " + pages + " pages, VS Code Look opened=" + opened + " " + names;
         });
@@ -196,10 +270,7 @@ public final class ThemeSteps extends E2ESupport {
         try {
             for (io.github.chris2011.netbeans.plugins.vscodelook.options.AllOptions.Page c : w.categories()) {
                 java.util.List<String> paths = new java.util.ArrayList<>();
-                c.pages.forEach(p -> paths.add(p.path));
-                if (paths.isEmpty()) {
-                    paths.add(c.path);
-                }
+                leaves(c, paths);
                 for (String path : paths) {
                     current[0] = path;
                     onEdt(() -> {
@@ -227,6 +298,13 @@ public final class ThemeSteps extends E2ESupport {
             throw new AssertionError(pages + " pages; " + String.join(" | ", problems));
         }
         return true;
+    }
+
+    private static void leaves(io.github.chris2011.netbeans.plugins.vscodelook.options.AllOptions.Page page, java.util.List<String> paths) {
+        if (page.pages.isEmpty()) {
+            paths.add(page.path);
+        }
+        page.pages.forEach(p -> leaves(p, paths));
     }
 
     /** Links and buttons of NetBeans open the options with OptionsDisplayer: our dialog, at the wanted page. */

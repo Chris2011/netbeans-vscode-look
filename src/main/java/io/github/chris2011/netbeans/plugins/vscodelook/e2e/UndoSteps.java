@@ -15,7 +15,7 @@ import org.openide.loaders.DataObject;
 /** Undo of a delete (SPEC.md 2z): a notification gives a deleted file back; after its time it goes. */
 final class UndoSteps extends E2ESupport {
 
-    private static JComponent toast(String title) {
+    static JComponent toast(String title) {
         int i = Toasts.shown().indexOf(title);
         return i < 0 ? null : Toasts.components().get(i);
     }
@@ -33,7 +33,7 @@ final class UndoSteps extends E2ESupport {
     }
 
     /** As Delete in a tree of the side bar, without NetBeans' confirmation. */
-    private static void deleteInTree(FileObject fo) throws Exception {
+    static void deleteInTree(FileObject fo) throws Exception {
         org.openide.nodes.Node node = DataObject.find(fo).getNodeDelegate();
         onEdt(() -> {
             UndoDelete.wrap(new javax.swing.AbstractAction() {
