@@ -44,12 +44,12 @@ public final class ViewModeSteps extends E2ESupport {
         return WindowManager.getDefault().getMainWindow();
     }
 
-    private static FileObject java() {
+    static FileObject java() {
         String dirs = System.getProperty(E2EScenario.PROP + ".projects");
         return FileUtil.toFileObject(FileUtil.normalizeFile(new File(dirs.split(";")[1], "src/main/java/demo/PaletteProbe.java")));
     }
 
-    private static void open(FileObject fo) throws Exception {
+    static void open(FileObject fo) throws Exception {
         onEdt(() -> {
             main().toFront();
             DataObject.find(fo).getLookup().lookup(OpenCookie.class).open();
@@ -188,7 +188,7 @@ public final class ViewModeSteps extends E2ESupport {
     }
 
     /** A longer file outside of the projects. */
-    private static FileObject longJava() throws Exception {
+    static FileObject longJava() throws Exception {
         StringBuilder sb = new StringBuilder("package demo;\n\n/** For the outline. */\npublic class Outline {\n\n    private int counter;\n");
         for (int i = 0; i < 400; i++) {
             sb.append("\n    /** Number ").append(i).append(" */\n    public String method").append(i).append("(int value) {\n        counter += value * ")
@@ -233,6 +233,25 @@ public final class ViewModeSteps extends E2ESupport {
         });
     }
 
+    /** How far ten light touchpad events (a tenth of a notch each) scroll the editor, over the editor and over the outline. */
+    private static String touchpad() throws Exception {
+        return onEdt(() -> {
+            javax.swing.text.JTextComponent editor = org.netbeans.api.editor.EditorRegistry.lastFocusedComponent();
+            javax.swing.JViewport view = (javax.swing.JViewport) javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JViewport.class, editor);
+            StringBuilder out = new StringBuilder();
+            for (java.awt.Component over : new java.awt.Component[] {view.getParent(), outlineNow()}) {
+                view.setViewPosition(new java.awt.Point(0, 0));
+                for (int i = 0; i < 10; i++) {
+                    over.dispatchEvent(new java.awt.event.MouseWheelEvent(over, java.awt.event.MouseEvent.MOUSE_WHEEL, System.currentTimeMillis(),
+                            0, 20, 20, 0, 0, 0, false, java.awt.event.MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, 0, 0.1));
+                }
+                out.append(view.getViewPosition().y).append(' ');
+            }
+            view.setViewPosition(new java.awt.Point(0, 0));
+            return out.toString().trim();
+        });
+    }
+
     public Boolean outline() throws Exception {
         open(longJava());
         String probe = waitForValue(() -> onEdt(() -> {
@@ -247,6 +266,7 @@ public final class ViewModeSteps extends E2ESupport {
             return null;
         });
         snapshot(main(), "outline.png");
+        String touchpad = touchpad();
         StringBuilder themes = new StringBuilder();
         for (int i = 0; i < 2; i++) { // another theme: at once, without touching the editor
             switchTheme();
@@ -257,6 +277,11 @@ public final class ViewModeSteps extends E2ESupport {
             if (!left.isEmpty() || ms > 3000) {
                 themes.append(ms).append(" ms: ").append(left).append(" | ");
             }
+        }
+        String touchpadAfter = touchpad();
+        String[] way = touchpad.split(" ");
+        if (way[0].equals("0") || !way[0].equals(way[1]) || !touchpad.equals(touchpadAfter)) {
+            themes.append("touchpad over editor and outline: ").append(touchpad).append(", after the theme: ").append(touchpadAfter);
         }
         onEdt(() -> {
             Settings.prefs().putBoolean(EditorOutline.SHOWN, false);
@@ -276,7 +301,7 @@ public final class ViewModeSteps extends E2ESupport {
         return true;
     }
 
-    private static void caretAt(javax.swing.text.JTextComponent editor, String text) throws Exception {
+    static void caretAt(javax.swing.text.JTextComponent editor, String text) throws Exception {
         onEdt(() -> {
             int at = editor.getText().replace("\r\n", "\n").indexOf(text);
             editor.setCaretPosition(at);
@@ -298,8 +323,13 @@ public final class ViewModeSteps extends E2ESupport {
             Settings.prefs().putBoolean(io.github.chris2011.netbeans.plugins.vscodelook.focus.FocusMode.KEY, true);
             return null;
         });
-        String part = waitForValue(() -> onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.focus.FocusMode.probe(editor)),
-                p -> p.contains("method200("));
+        String part = waitForValue(() -> {
+            if (onEdt(editor::getCaretPosition) == 0) { // NetBeans sets it when the editor is ready, after ours
+                caretAt(editor, "counter += value * 200;");
+                Thread.sleep(300);
+            }
+            return onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.focus.FocusMode.probe(editor));
+        }, p -> p.contains("method200("));
         Thread.sleep(800);
         snapshot(main(), "focus-mode.png");
         caretAt(editor, "counter += value * 5;");

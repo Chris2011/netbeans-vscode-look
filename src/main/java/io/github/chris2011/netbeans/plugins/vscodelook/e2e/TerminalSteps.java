@@ -203,6 +203,7 @@ public final class TerminalSteps extends E2ESupport {
     public Boolean terminalLook() throws Exception {
         TerminalPanel panel = onEdt(TerminalPanel::get);
         onEdt(() -> {
+            panel.killAll(); // those of the step before: else the new one is not waited for, and starts after the killAll below
             panel.newTerminal(TerminalProfiles.preferred(), new java.io.File(System.getProperty("java.io.tmpdir")));
             return null;
         });

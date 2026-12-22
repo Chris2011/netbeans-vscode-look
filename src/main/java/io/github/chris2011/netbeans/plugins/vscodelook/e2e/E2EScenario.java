@@ -36,7 +36,38 @@ public final class E2EScenario {
     public static void runIfRequested() {
         String file = System.getProperty(PROP);
         if (file != null) {
+            java.util.logging.Logger.getLogger("").addHandler(new Exceptions(new File(file + ".exceptions.txt")));
             RequestProcessor.getDefault().post(() -> new E2EScenario(new File(file)).run(), 3000);
+        }
+    }
+
+    /** What the IDE reported as an exception, with where: its log is turned over by the next starts. */
+    private static final class Exceptions extends java.util.logging.Handler {
+        private final File out;
+
+        Exceptions(File out) {
+            this.out = out;
+            setLevel(java.util.logging.Level.WARNING);
+        }
+
+        @Override
+        public synchronized void publish(java.util.logging.LogRecord r) {
+            if (r.getThrown() != null && isLoggable(r)) {
+                try (java.io.PrintWriter w = new java.io.PrintWriter(new java.io.FileWriter(out, java.nio.charset.StandardCharsets.UTF_8, true))) {
+                    w.println(r.getLevel() + " " + r.getLoggerName());
+                    r.getThrown().printStackTrace(w);
+                } catch (java.io.IOException ex) {
+                    reportError(null, ex, java.util.logging.ErrorManager.WRITE_FAILURE);
+                }
+            }
+        }
+
+        @Override
+        public void flush() {
+        }
+
+        @Override
+        public void close() {
         }
     }
 
@@ -161,6 +192,12 @@ public final class E2EScenario {
             step("viewing modes: the same in a project window", viewModeSteps::projectWindowModes);
             step("editor outline: colors of the editor, preview, another theme, can be switched off", viewModeSteps::outline);
             step("focus mode: the method at the cursor keeps its colors", viewModeSteps::focusMode);
+            step("focus mode: a function in Go, a method in C#", new TabSteps()::focusEverywhere);
+            step("editor: code folding in a Java test file as in any other", new TabSteps()::folds);
+            step("editor tabs: pinned ones stay at the left and open", new TabSteps()::pinned);
+            step("editor tabs: a dot instead of the cross while not saved", new TabSteps()::unsaved);
+            step("floating navigator: NetBeans' members, filtered while typing", new TabSteps()::navigator);
+            step("workspace colors: title bar and activity bar of a window", new TabSteps()::workspaceColors);
             step("compact mode: lower rows, and back", viewModeSteps::compact);
             step("theme: dark to light and back without a restart", viewModeSteps::themeSwitch);
             step("zoom: the whole IDE larger, and back", viewModeSteps::zoom);
@@ -173,6 +210,7 @@ public final class E2EScenario {
             step("source control: the commit of the line behind it", viewSteps::lineBlame);
             step("source control: commit button in both themes", viewSteps::commitButtonColors);
             step("notifications: toasts at the bottom right, at most three, until closed", new ToastSteps()::toasts);
+            step("notifications: an exception is a toast", new TabSteps()::exceptionToast);
             step("language mode: a Markdown file as HTML without reopening it", new LanguageSteps()::languageMode);
             step("undo delete: a notification gives a deleted file back", new UndoSteps()::undoDelete);
             step("sticky scroll: the parents of the first row stay at the top of every tree", new StickySteps()::sticky);

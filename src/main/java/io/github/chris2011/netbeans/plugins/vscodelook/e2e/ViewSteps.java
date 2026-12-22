@@ -519,6 +519,35 @@ public final class ViewSteps extends E2ESupport {
         String text = waitForValue(() -> onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.scm.LineBlame.probe(editor)), t -> !t.isEmpty());
         Thread.sleep(800);
         snapshot(org.openide.windows.WindowManager.getDefault().getMainWindow(), "line-blame.png");
+        String order = onEdt(() -> { // the cursor at the end of the line stands before the text
+            editor.setCaretPosition(editor.getDocument().getDefaultRootElement().getElement(0).getEndOffset() - 1);
+            java.awt.Component note = io.github.chris2011.netbeans.plugins.vscodelook.scm.LineBlame.note(editor);
+            double caret = editor.modelToView2D(editor.getCaretPosition()).getX();
+            return note == null ? "no text" : note.getX() > caret && note.getX() < caret + 100 ? "" : "cursor " + caret + ", text " + note.getX();
+        });
+        onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.scm.LineBlame.hover(editor);
+            return null;
+        });
+        String card = waitForValue(() -> onEdt(() -> {
+            javax.swing.JComponent c = io.github.chris2011.netbeans.plugins.vscodelook.common.HoverCard.shown();
+            if (c == null || !"blame.card".equals(c.getName())) { // goes at once while the mouse is elsewhere
+                io.github.chris2011.netbeans.plugins.vscodelook.scm.LineBlame.hover(editor);
+                return "";
+            }
+            java.awt.image.BufferedImage i = new java.awt.image.BufferedImage(c.getWidth(), c.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D g = i.createGraphics();
+            c.printAll(g);
+            g.dispose();
+            javax.imageio.ImageIO.write(i, "png", new File(new File(System.getProperty(E2EScenario.PROP)).getParentFile(), "line-blame-card.png"));
+            StringBuilder out = new StringBuilder();
+            for (String n : new String[] {"author", "date", "message", "changed", "changes", "copy"}) {
+                java.awt.Component l = ToastSteps.named(c, "blame.card." + n);
+                out.append(l instanceof javax.swing.JLabel ? ((javax.swing.JLabel) l).getText() : "(no " + n + ")").append('|');
+            }
+            io.github.chris2011.netbeans.plugins.vscodelook.common.HoverCard.hide();
+            return out.toString();
+        }), t -> !t.isEmpty());
         onEdt(() -> {
             io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().putBoolean(io.github.chris2011.netbeans.plugins.vscodelook.scm.LineBlame.KEY, false);
             return null;
@@ -529,8 +558,9 @@ public final class ViewSteps extends E2ESupport {
             editor.setCaretPosition(0);
             return null;
         });
-        if (!text.matches(".+, (just now|\\d+ \\w+ ago) \u2022 .+") || !off.isEmpty()) {
-            throw new AssertionError("behind the line: [" + text + "], switched off: [" + off + "]");
+        if (!text.matches(".+, (just now|\\d+ \\w+ ago) \u2022 .+") || !off.isEmpty() || !order.isEmpty()
+                || !card.matches(".+ <.+>\\|.+ \\(.+\\)\\|.+\\|\\d+ files? changed.*\\|Open Changes [0-9a-f]{8}\\|Copy Commit ID\\|")) {
+            throw new AssertionError("behind the line: [" + text + "], switched off: [" + off + "], order: [" + order + "], card: [" + card + "]");
         }
         return true;
     }

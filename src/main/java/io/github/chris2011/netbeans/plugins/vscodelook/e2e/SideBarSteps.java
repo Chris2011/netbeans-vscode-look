@@ -477,7 +477,14 @@ public final class SideBarSteps extends E2ESupport {
             img[i] = new java.awt.image.BufferedImage(20, 20, java.awt.image.BufferedImage.TYPE_INT_ARGB);
             img[i].createGraphics().drawImage(new javax.swing.ImageIcon(i == 0 ? a : b).getImage(), 0, 0, null);
         }
-        return Arrays.equals(img[0].getRGB(0, 0, 20, 20, null, 0, 20), img[1].getRGB(0, 0, 20, 20, null, 0, 20));
+        for (int i = 0; i < 400; i++) { // a badge painted at another time differs by a shade at its edge; a missing one by much more
+            for (int shift = 0; shift < 32; shift += 8) {
+                if (Math.abs((img[0].getRGB(i % 20, i / 20) >> shift & 0xFF) - (img[1].getRGB(i % 20, i / 20) >> shift & 0xFF)) > 24) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**
