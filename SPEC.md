@@ -927,12 +927,16 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 ## 2za. Runde: Projektgruppen, Navigator als Bereich, Go to Symbol
 
 - [x] **Projektgruppen** (`groups/`, Abschnitt „Project Groups“ im Explorer): jede Gruppe mit Farbe und ihren Projekten, zuletzt
-  „Workspace“ mit den offenen Projekten ohne Gruppe. Ein Projekt darf in mehreren Gruppen sein; geschlossene bleiben darin und sind
+  „Workspace“ mit allen offenen Projekten des Fensters, auch denen in Gruppen. Er folgt dem Öffnen und Schließen, ist immer da
+  und nicht löschbar; keine Gruppe kann so heißen. Ein Projekt darf in mehreren Gruppen sein; geschlossene bleiben darin und sind
   blass. Mehrere Projekte wählen, Kontextmenü „Project Groups“: neue Gruppe daraus, oder ein Haken je Gruppe. Menü einer Gruppe:
-  alle öffnen, nur diese öffnen, in einem neuen Fenster öffnen, bearbeiten, löschen. Löschen schließt nichts; die Projekte
-  stehen danach unter „Workspace“.
+  Open Group (sie wird zum Workspace, die übrigen Projekte schließen; die Meldung „Workspace replaced“ holt mit „Restore“ den
+  letzten zurück), Add to Workspace, Open in New Window, Add Projects… (Projektauswahl, öffnet nichts), Edit, Duplicate, Delete.
+  Eine Kopie ist unabhängig. Löschen schließt nichts; die Entf-Taste fragt dasselbe wie das Menü. Ein neues Fenster für eine
+  Gruppe beginnt mit dem Explorer.
 - [x] **Dialog** (`GroupPanel`, Matisse) statt NetBeans' Dialog hinter File › Project Groups…: Name, Farbe, dazu der ganze
-  Workspace oder einzelne Projekte. NetBeans' eigene Gruppen haben keine öffentliche Schnittstelle; freie Gruppen werden einmal
+  Workspace, einzelne Projekte, über „Add Projects…“ auch nicht offene, oder keine (leere Gruppe). Name und Icon der Projekte wie im
+  Explorer. NetBeans' eigene Gruppen haben keine öffentliche Schnittstelle; freie Gruppen werden einmal
   übernommen, danach sind unsere davon getrennt (`projectGroups` in settings.json).
 - [x] **Leeres Projektfenster**: Knopf „New Window“ im Kopf von Projects, auch ohne offenes Projekt.
 - [x] **Workspace-Farben ab Werk an**; „No Color for the Main Window“ bzw. die Option `view.workspaceColorsMain` lässt das
