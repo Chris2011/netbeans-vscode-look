@@ -172,6 +172,84 @@ public final class PaletteSteps extends E2ESupport {
         }
     }
 
+    /** "File Edit ... | hidden ones", and how far the search box is from the middle of the window. */
+    private static String menus() {
+        javax.swing.JMenuBar bar = BurgerMenu.Mode.mainMenuBar();
+        StringBuilder shown = new StringBuilder();
+        StringBuilder hidden = new StringBuilder();
+        String off = "";
+        for (java.awt.Component c : bar.getComponents()) {
+            if (c instanceof BurgerMenu) {
+                shown.append(c.isVisible() ? "… " : "");
+            } else if (c instanceof javax.swing.JMenu) {
+                (c.isVisible() ? shown : hidden).append(((javax.swing.JMenu) c).getText()).append(' ');
+            } else if (c instanceof PaletteSearchBox) {
+                java.awt.Rectangle box = ((PaletteSearchBox) c).box();
+                java.awt.Window w = javax.swing.SwingUtilities.getWindowAncestor(c);
+                int middle = javax.swing.SwingUtilities.convertPoint(c, box.x + box.width / 2, 0, w).x;
+                off = Math.abs(middle - w.getWidth() / 2) + " px, " + box.width + " wide";
+            }
+        }
+        return shown + "| " + hidden + "| " + off;
+    }
+
+    /** As many menus as fit beside the search box, the others behind …; the box stays in the middle. */
+    public Boolean menuOverflow() throws Exception {
+        java.awt.Frame main = org.openide.windows.WindowManager.getDefault().getMainWindow();
+        int state = onEdt(main::getExtendedState);
+        java.awt.Rectangle bounds = onEdt(main::getBounds);
+        Settings.prefs().put(Settings.MENU, Settings.MENU_OVERFLOW);
+        try {
+            onEdt(() -> {
+                main.setExtendedState(java.awt.Frame.NORMAL);
+                main.setSize(1500, 900);
+                return null;
+            });
+            String wide = waitForValue(() -> onEdt(PaletteSteps::menus), t -> t.startsWith("File Edit") && t.contains("… |"));
+            Thread.sleep(500);
+            snapshot(main, "menu-overflow.png");
+            java.util.List<String> behind = onEdt(() -> {
+                BurgerMenu more = (BurgerMenu) java.util.Arrays.stream(BurgerMenu.Mode.mainMenuBar().getComponents())
+                        .filter(c -> c instanceof BurgerMenu).findFirst().orElseThrow();
+                more.doClick();
+                return java.util.Arrays.stream(more.getMenuComponents()).map(c -> ((javax.swing.JMenu) c).getText())
+                        .collect(java.util.stream.Collectors.toList());
+            });
+            Thread.sleep(500);
+            java.awt.Window popup = onEdt(() -> javax.swing.SwingUtilities.getWindowAncestor((javax.swing.JPopupMenu) java.util.Arrays.stream(
+                    javax.swing.MenuSelectionManager.defaultManager().getSelectedPath()).filter(javax.swing.JPopupMenu.class::isInstance)
+                    .findFirst().orElseThrow()));
+            snapshot(popup, "menu-overflow-open.png");
+            onEdt(() -> {
+                javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
+                return null;
+            });
+            String closed = waitForValue(() -> onEdt(PaletteSteps::menus), wide::equals);
+            onEdt(() -> {
+                main.setSize(1150, 900);
+                return null;
+            });
+            String narrow = waitForValue(() -> onEdt(PaletteSteps::menus), t -> t.startsWith("File") && t.indexOf('…') < wide.indexOf('…')
+                    && t.endsWith(wide.substring(wide.lastIndexOf(',')))); // after the layout
+            Thread.sleep(500);
+            snapshot(main, "menu-overflow-narrow.png");
+            // narrow: the buttons at the right push the box out of the middle, but the menus do not make it smaller
+            boolean middle = wide.matches("(?s).*\\| [0-2] px, .*") && narrow.endsWith(wide.substring(wide.lastIndexOf(',')));
+            if (!wide.contains("… |") || behind.isEmpty() || !wide.contains("| " + String.join(" ", behind) + " |") || !closed.equals(wide)
+                    || narrow.indexOf('…') >= wide.indexOf('…') || !middle) {
+                throw new AssertionError("wide [" + wide + "], behind the button " + behind + ", closed [" + closed + "], narrow [" + narrow + "]");
+            }
+            return true;
+        } finally {
+            Settings.prefs().remove(Settings.MENU);
+            onEdt(() -> {
+                main.setBounds(bounds);
+                main.setExtendedState(state);
+                return null;
+            });
+        }
+    }
+
     public Boolean paletteIcons() throws Exception {
         java.util.List<PaletteItem> files = new FileProvider().search("pom", 5, () -> false);
         if (files.isEmpty() || files.get(0).icon == null) {

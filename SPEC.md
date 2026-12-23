@@ -960,6 +960,16 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 - [x] **Farben nach dem Themenwechsel** (`LiveColors`): die Farben von Tabs und Speicheranzeige hängen jetzt an der Farbtabelle, nicht am
   Look and Feel. Das wird gesetzt, bevor seine Farben da sind; wer genau dann malte, behielt die alten.
 
+## 2zb. Runde: Menüleiste mit „…“
+
+- [x] **Menü der Titelleiste** ist eine Auswahl (`titleBar.menu`): `burger` (☰, Standard), `overflow` (Menüleiste mit
+  „…“) oder `full` (alle Menüs). Bei `overflow` stehen links so viele Menüs, wie neben das mittige Suchfeld in voller
+  Breite passen; die übrigen stehen in ihrer Reihenfolge hinter „…“. Passen alle, gibt es keinen Knopf; passt keins,
+  ist es ☰. Neu berechnet wird, wenn sich die Breite des Fensters ändert (`BurgerMenu.arrange`).
+- [x] Projekt-Fenster folgen derselben Einstellung. Ein altes `titleBar.burgerMenu: false` wird zu `full`.
+- [x] **Navigator ohne offene Datei**: `NullPointerException` behoben (`List.of().indexOf(null)`, `NavigatorViewTest`);
+  der Filter verträgt Knoten ohne Namen.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.

@@ -87,7 +87,8 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 - **Command palette**: Ctrl+P shows the open and the recently closed files; typing finds open files first, then those of the
   selected project, then all others, and a name as typed before one that only has its letters. Ctrl+Shift+P has the commands.
 - **Smooth scrolling of editor tabs** with a touchpad or wheel, when they have an option of *Document Tabs*.
-- **Burger menu** instead of the menu bar, integrated **terminal**.
+- **Menus** as you like: behind one ☰ button, as many as fit beside the search box with the others behind **…**, or all of
+  them (*Options › Appearance › VS Code Look › Title Bar*). Integrated **terminal**.
 - **Project windows**: open a project in its own window with activity bar, side bar, editors and a panel below with its
   own Output, Terminal and Notifications; drag their tabs to the right for a second panel. Without an open file it shows
   the same as the main window.

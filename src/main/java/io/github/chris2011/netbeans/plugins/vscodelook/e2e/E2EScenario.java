@@ -236,6 +236,7 @@ public final class E2EScenario {
             step("third-party plugin (Opened Files) contributed to the activity bar", sideBarSteps::contribution);
             step("compact menu: burger shown, menus hidden, burger holds all menus, option switches back", paletteSteps::burger);
             step("compact menu: the next item sits right after the burger", paletteSteps::burgerGap);
+            step("compact menu: as many menus as fit beside the search box, the others behind a button", paletteSteps::menuOverflow);
             step("palette shows icons for files and views, settings as toggles", paletteSteps::paletteIcons);
             step("terminal: real shell in the project folder, output on screen", terminalSteps::terminalShell);
             step("terminal: the card of a terminal shows PID, command line, environment and details", terminalSteps::terminalCard);

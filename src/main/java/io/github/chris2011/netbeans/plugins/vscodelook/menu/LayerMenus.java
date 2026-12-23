@@ -45,18 +45,6 @@ public final class LayerMenus {
     public interface OwnActions extends java.util.function.Function<FileObject, Action> {
     }
 
-    /** The menus of the menu bar (File, Edit, ...); the bar's other entries (buttons, search box) are not menus. */
-    public static List<JMenu> create(OwnActions own) {
-        List<JMenu> out = new ArrayList<>();
-        FileObject root = FileUtil.getConfigFile("Menu");
-        for (FileObject fo : children(root)) {
-            if (fo.isFolder()) {
-                out.add(menu(fo, own));
-            }
-        }
-        return out;
-    }
-
     public static List<FileObject> children(FileObject folder) {
         return folder == null ? List.of() : FileUtil.getOrder(Arrays.asList(folder.getChildren()), false);
     }
