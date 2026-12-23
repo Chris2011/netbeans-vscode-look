@@ -1,0 +1,61 @@
+name: NBM
+
+# Every push to main: builds the NBM as "gradlew :vscode-look:packageNbm" does locally and publishes it as a release.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write # the release
+
+concurrency:
+  group: nbm
+
+env:
+  NETBEANS_VERSION: '31' # some jars the module compiles against come from an installation
+  TZ: Europe/Berlin # the version is the build time: in line with local builds
+
+jobs:
+  nbm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # commits since the last release
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - uses: actions/cache@v6
+        id: netbeans
+        with:
+          path: ~/netbeans
+          key: netbeans-${{ env.NETBEANS_VERSION }}-platform-ide
+
+      - name: Download NetBeans
+        if: steps.netbeans.outputs.cache-hit != 'true'
+        run: |
+          zip="netbeans-$NETBEANS_VERSION-bin.zip"
+          url="https://archive.apache.org/dist/netbeans/netbeans/$NETBEANS_VERSION/$zip"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -O "$url" -O "$url.sha512"
+          sha512sum -c "$zip.sha512"
+          unzip -q "$zip" 'netbeans/platform/*' 'netbeans/ide/*' -d "$HOME"
+
+      - name: Build the NBM
+        run: sh standalone/gradlew -p standalone :vscode-look:packageNbm -PnetbeansInstallDir="$HOME/netbeans" --console=plain
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          nbm=$(ls build/nbm/*.nbm)
+          version=$(basename "$nbm" .nbm)
+          version=${version#vscode-look-}
+          last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          git log --no-merges --format='- %s (%h)' ${last:+"$last..HEAD"} > "$RUNNER_TEMP/notes.md"
+          gh release create "v$version" "$nbm" --target "$GITHUB_SHA" --title "VS Code Look $version" --notes-file "$RUNNER_TEMP/notes.md"
