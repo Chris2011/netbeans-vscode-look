@@ -892,8 +892,9 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   oder `end` (Ruby).
 
 - [x] **Workspace-Farben** (`WorkspaceColors`): Titelleiste und Activity Bar eines Fensters in einer Farbe. View › Workspace
-  Color…: zehn Farben, eigene, keine oder automatisch. Option „Workspace Colors“: nur gewählte (Standard) oder jedes Fenster
-  nach dem Projektnamen. Die Farbe wird so weit abgedunkelt bzw. aufgehellt, dass Text und Symbole lesbar bleiben (WCAG AA);
+  Color…: oben zwei Häkchen, die nichts miteinander zu tun haben: „Automatic for Every Window“ (Farbe nach dem Projektnamen,
+  an) und „No Color for the Main Window“ (aus); beide stehen auch in den Optionen. Darunter die Farbe dieses Fensters: Default,
+  keine, zehn Farben oder eine eigene. Unter der Maus zeigt das Fenster die Farbe schon, gewählt ist sie erst mit dem Klick. Die Farbe wird so weit abgedunkelt bzw. aufgehellt, dass Text und Symbole lesbar bleiben (WCAG AA);
   gemerkt je Projektordner.
 
 - [x] **Farbthemen von FlatLaf** (`ColorThemes`, `ThemeSwitch`): Option „Color Theme“ mit VS Code (Standard), den sechs Themen aus

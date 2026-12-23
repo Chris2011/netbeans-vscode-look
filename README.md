@@ -71,7 +71,7 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
   open in a window of its own.
 - **New window**: an empty project window (Ctrl+Shift+Alt+N, or the button in the header of Projects) to open projects in.
 - **Workspace colors** (*View › Workspace Color…*): title bar and activity bar of each window have a color of their own, by hand
-  or from the project; the main window can stay without one.
+  or from the project; the main window can stay without one. The window shows a color while the mouse is over it in the menu.
 - **Language mode** of an open file, as in VS Code: from the status bar, a Markdown file can be HTML without reopening it (name and MIME type shown);
   syntax colors and code completion follow at once, other files keep their own.
 - **Terminal card**: over a terminal's name, its process ID, command line and shell integration, with its environment and

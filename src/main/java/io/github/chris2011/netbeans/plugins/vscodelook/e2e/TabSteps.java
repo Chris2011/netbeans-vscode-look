@@ -453,6 +453,51 @@ final class TabSteps extends E2ESupport {
         });
     }
 
+    /** The two options are on and off by themselves, and a color is on the window while its item is armed. */
+    private static void menu(StringBuilder bad, String automatic) throws Exception {
+        onEdt(() -> {
+            WorkspaceColors.choose(ProjectScope.MAIN, null);
+            new io.github.chris2011.netbeans.plugins.vscodelook.theme.WorkspaceColorAction().actionPerformed(null);
+            return null;
+        });
+        waitForValue(() -> onEdt(TabSteps::colors), automatic::equals);
+        javax.swing.JPopupMenu menu = onEdt(() -> (javax.swing.JPopupMenu) javax.swing.MenuSelectionManager.defaultManager().getSelectedPath()[0]);
+        java.util.Map<String, javax.swing.JMenuItem> items = new java.util.HashMap<>();
+        onEdt(() -> {
+            for (java.awt.Component c : menu.getComponents()) {
+                if (c instanceof javax.swing.JMenuItem) {
+                    items.put(((javax.swing.JMenuItem) c).getText(), (javax.swing.JMenuItem) c);
+                }
+            }
+            items.get("Red").setArmed(true);
+            return null;
+        });
+        String red = onEdt(TabSteps::colors);
+        Thread.sleep(500);
+        snapshot(main(), "workspace-color-menu.png");
+        javax.swing.JMenuItem every = items.get("Automatic for Every Window");
+        javax.swing.JMenuItem noMain = items.get("No Color for the Main Window");
+        onEdt(() -> {
+            items.get("Red").setArmed(false);
+            if (!every.isSelected()) {
+                every.doClick(0);
+            }
+            noMain.doClick(0);
+            return null;
+        });
+        String both = waitForValue(() -> onEdt(TabSteps::colors), "null null"::equals);
+        if (red.equals(automatic) || !both.equals("null null") || !every.isSelected() || !noMain.isSelected()
+                || !"auto".equals(Settings.prefs().get(WorkspaceColors.KEY, "auto")) || Settings.prefs().getBoolean(WorkspaceColors.MAIN, true)) {
+            bad.append("menu: red ").append(red).append(", both options ").append(both).append(every.isSelected()).append(noMain.isSelected()).append("; ");
+        }
+        onEdt(() -> {
+            menu.setVisible(false);
+            Settings.prefs().remove(WorkspaceColors.MAIN);
+            return null;
+        });
+        waitForValue(() -> onEdt(TabSteps::colors), automatic::equals);
+    }
+
     public Boolean workspaceColors() throws Exception {
         org.netbeans.api.project.ui.OpenProjects.getDefault().open(new org.netbeans.api.project.Project[] {
             io.github.chris2011.netbeans.plugins.vscodelook.project.OpenProjectAction.findProject(projectB())}, false); // a color comes from a project
@@ -473,12 +518,14 @@ final class TabSteps extends E2ESupport {
                 }
                 switchTheme();
             }
+            menu(bad, automatic);
             main(false); // whatever its project
             none = waitForValue(() -> onEdt(TabSteps::colors), "null null"::equals);
         } finally {
             onEdt(() -> {
                 WorkspaceColors.choose(ProjectScope.MAIN, null);
                 Settings.prefs().remove(WorkspaceColors.MAIN);
+                Settings.prefs().remove(WorkspaceColors.KEY);
                 return null;
             });
         }

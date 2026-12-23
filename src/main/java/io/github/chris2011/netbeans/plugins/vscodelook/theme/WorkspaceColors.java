@@ -84,6 +84,15 @@ public final class WorkspaceColors {
         ProjectScope.windows().keySet().forEach(w -> paint(w, null));
     }
 
+    /** Shows {@code c} (null: none) on a window until {@link #endPreview()}, to see it before it is chosen. */
+    static void preview(Window w, Color c) {
+        paint(w, c);
+    }
+
+    static void endPreview() {
+        later();
+    }
+
     private static void later() {
         SwingUtilities.invokeLater(WorkspaceColors::apply);
     }
@@ -168,6 +177,11 @@ public final class WorkspaceColors {
         if (own != null) {
             return NONE.equals(own) ? null : Color.decode(own);
         }
+        return unchosen(scope);
+    }
+
+    /** The color of a window without a chosen one. */
+    static Color unchosen(ProjectScope scope) {
         String folder = folder(scope.mainProject());
         return automatic() && !folder.isEmpty() ? Color.decode(automatic(new File(folder).getName())) : null;
     }
