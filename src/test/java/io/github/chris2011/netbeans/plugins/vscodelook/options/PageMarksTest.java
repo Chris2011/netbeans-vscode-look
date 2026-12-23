@@ -11,6 +11,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
+import javax.swing.SwingUtilities;
 import org.junit.Test;
 
 /** The options search marks what a page shows of the query and opens the tab it is on. */
@@ -47,5 +48,26 @@ public class PageMarksTest {
         assertTrue("the tab with it is opened", tabs.getSelectedIndex() == 1);
         assertEquals("the tab found by its title is not framed, its label is", List.of("Line Wrap"), texts(marked));
         assertTrue("nothing for a blank query", marks.mark(page, " ").isEmpty());
+    }
+
+    @Test
+    public void theWheelOverAPaneWithNothingToScrollScrollsThePage() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JPanel tall = new JPanel();
+            tall.setPreferredSize(new java.awt.Dimension(100, 2000));
+            javax.swing.JScrollPane inner = new javax.swing.JScrollPane(tall);
+            javax.swing.JScrollPane page = new javax.swing.JScrollPane(inner);
+            page.getVerticalScrollBar().setUnitIncrement(16);
+            javax.swing.JLayer<javax.swing.JComponent> layer = new javax.swing.JLayer<>(page, new PageMarks());
+            layer.addNotify(); // a layer sees events only once it is displayable
+            layer.setSize(200, 300);
+            for (java.awt.Container c : new java.awt.Container[] {layer, page, page.getViewport(), inner, inner.getViewport()}) {
+                c.doLayout();
+            }
+            inner.dispatchEvent(new java.awt.event.MouseWheelEvent(inner, java.awt.event.MouseEvent.MOUSE_WHEEL, 0, 0, 10, 10, 0, false,
+                    java.awt.event.MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, 1));
+            layer.removeNotify();
+            assertTrue("scrolled", page.getVerticalScrollBar().getValue() > 0);
+        });
     }
 }

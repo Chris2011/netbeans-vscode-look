@@ -2,6 +2,7 @@ package io.github.chris2011.netbeans.plugins.vscodelook.options;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
 import java.awt.BasicStroke;
+import java.awt.AWTEvent;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
@@ -9,12 +10,15 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.event.MouseWheelEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JLayer;
+import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import javax.swing.border.Border;
@@ -131,6 +135,34 @@ final class PageMarks extends LayerUI<JComponent> {
             }
         }
         SwingUtilities.invokeLater(() -> c.scrollRectToVisible(new Rectangle(0, 0, c.getWidth(), c.getHeight())));
+    }
+
+    @Override
+    public void installUI(JComponent c) {
+        super.installUI(c);
+        ((JLayer<?>) c).setLayerEventMask(AWTEvent.MOUSE_WHEEL_EVENT_MASK);
+    }
+
+    @Override
+    public void uninstallUI(JComponent c) {
+        ((JLayer<?>) c).setLayerEventMask(0);
+        super.uninstallUI(c);
+    }
+
+    /** A scroll pane inside the page with nothing to scroll swallows the wheel: the page around it gets it. */
+    @Override
+    protected void processMouseWheelEvent(MouseWheelEvent e, JLayer<? extends JComponent> layer) {
+        if (e.getComponent() instanceof JScrollPane && e.getComponent() != layer.getView()) {
+            JScrollPane inner = (JScrollPane) e.getComponent();
+            Container outer = SwingUtilities.getAncestorOfClass(JScrollPane.class, inner);
+            if (outer != null && !inner.getVerticalScrollBar().isVisible() && !inner.getHorizontalScrollBar().isVisible()) {
+                java.awt.Point p = SwingUtilities.convertPoint(inner, e.getPoint(), outer);
+                outer.dispatchEvent(new MouseWheelEvent(outer, e.getID(), e.getWhen(), e.getModifiersEx(), p.x, p.y, e.getXOnScreen(),
+                        e.getYOnScreen(), e.getClickCount(), false, e.getScrollType(), e.getScrollAmount(), e.getWheelRotation(),
+                        e.getPreciseWheelRotation()));
+                e.consume();
+            }
+        }
     }
 
     @Override
