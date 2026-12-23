@@ -120,7 +120,12 @@ Elemente
 ### 2.3b Abschnitte verschieben (wie VS Code Views)
 - [x] Kopfzeile eines Abschnitts per Drag & Drop **hoch oder runter** im Bereich ziehen; blaue Einfügelinie zeigt die Stelle.
 - [x] In einen **anderen Bereich** ziehen: über dem Icon in der Activity Bar kurz halten (600 ms) öffnet den Bereich,
-  dann an die gewünschte Stelle fallen lassen. Fallen lassen direkt auf dem Icon hängt ihn dort ans Ende.
+  dann an die gewünschte Stelle fallen lassen. Fallen lassen direkt auf dem Icon (Rahmen) hängt ihn dort ans Ende.
+- [x] **Zwischen zwei Icons**, vor das erste oder ans Ende (oberes oder unteres Viertel eines Icons, Einfügelinie): er wird dort
+  ein eigener Bereich. Ist er schon allein in einem, wandert dessen Icon. Ein Abschnitt allein behält seine Kopfzeile, sonst
+  gäbe es nichts zum Ziehen; einklappen lässt er sich dann nicht. Die Reihenfolge steht nach Schlüssel in `itemOrder` (früher
+  nach Icon, das sich mehrere teilen können).
+- [x] Rechtsklick (welche Icons) geht auf der ganzen Leiste, auch neben den Icons.
 - [x] Verschiebbar: Projects, Files, Favorites, Services und Abschnitte anderer Plugins (`VSCodeLook/ExplorerSections`).
   Jeder hat einen Heimat-Bereich; die Anordnung steht je Bereich unter `sections.<view>`. Ein Abschnitt ohne Eintrag
   (neu oder neues Plugin) erscheint in seiner Heimat. Der Inhalt (Baum) wird beim Verschieben weiterverwendet.
