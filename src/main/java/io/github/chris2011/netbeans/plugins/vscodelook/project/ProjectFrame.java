@@ -248,9 +248,9 @@ final class ProjectFrame implements ActivityHost {
     }
 
     private final JMenuBar menuBar = new JMenuBar();
-    /** The compact-menu option changed: this window follows the main window. */
+    /** The menu option changed: this window follows the main window. */
     private final java.util.prefs.PreferenceChangeListener burgerOption = e -> {
-        if (io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.BURGER_MENU.equals(e.getKey())) {
+        if (io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.MENU.equals(e.getKey())) {
             SwingUtilities.invokeLater(this::buildMenuBar);
         }
     };
@@ -450,6 +450,7 @@ final class ProjectFrame implements ActivityHost {
                 }
             }
         }
+        burger.restore();
         // the main window's menus, in the same order, and its File menu (NetBeans builds a menu when its popup is asked)
         java.util.List<String> mainNames = new java.util.ArrayList<>();
         java.util.List<String> mainFile = java.util.List.of();

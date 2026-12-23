@@ -38,7 +38,7 @@ public class JsonPreferencesTest {
         assertEquals("true", back.get(Settings.MULTIPLE_VIEWS));
         assertEquals("PowerShell", back.get("terminal.defaultProfile"));
         assertEquals("false", back.get("expanded.explorer.files"));
-        assertEquals("true", back.get(Settings.BURGER_MENU)); // defaults are written out, too
+        assertEquals("burger", back.get(Settings.MENU)); // defaults are written out, too
     }
 
     @Test
@@ -56,14 +56,14 @@ public class JsonPreferencesTest {
     public void editingTheFileByHandReachesListeners() throws Exception {
         CountDownLatch changed = new CountDownLatch(1);
         PreferenceChangeListener l = e -> {
-            if (Settings.BURGER_MENU.equals(e.getKey()) && "false".equals(e.getNewValue())) {
+            if (Settings.MENU.equals(e.getKey()) && "full".equals(e.getNewValue())) {
                 changed.countDown();
             }
         };
         Settings.prefs().addPreferenceChangeListener(l);
         try {
             FileObject f = JsonPreferences.get().file();
-            String text = f.asText("UTF-8").replace("\"burgerMenu\": true", "\"burgerMenu\": false");
+            String text = f.asText("UTF-8").replace("\"menu\": \"burger\"", "\"menu\": \"full\"");
             FileLock lock = f.lock();
             try (OutputStream out = f.getOutputStream(lock)) {
                 out.write(text.getBytes(StandardCharsets.UTF_8));
@@ -71,10 +71,18 @@ public class JsonPreferencesTest {
                 lock.releaseLock();
             }
             assertTrue("listener told", changed.await(5, TimeUnit.SECONDS));
-            assertFalse(Settings.burgerMenu());
+            assertEquals(Settings.MENU_FULL, Settings.menu());
         } finally {
             Settings.prefs().removePreferenceChangeListener(l);
         }
+    }
+
+    @Test
+    public void theOldOptionOfTheMenuIsTakenOver() throws Exception {
+        assertEquals("full", JsonPreferences.parse("{\"titleBar\": {\"burgerMenu\": false}}").get(Settings.MENU));
+        Map<String, String> burger = JsonPreferences.parse("{\"titleBar\": {\"burgerMenu\": true}}");
+        assertTrue(burger.toString(), burger.isEmpty());
+        assertEquals("overflow", JsonPreferences.parse("{\"titleBar\": {\"burgerMenu\": false, \"menu\": \"overflow\"}}").get(Settings.MENU));
     }
 
     @Test

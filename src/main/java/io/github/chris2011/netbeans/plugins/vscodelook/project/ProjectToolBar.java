@@ -13,7 +13,6 @@ import javax.swing.Action;
 import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComponent;
-import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JPanel;
 import javax.swing.JSeparator;
@@ -94,18 +93,14 @@ final class ProjectToolBar {
     /**
      * The menu bar of a project window, 1:1 as the main window's: the entries of the layer's {@code Menu/} folder in
      * their order, each made anew (menus, the burger, the search box, what other plugins put there, e.g. a run button),
-     * with the compact-menu option as there: the burger with all menus, or the menus themselves.
+     * with the menu option as there ({@link BurgerMenu#arrange}).
      */
     static void fillMenuBar(JMenuBar bar, io.github.chris2011.netbeans.plugins.vscodelook.menu.LayerMenus.OwnActions own) {
-        boolean compact = io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.burgerMenu();
-        BurgerMenu burger = BurgerMenu.ofOwnMenus(own);
-        burger.setVisible(compact);
+        BurgerMenu burger = new BurgerMenu();
         boolean placed = false;
         for (FileObject fo : io.github.chris2011.netbeans.plugins.vscodelook.menu.LayerMenus.children(FileUtil.getConfigFile("Menu"))) {
             if (fo.isFolder()) {
-                JMenu m = io.github.chris2011.netbeans.plugins.vscodelook.menu.LayerMenus.menu(fo, own);
-                m.setVisible(!compact);
-                bar.add(m);
+                bar.add(io.github.chris2011.netbeans.plugins.vscodelook.menu.LayerMenus.menu(fo, own));
                 continue;
             }
             try {
@@ -126,10 +121,8 @@ final class ProjectToolBar {
                 Component c = o instanceof Presenter.Toolbar ? ((Presenter.Toolbar) o).getToolbarPresenter()
                         : o instanceof Presenter.Menu ? ((Presenter.Menu) o).getMenuPresenter()
                         : o instanceof Component ? (Component) o : null;
-                if (c instanceof Box.Filler) { // NetBeans' spacer before the quick search; next to the burger nothing
-                    if (!compact) {
-                        bar.add(Box.createHorizontalGlue());
-                    }
+                if (c instanceof Box.Filler) { // NetBeans' spacer before the quick search
+                    bar.add(Box.createHorizontalGlue());
                 } else if (c != null && c.getParent() == null) {
                     bar.add(c);
                 }
@@ -140,6 +133,7 @@ final class ProjectToolBar {
         if (!placed) {
             bar.add(burger, 0);
         }
+        BurgerMenu.arrange(bar);
     }
 
     private static Component button(Action a) {

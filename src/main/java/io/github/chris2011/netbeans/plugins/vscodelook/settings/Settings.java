@@ -12,7 +12,11 @@ public final class Settings {
     public static final String HIDDEN_ITEMS = "hiddenItems";
     public static final String KEYS_VSCODE = "keysVsCode";
     public static final String KEYS_SHIFT_SHIFT = "keysShiftShift";
-    public static final String BURGER_MENU = "burgerMenu";
+    /** How the title bar shows the menus: {@link #MENU_BURGER}, {@link #MENU_OVERFLOW} or {@link #MENU_FULL}. */
+    public static final String MENU = "menu";
+    public static final String MENU_BURGER = "burger";
+    public static final String MENU_OVERFLOW = "overflow";
+    public static final String MENU_FULL = "full";
 
     private Settings() {
     }
@@ -32,9 +36,9 @@ public final class Settings {
         return prefs().getBoolean(KEYS_SHIFT_SHIFT, true);
     }
 
-    /** The menus sit behind one burger button (VS Code's compact menu); on by default. */
-    public static boolean burgerMenu() {
-        return prefs().getBoolean(BURGER_MENU, true);
+    /** One of the MENU_ values; all menus behind one burger button (VS Code's compact menu) by default. */
+    public static String menu() {
+        return prefs().get(MENU, MENU_BURGER);
     }
 
     public static boolean multipleViews() {

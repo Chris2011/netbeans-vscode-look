@@ -1,13 +1,20 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.menu;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.common.ActivityIcons;
+import io.github.chris2011.netbeans.plugins.vscodelook.palette.PaletteSearchBox;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
+import io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom;
 
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Frame;
+import java.awt.Window;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.ContainerAdapter;
 import java.awt.event.ContainerEvent;
 import java.util.prefs.PreferenceChangeListener;
+import javax.swing.Box;
 import javax.swing.JFrame;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
@@ -17,33 +24,16 @@ import javax.swing.event.MenuListener;
 import org.openide.windows.WindowManager;
 
 /**
- * VS Code's compact menu (SPEC.md 2b): one ☰ button at the left of the title bar that holds all menus.
- * Registered in the Menu folder of the layer. With the option on (default) the normal menus are hidden;
- * while the button is open it shows the menu bar's own (hidden) menus and puts them back when it closes.
- * A second MenuBar over the Menu folder must not be built: the layer's {@code .instance} components (this button,
- * the search box) are shared and would move into it, out of the title bar.
+ * The button of the title bar for the menus that are not in it (SPEC.md 2b): all of them behind ☰ (VS Code's compact
+ * menu, the default), or those that do not fit beside the search box behind …; see {@link #arrange}. Registered in the
+ * Menu folder of the layer; a project window has one of its own. While it is open it shows the bar's own (hidden) menus
+ * and puts them back when it closes. A second MenuBar over the Menu folder must not be built: the layer's
+ * {@code .instance} components (this button, the search box) are shared and would move into it, out of the title bar.
  */
 public final class BurgerMenu extends JMenu {
 
-    /** A window of its own (project window): menus made from the layer ({@link LayerMenus}), nothing borrowed. */
-    private final boolean own;
-    private final LayerMenus.OwnActions override;
-
     public BurgerMenu() {
-        this(false, null);
-    }
-
-    /** The burger of a project window, with menus of its own; {@code override} gives the window's own actions. */
-    public static BurgerMenu ofOwnMenus(LayerMenus.OwnActions override) {
-        return new BurgerMenu(true, override);
-    }
-
-    private BurgerMenu(boolean own, LayerMenus.OwnActions override) {
-        this.own = own;
-        this.override = override;
-        setIcon(ActivityIcons.text("menu", 20));
-        setToolTipText("Application Menu");
-        setVisible(Settings.burgerMenu());
+        look(false);
         addMenuListener(new MenuListener() {
             @Override
             public void menuSelected(MenuEvent e) {
@@ -62,30 +52,29 @@ public final class BurgerMenu extends JMenu {
         });
     }
 
+    private void look(boolean more) {
+        setIcon(ActivityIcons.text(more ? "more" : "menu", 20));
+        setToolTipText(more ? "More Menus" : "Application Menu");
+        getAccessibleContext().setAccessibleName(getToolTipText());
+    }
+
     /** Menus borrowed from the menu bar while this button is open. */
     private final java.util.List<JMenu> borrowed = new java.util.ArrayList<>();
 
-    /** The menu bar whose menus this button shows: the main window's, else the bar it sits in (tests). */
-    private JMenuBar source() {
-        JMenuBar main = Mode.mainMenuBar();
-        return main != null ? main : getParent() instanceof JMenuBar ? (JMenuBar) getParent() : null;
+    private JMenuBar bar() {
+        return getParent() instanceof JMenuBar ? (JMenuBar) getParent() : null;
     }
 
-    /** Moves the menu bar's menus (NetBeans' lazy menus) into this button. */
+    /** Moves the menu bar's hidden menus into this button. */
     public void fill() {
-        if (own) {
-            removeAll();
-            LayerMenus.create(override).forEach(this::add);
-            return;
-        }
         restore();
-        JMenuBar bar = source();
+        JMenuBar bar = bar();
         if (bar == null) {
             return;
         }
-        for (Component c : bar.getComponents()) {
-            if (c instanceof JMenu && !(c instanceof BurgerMenu)) {
-                borrowed.add((JMenu) c);
+        for (JMenu m : menus(bar)) {
+            if (!m.isVisible()) {
+                borrowed.add(m);
             }
         }
         for (JMenu m : borrowed) {
@@ -95,38 +84,157 @@ public final class BurgerMenu extends JMenu {
         }
     }
 
-    /** Puts the borrowed menus back behind this button, hidden again by the compact mode. */
+    /** Puts the borrowed menus back behind this button, hidden again. */
     public void restore() {
         if (borrowed.isEmpty()) {
             return;
         }
         removeAll();
-        JMenuBar bar = source();
+        JMenuBar bar = bar();
+        java.util.List<JMenu> back = new java.util.ArrayList<>(borrowed);
+        borrowed.clear();
         if (bar != null) {
-            boolean rebuilt = java.util.Arrays.stream(bar.getComponents())
-                    .anyMatch(c -> c instanceof JMenu && !(c instanceof BurgerMenu)); // the Menu folder changed meanwhile
-            if (!rebuilt) {
-                int at = 0; // behind the bar's own burger
-                for (int i = 0; i < bar.getComponentCount(); i++) {
-                    if (bar.getComponent(i) instanceof BurgerMenu) {
-                        at = i + 1;
-                    }
-                }
-                for (JMenu m : borrowed) {
-                    m.setVisible(!Settings.burgerMenu());
+            java.util.Set<String> there = new java.util.HashSet<>();
+            menus(bar).forEach(m -> there.add(m.getText()));
+            if (back.stream().noneMatch(m -> there.contains(m.getText()))) { // else the Menu folder changed meanwhile
+                int at = bar.getComponentIndex(this) + 1;
+                for (JMenu m : back) {
+                    m.setVisible(false);
                     bar.add(m, at++);
                 }
-                bar.revalidate();
             }
+            arrange(bar);
         }
-        borrowed.clear();
     }
 
     int borrowedCount() {
         return borrowed.size();
     }
 
-    // ---- switching between the compact menu and the normal menu bar ---------------------------------
+    // ---- which menus the bar shows ------------------------------------------------------------------------
+
+    /** Client property: the original shape of a spacer shrunk by {@link #arrange}. */
+    private static final String SHAPE = "vscodelook.spacerShape";
+
+    private static java.util.List<JMenu> menus(JMenuBar bar) {
+        java.util.List<JMenu> out = new java.util.ArrayList<>();
+        for (Component c : bar.getComponents()) {
+            if (c instanceof JMenu && !(c instanceof BurgerMenu)) {
+                out.add((JMenu) c);
+            }
+        }
+        return out;
+    }
+
+    /** Shows the menus of a title bar as the option says. */
+    public static void arrange(JMenuBar bar) {
+        arrange(bar, Settings.menu());
+    }
+
+    static void arrange(JMenuBar bar, String style) {
+        BurgerMenu button = null;
+        for (Component c : bar.getComponents()) {
+            if (c instanceof BurgerMenu) {
+                button = (BurgerMenu) c;
+            } else if (c instanceof PaletteSearchBox) {
+                c.removeComponentListener(RESIZED);
+                c.addComponentListener(RESIZED);
+            } else if (c instanceof Box.Filler) {
+                space((Box.Filler) c, Settings.MENU_FULL.equals(style));
+            }
+        }
+        if (button == null || !button.borrowed.isEmpty()) {
+            return; // open: again when it closes
+        }
+        java.util.List<JMenu> menus = menus(bar);
+        int shown = Settings.MENU_FULL.equals(style) ? menus.size()
+                : Settings.MENU_OVERFLOW.equals(style) ? fitting(bar, button, menus) : 0;
+        for (int i = 0; i < menus.size(); i++) {
+            menus.get(i).setVisible(i < shown);
+        }
+        boolean needed = shown < menus.size() || Settings.MENU_BURGER.equals(style);
+        button.setVisible(needed);
+        if (needed) {
+            button.look(shown > 0);
+        }
+        if (shown < menus.size()) { // between the last shown and the first hidden one
+            int at = bar.getComponentIndex(button);
+            int first = bar.getComponentIndex(menus.get(shown));
+            if (shown == 0 ? at > first : at != first - 1) {
+                bar.remove(button);
+                bar.add(button, bar.getComponentIndex(menus.get(shown)));
+            }
+        }
+        bar.revalidate();
+        bar.repaint();
+    }
+
+    /**
+     * How many menus fit, with the button for the others, at the left of the search box: it keeps its width and the middle
+     * of the window, or as near to it as what is at its right allows.
+     */
+    private static int fitting(JMenuBar bar, BurgerMenu button, java.util.List<JMenu> menus) {
+        int used = bar.getInsets().left;
+        int right = bar.getInsets().right;
+        boolean box = false;
+        for (Component c : bar.getComponents()) {
+            if (c instanceof PaletteSearchBox) {
+                box = true;
+            } else if (c.isVisible() && !(c instanceof JMenu) && !(c instanceof Box.Filler)) { // also of other plugins
+                int width = c.getPreferredSize().width;
+                used += box ? 0 : width;
+                right += box ? width : 0;
+            }
+        }
+        int end = bar.getWidth() - right;
+        if (box) {
+            Window window = SwingUtilities.getWindowAncestor(bar);
+            int middle = window == null ? bar.getWidth() / 2
+                    : SwingUtilities.convertPoint(window, window.getWidth() / 2, 0, bar).x;
+            int width = PaletteSearchBox.boxWidth();
+            end = Math.min(end - width, middle - width / 2) - Zoom.scale(8);
+        }
+        int all = used;
+        for (JMenu m : menus) {
+            all += m.getPreferredSize().width;
+        }
+        if (all <= end) {
+            return menus.size();
+        }
+        used += button.getPreferredSize().width;
+        int n = 0;
+        while (n < menus.size() && (used += menus.get(n).getPreferredSize().width) <= end) {
+            n++;
+        }
+        return n;
+    }
+
+    /**
+     * NetBeans' Menu/Spacer (glue before the quick search) is there for all menus only. FlatLaf's menu bar layout sizes
+     * glue even when hidden: shrunk to nothing, its shape restored after.
+     */
+    private static void space(Box.Filler f, boolean wanted) {
+        Dimension[] shape = (Dimension[]) f.getClientProperty(SHAPE);
+        if (!wanted && shape == null) {
+            f.putClientProperty(SHAPE, new Dimension[] {f.getMinimumSize(), f.getPreferredSize(), f.getMaximumSize()});
+            Dimension none = new Dimension(0, 0);
+            f.changeShape(none, none, none);
+        } else if (wanted && shape != null) {
+            f.changeShape(shape[0], shape[1], shape[2]);
+            f.putClientProperty(SHAPE, null);
+        }
+        f.setVisible(wanted);
+    }
+
+    /** On the search box, which has the free width: the window or something beside the menus has another width. */
+    private static final ComponentAdapter RESIZED = new ComponentAdapter() {
+        @Override
+        public void componentResized(ComponentEvent e) {
+            if (e.getComponent().getParent() instanceof JMenuBar) {
+                arrange((JMenuBar) e.getComponent().getParent());
+            }
+        }
+    };
 
     private static final ContainerAdapter REAPPLY = new ContainerAdapter() {
         @Override
@@ -135,7 +243,7 @@ public final class BurgerMenu extends JMenu {
         }
     };
     private static final PreferenceChangeListener PREF = e -> {
-        if (Settings.BURGER_MENU.equals(e.getKey())) {
+        if (Settings.MENU.equals(e.getKey())) {
             SwingUtilities.invokeLater(Mode::apply);
         }
     };
@@ -169,46 +277,18 @@ public final class BurgerMenu extends JMenu {
             }
             if (bar != null) {
                 bar.removeContainerListener(REAPPLY);
-                apply(bar, false);
+                arrange(bar, Settings.MENU_FULL);
+                for (Component c : bar.getComponents()) {
+                    c.removeComponentListener(RESIZED);
+                }
             }
         }
 
         static void apply() {
             JMenuBar bar = mainMenuBar();
             if (bar != null) {
-                apply(bar, Settings.burgerMenu());
+                arrange(bar);
             }
-        }
-
-        /** Burger visible and normal menus hidden, or the other way round. */
-        /** Client property: the original shape of a spacer shrunk by the compact menu. */
-        private static final String SHAPE = "vscodelook.spacerShape";
-
-        static void apply(JMenuBar bar, boolean burger) {
-            for (Component c : bar.getComponents()) {
-                if (c instanceof BurgerMenu) {
-                    c.setVisible(burger);
-                } else if (c instanceof JMenu) {
-                    c.setVisible(!burger);
-                } else if (c instanceof javax.swing.Box.Filler) {
-                    // NetBeans' Menu/Spacer (glue before the quick search): next to the burger it is just a gap.
-                    // FlatLaf's menu bar layout sizes glue even when hidden: shrink it to nothing, restore its shape after
-                    javax.swing.Box.Filler f = (javax.swing.Box.Filler) c;
-                    java.awt.Dimension[] shape = (java.awt.Dimension[]) f.getClientProperty(SHAPE);
-                    if (burger && shape == null) {
-                        f.putClientProperty(SHAPE, new java.awt.Dimension[] {f.getMinimumSize(), f.getPreferredSize(),
-                                f.getMaximumSize()});
-                        java.awt.Dimension none = new java.awt.Dimension(0, 0);
-                        f.changeShape(none, none, none);
-                    } else if (!burger && shape != null) {
-                        f.changeShape(shape[0], shape[1], shape[2]);
-                        f.putClientProperty(SHAPE, null);
-                    }
-                    c.setVisible(!burger);
-                }
-            }
-            bar.revalidate();
-            bar.repaint();
         }
 
         public static JMenuBar mainMenuBar() {

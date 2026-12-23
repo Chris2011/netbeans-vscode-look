@@ -70,8 +70,9 @@ public final class SettingsRegistry {
                 "Which commits the graph shows.", "auto", "Current and Remote Branch", "all", "All Branches");
         add(new SettingDef("sourceControl", "installedGit", "scm.installedGit", SettingDef.Type.BOOLEAN, "true", "Installed Git",
                 "Changes are read with the installed git: much faster in large repositories. Off: NetBeans' Git library.", null));
-        bool("titleBar", Settings.BURGER_MENU, true, "Compact Menu",
-                "All menus behind one ☰ button at the left of the title bar.");
+        choice("titleBar", "menu", Settings.MENU, Settings.MENU_BURGER, "Menu",
+                "How the title bar shows the menus. With …, as many as fit beside the search box, the others behind the button.",
+                Settings.MENU_BURGER, "☰ Button", Settings.MENU_OVERFLOW, "Menu Bar with …", Settings.MENU_FULL, "All Menus");
         bool("keyboard", Settings.KEYS_VSCODE, true, "Palette Keys",
                 "Ctrl+P (files), Ctrl+Shift+P (commands) and Ctrl+I (everywhere) open the palette.");
         bool("keyboard", Settings.KEYS_SHIFT_SHIFT, true, "Shift Shift",

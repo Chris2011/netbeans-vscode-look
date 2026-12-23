@@ -147,6 +147,9 @@ public final class JsonPreferences extends AbstractPreferences {
                 out.put(key, String.valueOf(item.getValue()));
             }
         }
+        if ("false".equals(out.remove("titleBar.burgerMenu"))) { // until 2026-12: only the burger or all menus
+            out.putIfAbsent(Settings.MENU, Settings.MENU_FULL);
+        }
         return out;
     }
 

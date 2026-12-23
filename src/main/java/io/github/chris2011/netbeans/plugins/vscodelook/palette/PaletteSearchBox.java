@@ -73,9 +73,14 @@ public final class PaletteSearchBox extends JComponent {
         return new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE);
     }
 
+    /** The width of the box when there is enough. */
+    public static int boxWidth() {
+        return io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.scale(BOX_WIDTH);
+    }
+
     /** The drawn box: centered on the window (as in VS Code) as far as this component's free width allows. */
     public java.awt.Rectangle box() {
-        int w = Math.min(io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.scale(BOX_WIDTH), getWidth() - 8);
+        int w = Math.min(boxWidth(), getWidth() - 8);
         int h = Math.min(io.github.chris2011.netbeans.plugins.vscodelook.theme.Zoom.scale(24), getHeight() - 4);
         int x = (getWidth() - w) / 2;
         java.awt.Window window = javax.swing.SwingUtilities.getWindowAncestor(this);

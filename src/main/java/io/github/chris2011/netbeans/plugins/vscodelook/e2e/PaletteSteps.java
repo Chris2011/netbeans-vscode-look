@@ -163,12 +163,12 @@ public final class PaletteSteps extends E2ESupport {
             }
             return true;
         });
-        Settings.prefs().putBoolean(Settings.BURGER_MENU, false);
+        Settings.prefs().put(Settings.MENU, Settings.MENU_FULL);
         try {
             return compact && waitFor(() -> java.util.Arrays.stream(BurgerMenu.Mode.mainMenuBar().getComponents())
                     .filter(c -> c instanceof javax.swing.JMenu && !(c instanceof BurgerMenu)).allMatch(java.awt.Component::isVisible));
         } finally {
-            Settings.prefs().remove(Settings.BURGER_MENU);
+            Settings.prefs().remove(Settings.MENU);
         }
     }
 
