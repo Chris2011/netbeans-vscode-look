@@ -83,6 +83,37 @@ final class GroupSteps extends E2ESupport {
         waitFor(() -> dialog() == null);
     }
 
+    private static javax.swing.JCheckBox box(Container in, String text) {
+        for (Component c : in.getComponents()) {
+            javax.swing.JCheckBox b = c instanceof javax.swing.JCheckBox && text.equals(((javax.swing.JCheckBox) c).getText()) ? (javax.swing.JCheckBox) c
+                    : c instanceof Container ? box((Container) c, text) : null;
+            if (b != null) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    /** A command in the menu of a group. */
+    private static void press(String group, String command) throws Exception {
+        onEdt(() -> {
+            for (Node g : tree("explorer.groups").getExplorerManager().getRootContext().getChildren().getNodes(true)) {
+                for (javax.swing.Action x : g.getName().equals(group) ? g.getActions(false) : new javax.swing.Action[0]) {
+                    if (x != null && command.equals(x.getValue(javax.swing.Action.NAME))) {
+                        x.actionPerformed(new java.awt.event.ActionEvent(g, 0, ""));
+                        return null;
+                    }
+                }
+            }
+            throw new AssertionError("no " + command);
+        });
+    }
+
+    private static javax.swing.JFileChooser chooser() {
+        return Arrays.stream(Window.getWindows()).filter(Window::isShowing).map(w -> find(w, javax.swing.JFileChooser.class))
+                .filter(c -> c != null).findFirst().orElse(null);
+    }
+
     /** "Project Groups" in the menu of what is selected in a section. */
     private static JMenu menu(JPopupMenu popup) {
         return (JMenu) Arrays.stream(popup.getComponents()).filter(c -> c instanceof JMenu && "Project Groups".equals(((JMenu) c).getText()))
@@ -127,7 +158,7 @@ final class GroupSteps extends E2ESupport {
                     "Actions/Project/org-netbeans-modules-project-ui-groups-GroupsMenu.instance", javax.swing.Action.class)
                     .actionPerformed(new java.awt.event.ActionEvent(this, 0, "")));
             create("All of it", "groups-dialog.png");
-            check(bad, "whole workspace", "All of it: a b; Workspace:; ", shown("All of it: a b; Workspace:; "));
+            check(bad, "whole workspace", "All of it: a b; Workspace: a b; ", shown("All of it: a b; Workspace: a b; "));
             // two selected in Projects, by the menu
             onEdt(() -> {
                 NodeTree projects = tree("explorer.projects");
@@ -145,25 +176,120 @@ final class GroupSteps extends E2ESupport {
                 click(menu(projects.contextMenu()), "Both");
                 return null;
             });
-            check(bad, "two groups", "All of it: a b; Both: a; Workspace:; ", shown("All of it: a b; Both: a; Workspace:; "));
+            Node[] nodes = onEdt(() -> tree("explorer.groups").getExplorerManager().getRootContext().getChildren().getNodes(true));
+            if (nodes[nodes.length - 1].canDestroy() || !nodes[0].canDestroy()) {
+                bad.append("the workspace, and only it, cannot be deleted | ");
+            }
+            check(bad, "two groups", "All of it: a b; Both: a; Workspace: a b; ", shown("All of it: a b; Both: a; Workspace: a b; "));
             snapshotRaw("groups-section.png");
             onEdt(() -> {
                 ProjectGroups.delete("All of it");
                 return null;
             });
-            check(bad, "deleted", "Both: a; Workspace: b; ", shown("Both: a; Workspace: b; "));
+            check(bad, "deleted", "Both: a; Workspace: a b; ", shown("Both: a; Workspace: a b; "));
             // closed ones stay in the group, and open again from there
             OpenProjects.getDefault().close(new Project[] {a});
             check(bad, "closed", "Both: (a); Workspace: b; ", shown("Both: (a); Workspace: b; "));
-            ProjectWindows.openAll(ProjectScope.MAIN, ProjectGroups.get("Both").dirs, true);
-            check(bad, "only this group", "Both: a; Workspace:; ", shown("Both: a; Workspace:; "));
+            // the group becomes the workspace, and the notification brings the one before back
+            press("Both", "Open Group");
+            check(bad, "opened", "Both: a; Workspace: a; ", shown("Both: a; Workspace: a; "));
+            String title = "Workspace replaced, 1 project closed";
+            if ("true".equals(waitForValue(() -> onEdt(() -> String.valueOf(UndoSteps.toast(title) != null)), "true"::equals))) {
+                snapshotRaw("groups-replaced.png");
+                onEdt(() -> {
+                    Component l = ToastSteps.named(UndoSteps.toast(title), "toast.details");
+                    l.dispatchEvent(new java.awt.event.MouseEvent(l, java.awt.event.MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, 2, 2, 1,
+                            false, java.awt.event.MouseEvent.BUTTON1));
+                    return null;
+                });
+                check(bad, "restored", "Both: (a); Workspace: b; ", shown("Both: (a); Workspace: b; "));
+            } else {
+                bad.append("no Restore | ");
+            }
+            press("Both", "Add to Workspace");
+            check(bad, "added", "Both: a; Workspace: a b; ", shown("Both: a; Workspace: a b; "));
+            // in a window of its own, which begins with the Explorer
+            press("Both", "Open in New Window");
+            File dirA = org.openide.filesystems.FileUtil.toFile(a.getProjectDirectory());
+            waitFor(() -> ProjectWindows.windowNameOfProject(dirA) != null);
+            String window = ProjectWindows.windowNameOfProject(dirA);
+            String own = waitForValue(() -> onEdt(() -> String.valueOf(ProjectWindows.frameReport(window))), r -> r.contains("view=explorer"));
+            if (!own.contains("view=explorer")) {
+                bad.append("new window: ").append(own).append(" | ");
+            }
+            ProjectWindows.openAll(ProjectScope.MAIN, List.of(dirA), false);
+            check(bad, "back from the window", "Both: a; Workspace: a b; ", shown("Both: a; Workspace: a b; "));
+            onEdt(() -> {
+                ProjectWindows.closeWindow(window);
+                return null;
+            });
+            // the Delete key asks as the menu does
+            onEdt(() -> {
+                ProjectGroups.duplicate("Both");
+                return null;
+            });
+            shown("Both: a; Both copy: a; Workspace: a b; ");
+            SwingUtilities.invokeLater(() -> {
+                NodeTree groups = tree("explorer.groups");
+                try {
+                    groups.getExplorerManager().setSelectedNodes(new Node[] {groups.getExplorerManager().getRootContext().getChildren().getNodes(true)[1]});
+                } catch (java.beans.PropertyVetoException ex) {
+                    throw new AssertionError(ex);
+                }
+                groups.getActionMap().get("delete").actionPerformed(new java.awt.event.ActionEvent(groups, 0, ""));
+            });
+            java.util.function.Supplier<java.awt.Dialog> question = () -> Arrays.stream(Window.getWindows()).filter(Window::isShowing)
+                    .filter(java.awt.Dialog.class::isInstance).map(java.awt.Dialog.class::cast).filter(d -> "Delete Group".equals(d.getTitle())).findFirst().orElse(null);
+            if (waitFor(() -> question.get() != null)) {
+                Thread.sleep(500);
+                snapshot(question.get(), "groups-delete-key.png");
+                onEdt(() -> {
+                    ((javax.swing.JDialog) question.get()).getRootPane().getDefaultButton().doClick();
+                    return null;
+                });
+                check(bad, "deleted by key", "Both: a; Workspace: a b; ", shown("Both: a; Workspace: a b; "));
+            } else {
+                bad.append("Delete key: no question | ");
+            }
+            // a copy, and an empty group that gets a closed project from the file chooser
+            press("Both", "Duplicate Group");
+            check(bad, "copy", "Both: a; Both copy: a; Workspace: a b; ", shown("Both: a; Both copy: a; Workspace: a b; "));
+            onEdt(() -> {
+                ProjectGroups.delete("Both copy");
+                ProjectGroups.save(null, new ProjectGroups.Group("Empty", "#0B4F9E", List.of()));
+                return null;
+            });
+            OpenProjects.getDefault().close(new Project[] {a});
+            check(bad, "empty", "Both: (a); Empty:; Workspace: b; ", shown("Both: (a); Empty:; Workspace: b; "));
+            SwingUtilities.invokeLater(() -> io.github.chris2011.netbeans.plugins.vscodelook.groups.GroupPanel.show(ProjectScope.MAIN, "Empty", List.of()));
+            waitFor(() -> dialog() != null);
+            SwingUtilities.invokeLater(() -> ((AbstractButton) named(dialog(), "group.more")).doClick());
+            if (waitFor(() -> chooser() != null)) {
+                Thread.sleep(1000);
+                onEdt(() -> {
+                    chooser().setSelectedFiles(new File[] {org.openide.filesystems.FileUtil.toFile(a.getProjectDirectory())});
+                    chooser().approveSelection();
+                    return null;
+                });
+                waitFor(() -> chooser() == null);
+            } else {
+                bad.append("no file chooser | ");
+            }
+            for (Project p : List.of(a, b)) { // one closed, one open
+                String name = org.netbeans.api.project.ProjectUtils.getInformation(p).getDisplayName();
+                if (!waitFor(() -> box(dialog(), name) != null && box(dialog(), name).getIcon() != null)) {
+                    bad.append("dialog: no ").append(name).append(" with its icon | ");
+                }
+            }
+            create("Empty", "groups-dialog-added.png");
+            check(bad, "chosen", "Both: (a); Empty: (a); Workspace: b; ", shown("Both: (a); Empty: (a); Workspace: b; "));
         } finally {
             Window d = dialog();
             onEdt(() -> {
                 if (d != null) {
                     d.dispose();
                 }
-                List.of("All of it", "Both").forEach(ProjectGroups::delete);
+                List.of("All of it", "Both", "Both copy", "Empty").forEach(ProjectGroups::delete);
                 return null;
             });
             OpenProjects.getDefault().close(new Project[] {a});
