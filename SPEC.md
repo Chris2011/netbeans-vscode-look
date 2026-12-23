@@ -402,20 +402,18 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
   `final` und ohne Erweiterungspunkt.
 
 ## 2f. Bauprozess (GitHub Actions)
-- [x] `.github/workflows/vscode-look-release.yml`: bei jedem Push auf `main`, der `ide/vscode-look/**` ändert (oder per
-  Hand): JDK 21, NetBeans 31 als ZIP (mit Cache; die Tests brauchen daraus SVG-Loader, JGit, JNA wie lokal),
-  Unit- und In-process-Tests unter `xvfb-run`, `packageNbm`, Changelog, Artefakt-Upload (NBM, Changelog,
-  Testbericht), GitHub-Release `vscode-look-v<Lauf-Nr.>` mit NBM und `CHANGELOG.md` (Muster wie `nbm-release.yml`).
-- [x] `.github/scripts/changelog.sh`: Commits des Modulpfads seit dem letzten `vscode-look-v*`-Tag, gruppiert nach
-  Conventional Commits (`feat` → Features, `fix` → Fixes, Rest → Other changes). Ergebnis: `RELEASE_NOTES.md`
-  (Release-Text) und `CHANGELOG.md` (alle Releases). Getestet in einem Wegwerf-Repo.
+- [x] `.github/workflows/nbm.yml` in diesem Repo: bei jedem Push auf `main` (oder per Hand) JDK 17, NetBeans 31 als ZIP
+  (Prüfsumme, nur `platform` und `ide`, mit Cache), `packageNbm`, GitHub-Release `v<Version>` mit der NBM und den Commits
+  seit dem letzten Release. Keine Tests: sie laufen lokal.
+- [x] `standalone/`: baut das Modul ohne die Sammlung (die liegt nicht auf GitHub). `build.gradle` dort ist der Teil der
+  Sammlung, den die NBM braucht; Änderungen an deren NBM-Bau müssen auch hierher. Verglichen: 690 Dateien, gleicher Inhalt.
 - [—] Das IDE-E2E läuft nicht in CI (startet NetBeans dreimal mit Userdir-Kopie, ~6 min, braucht Desktop): lokal mit
   `gradlew :vscode-look:e2e`.
 
 ## 2l. Runde: eigenes Repo, Titelleiste, Bäume, Commit-Feld, Demo-Bilder
 
 - [x] Eigenes Git-Repo `netbeans-vscode-look` im Ordner `ide/vscode-look` (später Teil des Mono-Repos).
-  Außerhalb des Moduls hängen nur `settings.gradle` (include), der Release-Workflow und `changelog.sh` daran.
+  Außerhalb des Moduls hängt nur `settings.gradle` (include) daran.
 - [x] Titelleiste: nur das gezeichnete Suchfeld nimmt die Maus (`PaletteSearchBox.contains`); daneben bleibt
   Titelleiste (Fenster ziehen, Doppelklick). Unit-Test `PaletteSearchBoxTest`.
 - [x] Bäume flacher wie VS Code: `Tree.leftChildIndent = 4`, `Tree.rightChildIndent = 8` (12 statt 18 je Ebene,

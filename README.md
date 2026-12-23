@@ -17,6 +17,10 @@ like Visual Studio Code. It is not a VS Code extension: it installs into NetBean
 | --- | --- |
 | ![The switch from dark to light and back](docs/media/theme-switch.gif) | ![Arc, Cobalt 2, Dracula, Nord, One Dark](docs/media/color-themes.gif) |
 
+| A second project in a window of its own |
+| --- |
+| ![Open Project asks: this window or a new one](docs/media/project-window.gif) |
+
 | Project groups | A color for each window |
 | --- | --- |
 | ![Groups with their projects in the Explorer](docs/media/project-groups.png) | ![Title bar and activity bar in several colors](docs/media/workspace-colors.gif) |
@@ -108,6 +112,15 @@ The module builds inside [netbeans-plugin-collection](https://github.com/Chris20
 gradlew :vscode-look:build        # unit tests and NBM
 gradlew :vscode-look:e2e          # end-to-end checks in a real NetBeans
 ```
+
+Without the collection, with the folder of a NetBeans 31, for the NBM in `build/nbm`:
+
+```
+standalone/gradlew -p standalone :vscode-look:packageNbm -PnetbeansInstallDir=<NetBeans>
+```
+
+GitHub does this with every push to `main` and publishes the NBM as a [release](https://github.com/Chris2011/netbeans-vscode-look/releases)
+([workflow](.github/workflows/nbm.yml)).
 
 ## Third-party parts
 
