@@ -14,7 +14,8 @@ final class FilteredNode extends FilterNode {
 
     /** {@code text} in lower case. */
     static boolean matches(Node n, String text) {
-        return text.isEmpty() || n.getDisplayName().toLowerCase(Locale.ROOT).contains(text);
+        String name = n.getDisplayName();
+        return text.isEmpty() || name != null && name.toLowerCase(Locale.ROOT).contains(text);
     }
 
     /** The first one, from top to bottom, whose own name matches; null: none. */

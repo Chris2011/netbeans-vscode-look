@@ -39,4 +39,15 @@ public class FilteredNodeTest {
         assertEquals("getName()", FilteredNode.first(new FilteredNode(root, "name"), "name").getDisplayName());
         assertNull(FilteredNode.first(new FilteredNode(root, "xyz"), "xyz"));
     }
+
+    @Test
+    public void aNodeWithoutANameDoesNotMatch() {
+        Node nameless = new AbstractNode(Children.LEAF) {
+            @Override
+            public String getDisplayName() {
+                return null;
+            }
+        };
+        assertEquals("run()", print(new FilteredNode(node("A.java", nameless, node("run()")), "run")));
+    }
 }

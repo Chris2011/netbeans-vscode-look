@@ -270,7 +270,7 @@ public final class NavigatorView extends JPanel {
         filling = true;
         choice.setModel(new DefaultComboBoxModel<>(panels.stream().map(NavigatorPanel::getDisplayName).toArray(String[]::new)));
         choice.setVisible(panels.size() > 1);
-        int at = Math.max(0, panels.indexOf(before)); // the same kind of file: the panel chosen there
+        int at = before == null ? 0 : Math.max(0, panels.indexOf(before)); // the same kind of file: the panel chosen there
         if (!panels.isEmpty()) {
             choice.setSelectedIndex(at);
         }
