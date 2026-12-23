@@ -165,6 +165,25 @@ public class SectionLayoutTest {
     }
 
     @Test
+    public void aSectionAloneKeepsAHeaderToDragItBy() throws Exception {
+        String id = CustomViews.create("explorer.files", "projects");
+        Settings.setExpanded("explorer.files", false);
+        Section alone = onEdt(() -> (Section) SectionLayout.compose(id, "Files", null).getComponent(0));
+        assertTrue(alone.header.isVisible());
+        assertTrue("always open", alone.content.isVisible());
+        Section search = onEdt(() -> (Section) SectionLayout.compose("scm", "Source Control", new JLabel("own")).getComponent(0));
+        assertTrue("content of the view itself stays", !search.header.isVisible());
+        // its view got another section, and it leaves for one of its own again
+        SectionLayout.move("explorer.favorites", id, 1);
+        String second = CustomViews.create("explorer.files", "projects");
+        assertEquals(List.of("explorer.files"), SectionLayout.keys(second));
+        assertEquals(List.of("explorer.favorites"), SectionLayout.keys(id));
+        SectionLayout.move("explorer.files", "explorer", 99);
+        SectionLayout.move("explorer.favorites", "explorer", 99);
+        assertTrue(CustomViews.items().isEmpty());
+    }
+
+    @Test
     public void droppedOnTheActivityBarASectionBecomesAViewWithItsGroupsIcon() {
         String id = CustomViews.create("explorer.files", "projects");
         assertTrue(io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar.VIEWS.containsKey(id));

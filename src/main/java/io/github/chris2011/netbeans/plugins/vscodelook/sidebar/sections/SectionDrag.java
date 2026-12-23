@@ -31,7 +31,8 @@ import javax.swing.Timer;
 
 /**
  * Dragging a section header (SPEC.md 2.3b): drop it higher or lower in its view, into another open view, or hover
- * over an activity bar icon to open that view and drop it there (dropping on the icon appends it).
+ * over an activity bar icon to open that view and drop it there (dropping on the icon appends it). Between two icons
+ * (on the edge of one) or below them it becomes a view of its own at that place.
  * While dragging, a transparent drop layer lies over the main window as its glass pane, so trees with their own
  * drag and drop do not swallow the drop; the previous glass pane comes back when the drag ends.
  */
@@ -70,7 +71,8 @@ public final class SectionDrag {
         }
         Component previous = root.getGlassPane();
         boolean wasVisible = previous.isVisible();
-        Layer layer = new Layer(root, key, source != null && source.localOrder != null ? source : null);
+        Layer layer = new Layer(root, key, source != null && source.localOrder != null ? source : null,
+                source != null && source.getComponentCount() == 1);
         root.setGlassPane(layer);
         layer.setVisible(true);
         try {
@@ -94,9 +96,11 @@ public final class SectionDrag {
         public final Sections stack;
         public final int index;
         public final String barView;
-        /** The free part of the activity bar: the section becomes a view of its own there. */
+        /** Between or below the icons: the section becomes a view of its own, before the icon at {@code index}. */
         public final boolean newView;
         final ActivityBar bar;
+        /** The icon of {@code barView}. */
+        Component icon;
 
         Target(Sections stack, int index, String barView) {
             this(stack, index, barView, null);
@@ -129,10 +133,23 @@ public final class SectionDrag {
             }
             if (x instanceof ActivityTab) {
                 String view = ((ActivityTab) x).item.viewId;
-                return view != null && SideBar.VIEWS.containsKey(view) ? new Target(null, Integer.MAX_VALUE, view) : null;
+                boolean into = view != null && SideBar.VIEWS.containsKey(view);
+                ActivityBar bar = (ActivityBar) SwingUtilities.getAncestorOfClass(ActivityBar.class, x);
+                int slot = java.util.Arrays.asList(bar.top.getComponents()).indexOf(x);
+                if (slot < 0) { // the options at the bottom
+                    return new Target(null, bar.top.getComponentCount(), null, bar);
+                }
+                int y = SwingUtilities.convertPoint(root, p, x).y;
+                int edge = into ? x.getHeight() / 4 : x.getHeight() / 2; // the icons touch each other
+                if (y < edge || y >= x.getHeight() - edge) {
+                    return new Target(null, y < edge ? slot : slot + 1, null, bar);
+                }
+                Target t = new Target(null, Integer.MAX_VALUE, view);
+                t.icon = x;
+                return t;
             }
-            if (x instanceof ActivityBar) { // between or below the icons
-                return new Target(null, Integer.MAX_VALUE, null, (ActivityBar) x);
+            if (x instanceof ActivityBar) { // below the icons
+                return new Target(null, ((ActivityBar) x).top.getComponentCount(), null, (ActivityBar) x);
             }
             if (x instanceof Sections && ((Sections) x).view != null) {
                 Sections s = (Sections) x;
@@ -142,12 +159,14 @@ public final class SectionDrag {
         return null;
     }
 
-    /** Moves the section to the target. */
-    static void drop(String key, Target t, JRootPane root) {
+    /** Moves the section to the target; {@code alone}: it is all there is in its view, which then moves on the bar. */
+    public static void drop(String key, Target t, JRootPane root, boolean alone) {
         if (t.stack != null && t.stack.localOrder != null) {
             t.stack.moveLocal(key, t.index);
         } else if (t.newView) {
-            showIn(root, CustomViews.create(key, groupIcon(key)));
+            String view = alone ? SectionLayout.viewOf(key) : CustomViews.create(key, groupIcon(key));
+            t.bar.place(view, t.index);
+            showIn(root, view);
         } else if (t.barView != null) {
             SectionLayout.move(key, t.barView, Integer.MAX_VALUE);
             showIn(root, t.barView);
@@ -214,11 +233,13 @@ public final class SectionDrag {
         private final String key;
         /** The locally ordered stack the section comes from, or null. */
         private final Sections local;
+        /** The insertion line, or the icon the section goes into. */
         private Rectangle line;
+        private boolean frame;
         private String hoverView;
         private final Timer hover;
 
-        Layer(JRootPane root, String key, Sections local) {
+        Layer(JRootPane root, String key, Sections local, boolean alone) {
             this.root = root;
             this.key = key;
             this.local = local;
@@ -259,7 +280,7 @@ public final class SectionDrag {
                         return;
                     }
                     e.acceptDrop(DnDConstants.ACTION_MOVE);
-                    SectionDrag.drop(Layer.this.key, t, root);
+                    SectionDrag.drop(Layer.this.key, t, root, alone);
                     e.dropComplete(true);
                 }
             }, true));
@@ -275,12 +296,15 @@ public final class SectionDrag {
                 }
             }
             Rectangle next = null;
-            if (t != null && t.newView) { // below the last icon: there it will be
+            frame = t != null && t.icon != null;
+            if (frame) {
+                next = SwingUtilities.convertRectangle(t.icon.getParent(), t.icon.getBounds(), this);
+            } else if (t != null && t.newView) { // where its icon will be
                 java.awt.Container top = t.bar.top;
-                Point o = SwingUtilities.convertPoint(top, 0, top.getComponentCount() == 0 ? 0
-                        : top.getComponent(top.getComponentCount() - 1).getY()
-                        + top.getComponent(top.getComponentCount() - 1).getHeight(), this);
-                next = new Rectangle(o.x + 6, Math.max(0, o.y), top.getWidth() - 12, 3);
+                int n = top.getComponentCount();
+                Point o = SwingUtilities.convertPoint(top, 0, t.index < n ? top.getComponent(t.index).getY()
+                        : n == 0 ? 0 : top.getComponent(n - 1).getY() + top.getComponent(n - 1).getHeight(), this);
+                next = new Rectangle(o.x + 6, Math.max(0, o.y - 1), top.getWidth() - 12, 3);
             } else if (t != null && t.stack != null) {
                 Point o = SwingUtilities.convertPoint(t.stack, 0, t.stack.lineY(t.index), this);
                 next = new Rectangle(o.x, Math.max(0, o.y - 1), t.stack.getWidth(), 2);
@@ -300,7 +324,12 @@ public final class SectionDrag {
         protected void paintComponent(Graphics g) {
             if (line != null) {
                 g.setColor(Colors.color("VSCodeLook.dropLine", "#0078D4", "#0069CC"));
-                g.fillRect(line.x, line.y, line.width, line.height);
+                if (frame) {
+                    g.drawRect(line.x + 3, line.y + 3, line.width - 7, line.height - 7);
+                    g.drawRect(line.x + 4, line.y + 4, line.width - 9, line.height - 9);
+                } else {
+                    g.fillRect(line.x, line.y, line.width, line.height);
+                }
             }
         }
     }

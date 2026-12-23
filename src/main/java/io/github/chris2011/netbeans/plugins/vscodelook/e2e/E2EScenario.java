@@ -174,6 +174,7 @@ public final class E2EScenario {
             step("find in projects: Ctrl+Shift+F opens the Search view with NetBeans' scopes", sideBarSteps::findInProjects);
             step("activity bar: items hidden and shown by its context menu", sideBarSteps::hideItems);
             step("a section dropped on the activity bar becomes its own view with its group's icon", sideBarSteps::sectionToActivityBar);
+            step("a section between two icons, at the ends of the activity bar, and back into the Explorer", sideBarSteps::sectionBetweenIcons);
             step("large icons: main tool bar 24 px; installed theme keeps FlatLaf's scroll bar size", () -> {
                 int size = org.openide.awt.ToolbarPool.getDefault().getPreferredIconSize();
                 // the file, not UIManager: a theme reinstalled in this run only applies after the restart

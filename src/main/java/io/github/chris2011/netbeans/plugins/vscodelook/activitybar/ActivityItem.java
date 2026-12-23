@@ -30,7 +30,7 @@ public final class ActivityItem {
     }
 
     /** Tells items apart; views made of a section have the icon of another one. */
-    String key() {
+    public String key() {
         return viewId != null ? viewId : windowId != null ? windowId : name;
     }
 }

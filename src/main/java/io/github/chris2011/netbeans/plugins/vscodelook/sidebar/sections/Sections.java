@@ -97,13 +97,15 @@ public final class Sections extends JPanel {
                     resized = false;
                     return;
                 }
-                setExpanded(section, !section.expanded);
+                if (getComponentCount() > 1) {
+                    setExpanded(section, !section.expanded);
+                }
             }
 
             @Override
             public void mouseMoved(MouseEvent e) {
                 section.header.setCursor(Cursor.getPredefinedCursor(onSash(section, e.getY())
-                        ? Cursor.N_RESIZE_CURSOR : Cursor.HAND_CURSOR));
+                        ? Cursor.N_RESIZE_CURSOR : getComponentCount() > 1 ? Cursor.HAND_CURSOR : Cursor.MOVE_CURSOR));
             }
 
             @Override
@@ -432,13 +434,19 @@ public final class Sections extends JPanel {
         relayout();
     }
 
-    /** With one section only the header is dropped: a single view needs no sub-heading. */
+    /**
+     * One section alone is always open. It has a header only when it can be dragged into another view: without one there
+     * would be nothing to take it by.
+     */
     private void relayout() {
         int count = getComponentCount();
         for (int i = 0; i < count; i++) {
             Section s = (Section) getComponent(i);
-            s.header.setVisible(count > 1);
-            s.header.chevron(s.expanded);
+            s.header.setVisible(count > 1 || view != null && SectionLayout.isMovable(s.key));
+            s.header.chevron(s.expanded || count == 1);
+            if (count == 1) {
+                s.header.setIcon(null);
+            }
             s.header.setDivider(i > 0); // a line between sections
             s.content.setVisible(s.expanded || count == 1);
             if (s.content.isVisible() && s.content instanceof LazyContent) {

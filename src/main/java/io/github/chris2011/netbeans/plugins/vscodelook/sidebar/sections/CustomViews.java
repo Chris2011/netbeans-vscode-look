@@ -59,16 +59,16 @@ public final class CustomViews {
     public static String create(String key, String groupIcon) {
         String title = sectionTitle(key);
         String id = PREFIX + key;
-        List<String> ids = ids();
-        if (!ids.contains(id)) {
-            ids.add(id);
-            Settings.prefs().put(LIST, String.join(",", ids));
+        for (int n = 2; SideBar.VIEWS.containsKey(id); n++) { // that one has other sections by now
+            id = PREFIX + key + "." + n;
         }
+        List<String> ids = ids();
+        ids.add(id);
+        Settings.prefs().put(LIST, String.join(",", ids));
+        Settings.setHidden(id, false); // one of this name may have been before
         Settings.prefs().put("customView." + id + ".title", title);
         Settings.prefs().put("customView." + id + ".icon", groupIcon == null ? "files" : groupIcon);
-        if (!SideBar.VIEWS.containsKey(id)) {
-            SideBar.register(id, title, () -> null);
-        }
+        SideBar.register(id, title, () -> null);
         SectionLayout.move(key, id, 0);
         io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar.itemsChanged();
         return id;

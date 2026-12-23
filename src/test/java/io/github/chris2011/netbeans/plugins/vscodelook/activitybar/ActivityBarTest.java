@@ -76,6 +76,17 @@ public class ActivityBarTest {
         }
     }
 
+    @Test
+    public void theOrderIsByKeyAndTheIconsOfOlderVersionsStillCount() {
+        ActivityItem explorer = new ActivityItem("Explorer", "projects", "explorer", null, null, null);
+        ActivityItem search = new ActivityItem("Search", "search", "search", null, null, null);
+        ActivityItem files = new ActivityItem("Files", "projects", "custom.explorer.files", null, null, null);
+        List<ActivityItem> all = List.of(explorer, search, files);
+        assertEquals(List.of(explorer, search, files), ActivityBar.ordered(all, List.of()));
+        assertEquals("the same icon", List.of(files, search, explorer), ActivityBar.ordered(all, List.of("custom.explorer.files", "search", "explorer")));
+        assertEquals(List.of(search, explorer, files), ActivityBar.ordered(all, List.of("search", "projects", "projects")));
+    }
+
     private static void tick(ActivityBar bar, String name) throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             for (Component c : ((JComponent) bar.top.getComponent(0)).getComponentPopupMenu().getComponents()) { // of an icon: the one of the bar
@@ -144,7 +155,7 @@ public class ActivityBarTest {
                 assertTrue(bar.topNames().toString(), bar.topNames().contains("Explorer") && bar.topNames().contains("Navigator") && !bar.topNames().contains("Test Results"));
                 List<String> all = new ArrayList<>();
                 ActivityBar.ordered(ActivityBar.items(), io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.itemOrder())
-                        .forEach(i -> all.add(i.icon));
+                        .forEach(i -> all.add(i.key()));
                 assertEquals("nothing dragged: the order of all items", all, bar.topOrder());
             } finally {
                 bar.dispose();

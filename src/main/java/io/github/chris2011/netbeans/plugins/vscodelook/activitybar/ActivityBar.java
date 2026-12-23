@@ -247,7 +247,7 @@ public final class ActivityBar extends JPanel {
     public static List<ActivityItem> ordered(List<ActivityItem> items, List<String> order) {
         List<ActivityItem> sorted = new ArrayList<>(items);
         sorted.sort(Comparator.comparingInt(i -> {
-            int at = order.indexOf(i.icon);
+            int at = order.contains(i.key()) ? order.indexOf(i.key()) : order.indexOf(i.icon); // icons: saved by older versions
             return at < 0 ? Integer.MAX_VALUE : at;
         }));
         return sorted;
@@ -301,22 +301,35 @@ public final class ActivityBar extends JPanel {
     }
 
     /**
-     * Order of all top items (icon names) after a drag in this bar: as shown, items this bar does not offer where they
+     * Order of all top items (their keys) after a drag in this bar: as shown, items this bar does not offer where they
      * were.
      */
     public List<String> topOrder() {
         List<String> shown = new ArrayList<>();
         for (Component c : top.getComponents()) {
-            shown.add(((ActivityTab) c).item.icon);
+            shown.add(((ActivityTab) c).item.key());
         }
         List<String> order = new ArrayList<>(shown);
         List<ActivityItem> all = ordered(items(), Settings.itemOrder());
         for (int i = 0; i < all.size(); i++) {
-            if (!shown.contains(all.get(i).icon)) {
-                order.add(Math.min(i, order.size()), all.get(i).icon);
+            if (!shown.contains(all.get(i).key())) {
+                order.add(Math.min(i, order.size()), all.get(i).key());
             }
         }
         return order;
+    }
+
+    /** Puts an item before the icon that is at {@code slot} now (their number: behind the last one), in every window. */
+    public void place(String key, int slot) {
+        int n = top.getComponentCount();
+        String next = slot < n ? ((ActivityTab) top.getComponent(slot)).item.key() : null;
+        if (!key.equals(next)) {
+            List<String> order = topOrder();
+            order.remove(key);
+            order.add(next == null ? order.size() : order.indexOf(next), key);
+            Settings.setItemOrder(order);
+        }
+        itemsChanged();
     }
 
     /** Names of the top items as shown (E2E). */

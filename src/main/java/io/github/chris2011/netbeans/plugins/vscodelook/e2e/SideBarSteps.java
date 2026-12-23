@@ -864,6 +864,69 @@ public final class SideBarSteps extends E2ESupport {
         });
     }
 
+    /** Drops a section where the mouse would be: {@code part} of the height of the icon {@code name}. */
+    private static void drop(String key, String name, double part, boolean alone) throws Exception {
+        onEdt(() -> {
+            java.awt.Component icon = ActivityBar.installed().top.getComponent(ActivityBar.installed().topNames().indexOf(name));
+            javax.swing.JRootPane root = javax.swing.SwingUtilities.getRootPane(icon);
+            SectionDrag.drop(key, SectionDrag.targetAt(root, javax.swing.SwingUtilities.convertPoint(icon, icon.getWidth() / 2,
+                    (int) (icon.getHeight() * part), root)), root, alone);
+            return null;
+        });
+    }
+
+    /** Files between two icons, to another place, to the end, and back into the Explorer; it can be taken by its header. */
+    public Boolean sectionBetweenIcons() throws Exception {
+        String key = "explorer.files";
+        List<String> before = onEdt(() -> ActivityBar.installed().topNames());
+        List<String> sections = onEdt(() -> SideBar.get().sectionKeys("explorer"));
+        StringBuilder bad = new StringBuilder();
+        try {
+            drop(key, "Search", 0.9, false);
+            List<String> wanted = new java.util.ArrayList<>(before);
+            wanted.add(before.indexOf("Search") + 1, "Files");
+            if (!waitFor(() -> ActivityBar.installed().topNames().equals(wanted))) {
+                bad.append("after Search: ").append(onEdt(() -> ActivityBar.installed().topNames())).append(" | ");
+            }
+            if (!waitFor(() -> SideBar.isShowing("custom." + key))) {
+                bad.append("not shown | ");
+            }
+            boolean header = onEdt(() -> find((java.awt.Container) SideBar.viewFor("custom." + key),
+                    io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionHeader.class).isShowing());
+            if (!header) {
+                bad.append("no header | ");
+            }
+            snapshotRaw("section-alone.png");
+            drop(key, "Explorer", 0.1, true);
+            if (!waitFor(() -> ActivityBar.installed().topNames().get(0).equals("Files"))) {
+                bad.append("first: ").append(onEdt(() -> ActivityBar.installed().topNames())).append(" | ");
+            }
+            String last = before.get(before.size() - 1);
+            drop(key, last, 0.9, true);
+            if (!waitFor(() -> ActivityBar.installed().topNames().indexOf("Files") == before.size())) {
+                bad.append("last: ").append(onEdt(() -> ActivityBar.installed().topNames())).append(" | ");
+            }
+            drop(key, "Explorer", 0.5, true);
+            if (!waitFor(() -> ActivityBar.installed().topNames().equals(before) && SideBar.get().sectionKeys("explorer").contains(key))) {
+                bad.append("back: ").append(onEdt(() -> ActivityBar.installed().topNames())).append(" | ");
+            }
+        } finally {
+            onEdt(() -> {
+                SectionLayout.move(key, "explorer", sections.indexOf(key));
+                io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs()
+                        .remove(io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.ITEM_ORDER);
+                ActivityBar.itemsChanged();
+                SideBar.show("explorer", false);
+                return null;
+            });
+        }
+        if (bad.length() > 0) {
+            throw new AssertionError(bad.toString());
+        }
+        return true;
+    }
+
+    /** A section dropped on the free activity bar: own icon (its group's), its view shows it; moved back, it goes. */
     public Boolean sectionToActivityBar() throws Exception {
         String id = onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.CustomViews.create(
                 "plugins.available", "plugins"));
