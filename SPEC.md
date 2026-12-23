@@ -89,6 +89,9 @@ Ecken (Radius ~6 px) und ~4 px Abstand auf dem Fensterrahmen.
 - [—] ~~**Hover öffnet**~~: entfernt (Abschnitt 2l). Hover hebt das Icon nur hervor; nur beim Ziehen eines Abschnitts wirkt Verweilen auf einem Icon wie ein Klick.
   Ist die Option aus, öffnet nur ein Klick.
 - [x] **Drag & Drop**: Icons per Maus verschieben. Die Reihenfolge wird gespeichert (Preferences).
+- [x] **Einträge wählen**: Rechtsklick auf die Leiste, ein Haken je Eintrag, auch für eigene Bereiche und die anderer Plugins.
+  Gilt für alle Fenster. Das Menü bleibt beim Klicken offen; wer den offenen Bereich ausblendet, schließt ihn.
+  Befehle und Tastenkürzel öffnen ausgeblendete weiter. Options bleibt immer.
 - [~] Badges: Source Control = Anzahl Änderungen, Explorer = ungespeicherte Dateien.
 
 Elemente

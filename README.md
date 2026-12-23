@@ -39,7 +39,8 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 
 - **Theme**: VS Code Dark Modern and Light 2026 colors for FlatLaf, Dark+ / Light+ editor syntax colors.
 - **Activity bar and side bar**: Explorer, Search, Source Control, Debugging, Services, Plugins. Sections can be
-  collapsed, resized, reordered, and dragged onto the activity bar to form their own view.
+  collapsed, resized, reordered, and dragged onto the activity bar to form their own view. Right-click the bar to choose
+  what it shows.
 - **Explorer**: projects with Git branch, sorting by name, last touched, project type, path or
   open order. Files open and show their classes, functions and keys; files that belong together, like package.json and
   package-lock.json, are in one another.
