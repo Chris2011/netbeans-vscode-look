@@ -541,7 +541,12 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
   laufen seine Ausgaben im Hauptfenster weiter. Notifications: `NotificationLog` steht vor NetBeans'
   `NotificationDisplayer` und merkt sich alle seit dem Start. Terminal: `TerminalPanel` ist jetzt reines Swing, im
   Hauptfenster steckt es in `TerminalWindow`.
-- [x] **Leerer Editor ohne Tab**: ohne offene Datei zeigt die Mitte die Tastenkürzel; kein Tab mit dem Projektnamen.
+- [x] **Leerer Editor ohne Tab**: ohne offene Datei zeigt die Mitte dasselbe wie der leere Editor des Hauptfensters
+  (`EditorBackground`): Logo, Aktionen (New Project…, Open Project…, New File…, Open File…, Go to File…, Show Dashboard)
+  und ihre Tastenkürzel, ohne Rahmen. Bild und Aktionen kommen aus demselben Layer-Ordner `Windows2/Background`, aus dem
+  NetBeans sie nimmt; was ein Plugin dort ergänzt, erscheint in beiden. Kein Tab mit dem Projektnamen.
+- [x] **Notifications unten** bei Output und Terminal, wie im Hauptfenster. Rechts liegt von Haus aus nichts; der Bereich
+  erscheint, sobald ein Tab dorthin wandert. Wer die Tabs schon verschoben hat, behält seine Lage.
 - [x] **Das Fenster bleibt, wenn die letzte Datei schließt.** `createModeFromXml` ignoriert „permanent“ (NetBeans 31:
   `createMode(ModeConfig)` übergibt immer `false`), der leere Bereich wurde samt Fenster entfernt. Ein zugeordneter, nie
   geöffneter Platzhalter hält ihn.
@@ -603,13 +608,13 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   durch `;` getrennt). „Dieses Fenster“, „Hinzufügen“ und „Neues Fenster“ gelten in jedem Fenster. Ein Projekt, das im
   Fenster geschlossen wird, verlässt es; das Fenster bleibt (wie VS Codes Close Folder). Schließt man das Fenster, kommen
   seine Projekte ins Hauptfenster.
-- [x] **File › New Window, Strg+Umschalt+Alt+N** (`NewWindowAction`): neues Fenster ohne Projekte mit Startseite
-  (`StartPage`): Start (New Project…, Open Project…), zuletzt geöffnete Projekte, Tastenkürzel. Ein Projekt, das man
-  von dort öffnet, öffnet ohne Rückfrage in diesem Fenster.
+- [x] **File › New Window, Strg+Umschalt+Alt+N** (`NewWindowAction`): neues Fenster ohne Projekte mit dem leeren Editor des
+  Hauptfensters (die eigene Startseite mit den zuletzt geöffneten Projekten entfiel dafür; sie stehen in File › Open Recent
+  Project). Ein Projekt, das man von dort öffnet, öffnet ohne Rückfrage in diesem Fenster.
 - [x] **Was NetBeans selbst öffnet, bleibt im Fenster**: ein Projekt aus dem New-Project-Assistenten, benötigte Projekte usw.
   kommen in das Projekt-Fenster, aus dem heraus sie geöffnet wurden.
 - [x] **Eigene Liste zuletzt geöffneter Projekte** (`RecentList`, settings.json `recentProjects`, höchstens 20) für Open
-  Recent Project und die Startseite. **Behoben:** NetBeans' `RecentProjects` ist nur für Friend-Module von `projectui`
+  Recent Project. **Behoben:** NetBeans' `RecentProjects` ist nur für Friend-Module von `projectui`
   freigegeben; Open Recent Project fand die Klasse zur Laufzeit nicht.
 - [x] **Bäume flacher**: `Tree.leftChildIndent = 2` (10 statt 13 px je Ebene). `rightChildIndent` (Pfeilmitte bis Icon)
   bleibt 6, sonst läge der Pfeil auf dem Icon. Theme `VERSION = "14"`.

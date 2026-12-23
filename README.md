@@ -86,8 +86,9 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
   selected project, then all others, and a name as typed before one that only has its letters. Ctrl+Shift+P has the commands.
 - **Smooth scrolling of editor tabs** with a touchpad or wheel, when they have an option of *Document Tabs*.
 - **Burger menu** instead of the menu bar, integrated **terminal**.
-- **Project windows**: open a project in its own window with activity bar, side bar, editors, a panel below and one at
-  the right, each window with its own Output, Terminal and Notifications.
+- **Project windows**: open a project in its own window with activity bar, side bar, editors and a panel below with its
+  own Output, Terminal and Notifications; drag their tabs to the right for a second panel. Without an open file it shows
+  the same as the main window.
 - **Viewing modes** like IntelliJ's: full screen, distraction-free, zen, presentation and compact; buttons in the title bar
   hide the side bar, the panel, the right panel, or everything but the editor.
 - **Editor outline**: the file in small at the right of every editor, in exactly its colors, with a preview with line
