@@ -111,8 +111,15 @@ public final class Toasts {
         return w != null && w.isShowing() ? (JFrame) w : null;
     }
 
+    /** The Notifications of the project window the user works in; null: it is the main window. */
+    static NotificationsView activeView() {
+        JFrame frame = GraphicsEnvironment.isHeadless() || !SwingUtilities.isEventDispatchThread() ? null : frame();
+        return frame == null ? null : find(frame.getContentPane(), NotificationsView.class);
+    }
+
     static void show(NotificationLog.Entry e) {
-        JFrame frame = frame();
+        Window own = e.only() == null ? null : SwingUtilities.getWindowAncestor(e.only());
+        JFrame frame = own instanceof JFrame ? (JFrame) own : frame();
         if (frame == null || !NotificationLog.entries().contains(e)) {
             return;
         }

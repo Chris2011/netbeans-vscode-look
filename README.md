@@ -56,7 +56,7 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 - **Commit of the line**: behind the line of the cursor, who changed it last, when, and the message, as in VS Code. Over it,
   a card with the whole message, author, date, changed files and lines, and links to the changes and to GitHub.
 - **Notifications as toasts**: at the bottom right of the window, at most three, until closed; Show Details opens the
-  Notifications. Exceptions of the IDE are among them.
+  Notifications. Exceptions of the IDE are among them; one in a project window shows only there.
 - **Editor tabs**: pin one in its context menu, and it stays open, in an area of its own at the left; a dot in place of the cross
   says a file is not saved. The area stays while the other tabs scroll if an option of *Document Tabs*, such as the folder
   name, is on; with NetBeans' plain tabs it scrolls along.

@@ -57,6 +57,92 @@ final class ToastSteps extends E2ESupport {
         return out.toString();
     }
 
+    /** Texts of the tables in {@code c}, cell by cell. */
+    private static String cells(Container c) {
+        StringBuilder out = new StringBuilder();
+        for (Component child : c.getComponents()) {
+            if (child instanceof javax.swing.JTable) {
+                javax.swing.table.TableModel m = ((javax.swing.JTable) child).getModel();
+                for (int row = 0; row < m.getRowCount(); row++) {
+                    for (int col = 0; col < m.getColumnCount(); col++) {
+                        out.append(m.getValueAt(row, col)).append('|');
+                    }
+                }
+            } else if (child instanceof Container) {
+                out.append(cells((Container) child));
+            }
+        }
+        return out.toString();
+    }
+
+    private static void press(String title, java.util.Set<String> before) throws Exception {
+        onEdt(() -> {
+            before.addAll(io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows.windows().keySet());
+            org.openide.filesystems.FileUtil.getConfigObject(title, javax.swing.Action.class).actionPerformed(
+                    new java.awt.event.ActionEvent(title, 0, ""));
+            return null;
+        });
+    }
+
+    /** The toast and the entry are in the project window; the main window has neither, and it gets those of its own. */
+    public Boolean exceptionInProjectWindow() throws Exception {
+        java.util.Set<String> before = new java.util.HashSet<>();
+        press(String.valueOf(org.openide.filesystems.FileUtil.getConfigFile("Shortcuts/DSA-N.shadow").getAttribute("originalFile")), before);
+        String mode = waitForValue(() -> onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows.windows().keySet()
+                .stream().filter(m -> !before.contains(m)).findFirst().orElse("")), m -> !m.isEmpty());
+        JFrame main = onEdt(() -> (JFrame) WindowManager.getDefault().getMainWindow());
+        waitForValue(() -> onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows.layoutReport(mode)), r -> r.startsWith("empty editor"));
+        JFrame window = onEdt(() -> (JFrame) SwingUtilities.getWindowAncestor(WindowManager.getDefault().findMode(mode).getSelectedTopComponent()));
+        StringBuilder bad = new StringBuilder();
+        try {
+            for (JFrame in : new JFrame[] {window, main}) {
+                String name = in == main ? "main" : "project";
+                onEdt(() -> {
+                    for (JComponent t : Toasts.components()) {
+                        ((AbstractButton) named(t, "toast.close")).doClick();
+                    }
+                    in.toFront();
+                    in.requestFocus();
+                    return null;
+                });
+                if (!waitFor(() -> in.isActive())) {
+                    throw new AssertionError("the " + name + " window does not become active");
+                }
+                org.openide.util.Exceptions.printStackTrace(new IllegalStateException("E2E exception " + name));
+                waitForValue(() -> onEdt(() -> String.valueOf(Toasts.shown().size())), n -> !"0".equals(n));
+                Thread.sleep(700);
+                snapshot(in, "exception-" + name + ".png");
+                boolean there = onEdt(() -> Toasts.components().size() == 1
+                        && SwingUtilities.getWindowAncestor(Toasts.components().get(0)) == in);
+                String own = onEdt(() -> cells(window.getContentPane()));
+                String center = onEdt(() -> {
+                    TopComponent tc = WindowManager.getDefault().findTopComponent(CENTER);
+                    tc.open();
+                    return cells(tc);
+                });
+                boolean inWindow = own.contains("Unexpected Exception");
+                boolean inMain = center.contains("Unexpected Exception");
+                if (!there || !inWindow || inMain != (in == main)) {
+                    bad.append(name).append(": toast there ").append(there).append(", in the project window ").append(own)
+                            .append(", in the main window ").append(center).append("; ");
+                }
+            }
+        } finally {
+            onEdt(() -> {
+                for (JComponent t : Toasts.components()) {
+                    ((AbstractButton) named(t, "toast.close")).doClick();
+                }
+                WindowManager.getDefault().findTopComponent(CENTER).close();
+                io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows.closeWindow(mode);
+                return null;
+            });
+        }
+        if (bad.length() > 0) {
+            throw new AssertionError(bad);
+        }
+        return true;
+    }
+
     public Boolean toasts() throws Exception {
         JFrame main = onEdt(() -> (JFrame) WindowManager.getDefault().getMainWindow());
         onEdt(() -> {

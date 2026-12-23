@@ -880,7 +880,9 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 - [x] **Schwebender Navigator**: ersetzt durch „Go to Symbol in Editor“ und den Bereich Navigator (2za).
 
 - [x] **Exceptions als Toasts**: alles, was in den Notifications steht, ist auch ein Toast. NetBeans meldet Exceptions mit
-  `Priority.SILENT`; solche hatten wir übergangen. Eine lange Meldung endet mit „...“, ihr „Show Details“ gibt es nur einmal.
+  `Priority.SILENT`; solche hatten wir übergangen. Eine Exception, während man in einem Projektfenster arbeitet, zeigt nur
+  dieses (Toast und Notifications); NetBeans bekommt sie nicht, sonst stünde sie auch im Hauptfenster. Grenze: es zählt das
+  aktive Fenster, eine Exception weiß nicht, woher sie kommt. Eine lange Meldung endet mit „...“, ihr „Show Details“ gibt es nur einmal.
 
 - [x] **Commit der Zeile: Cursor und Karte** (`LineBlame`, `BlameCard`): der Cursor steht am Ende des Codes, vor dem Hinweis.
   Dieser ist jetzt eine Komponente hinter dem Zeilenende statt virtuellen Texts. Verweilen zeigt eine Karte wie in VS Code:
@@ -903,14 +905,14 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   aus denen des Themas ab (`ThemeKeys.properties`), Farben mit Bedeutung (Git, Diff, Debugger) bleiben. Grenze: die
   Syntaxfarben im Editor sind die von FlatLaf Dark oder Light, je nachdem, ob das Thema dunkel ist. Der Hell/Dunkel-Knopf
   führt zu VS Codes Farben zurück.
-
-- [x] **Strg+P** (`FileProvider`, `RecentFiles`): ohne Eingabe nur „Open Editors“ und „Recently Closed“ (über Neustarts gemerkt,
-  höchstens 20); „Recently Used“ gibt es nur noch bei Befehlen (Strg+Umschalt+P). Mit Eingabe: offene Dateien, das gewählte
 - [x] **Vorschau eines Themas** (`ThemePreview`, `ThemeSample` als Matisse-Formular): unter der Auswahl in den Optionen ein Bild der
   üblichen Elemente (Activity Bar, Baum, Tabs, Felder, Knöpfe) mit den Werten des Themas, auch für das unter der Maus in der
   offenen Liste. Echte Komponenten, über FlatLafs `runWithUIDefaultsGetter` gemalt; das benutzte Thema bleibt.
 - [x] **Mausrad in den Optionen** (`PageMarks`): ein Scrollbereich in einer Seite, der nichts zu scrollen hat, verschluckte das
   Rad; jetzt scrollt die Seite.
+
+- [x] **Strg+P** (`FileProvider`, `RecentFiles`): ohne Eingabe nur „Open Editors“ und „Recently Closed“ (über Neustarts gemerkt,
+  höchstens 20); „Recently Used“ gibt es nur noch bei Befehlen (Strg+Umschalt+P). Mit Eingabe: offene Dateien, das gewählte
   Projekt, „Other Projects“, „Other Files“ (geschlossene außerhalb der Projekte). Was den Text so enthält, wie er getippt ist,
   kommt vor dem, was nur seine Buchstaben hat; das steht dann ganz unten unter „Similar Names“.
 

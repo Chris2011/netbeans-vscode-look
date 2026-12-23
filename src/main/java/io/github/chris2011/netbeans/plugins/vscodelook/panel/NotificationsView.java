@@ -266,7 +266,7 @@ public final class NotificationsView extends JPanel {
 
     /** Tells the number again (the listener was not ready while this was made). */
     public void dispatchCount() {
-        count.accept(NotificationLog.entries().size());
+        count.accept(entries().size());
     }
 
     public void dispose() {
@@ -277,10 +277,17 @@ public final class NotificationsView extends JPanel {
 
     // ---- content --------------------------------------------------------------------------------------
 
+    /** All but the exceptions of other project windows. */
+    private List<NotificationLog.Entry> entries() {
+        List<NotificationLog.Entry> own = new ArrayList<>(NotificationLog.entries());
+        own.removeIf(e -> !e.isFor(this));
+        return own;
+    }
+
     private void refresh() {
         NotificationLog.Entry keep = selected();
         List<NotificationLog.Entry> shown = new ArrayList<>();
-        for (NotificationLog.Entry n : NotificationLog.entries()) {
+        for (NotificationLog.Entry n : entries()) {
             if ((category == null || category.equals(n.category))
                     && (text.isEmpty() || n.title.toLowerCase(Locale.ROOT).contains(text.toLowerCase(Locale.ROOT)))) {
                 shown.add(n);
@@ -295,7 +302,7 @@ public final class NotificationsView extends JPanel {
             showDetails();
         }
         filterButton.setSelected(category != null);
-        count.accept(NotificationLog.entries().size());
+        count.accept(entries().size());
     }
 
     private NotificationLog.Entry selected() {
@@ -377,15 +384,15 @@ public final class NotificationsView extends JPanel {
 
     // ---- actions, filters -------------------------------------------------------------------------------
 
-    private static Action[] actions(NotificationLog.Entry n) {
+    private Action[] actions(NotificationLog.Entry n) {
         return new Action[] {action("Mark as Unread", () -> n.markAsRead(false)), delete(n), null,
-            action("Mark All as Read", () -> NotificationLog.entries().forEach(e -> e.markAsRead(true))),
-            action("Delete All", () -> NotificationLog.entries().forEach(NotificationLog.Entry::clear))};
+            action("Mark All as Read", () -> entries().forEach(e -> e.markAsRead(true))),
+            action("Delete All", () -> entries().forEach(NotificationLog.Entry::clear))};
     }
 
-    private static Action[] globalActions() {
-        return new Action[] {action("Mark All as Read", () -> NotificationLog.entries().forEach(e -> e.markAsRead(true))),
-            action("Delete All", () -> NotificationLog.entries().forEach(NotificationLog.Entry::clear))};
+    private Action[] globalActions() {
+        return new Action[] {action("Mark All as Read", () -> entries().forEach(e -> e.markAsRead(true))),
+            action("Delete All", () -> entries().forEach(NotificationLog.Entry::clear))};
     }
 
     private static Action delete(NotificationLog.Entry n) {

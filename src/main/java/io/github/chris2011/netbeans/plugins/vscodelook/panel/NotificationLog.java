@@ -15,7 +15,8 @@ import org.openide.util.lookup.ServiceProvider;
 
 /**
  * Every notification of the IDE since it started, for the Notifications of the project windows: NetBeans' own window
- * exists once. Comes first in the lookup and hands each notification on to NetBeans' displayer.
+ * exists once. Comes first in the lookup and hands each notification on to NetBeans' displayer, except for the exceptions
+ * of a project window: only that window shows them.
  */
 @ServiceProvider(service = NotificationDisplayer.class, position = 1)
 public final class NotificationLog extends NotificationDisplayer {
@@ -39,6 +40,8 @@ public final class NotificationLog extends NotificationDisplayer {
         private JComponent balloon;
         private volatile boolean read;
         private Notification original;
+        /** The Notifications of the project window it is only for; null: it is for all windows. */
+        private java.lang.ref.WeakReference<NotificationsView> only;
 
         Entry(String title, Icon icon, String text, ActionListener action, Priority priority, Category category) {
             this.title = title == null ? "" : title;
@@ -53,6 +56,15 @@ public final class NotificationLog extends NotificationDisplayer {
             this.balloon = balloon;
             this.details = popup;
             return this;
+        }
+
+        /** The one view that shows it; null: all of them, or its window is gone. */
+        NotificationsView only() {
+            return only == null ? null : only.get();
+        }
+
+        boolean isFor(NotificationsView view) {
+            return only == null || only.get() == view;
         }
 
         JComponent details() {
@@ -174,8 +186,14 @@ public final class NotificationLog extends NotificationDisplayer {
     @Override
     public Notification notify(String title, Icon icon, JComponent balloonDetails, JComponent popupDetails, Priority priority,
             Category category) {
+        Entry e = new Entry(title, icon, null, null, priority, category).details(balloonDetails, popupDetails);
+        NotificationsView own = priority == Priority.SILENT && category == Category.ERROR ? Toasts.activeView() : null;
+        if (own != null) { // so NetBeans reports exceptions: it would show this one in the main window, too
+            e.only = new java.lang.ref.WeakReference<>(own);
+            return add(e, null);
+        }
         NotificationDisplayer d = next();
-        return add(new Entry(title, icon, null, null, priority, category).details(balloonDetails, popupDetails),
+        return add(e,
                 d == null ? null : d.notify(title, icon, balloonDetails, popupDetails, forNetBeans(priority), category));
     }
 
