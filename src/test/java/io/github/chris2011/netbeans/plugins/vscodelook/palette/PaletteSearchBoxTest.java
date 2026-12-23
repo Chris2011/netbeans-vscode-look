@@ -18,4 +18,19 @@ public class PaletteSearchBoxTest {
         assertFalse(box.contains(1195, 15));
         assertFalse(box.contains(r.x - 2, r.y + r.height / 2));
     }
+
+    /** What FlatLaf asks: beside the box the window is moved and maximized, on it not. */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void theFreeWidthIsTitleBar() {
+        PaletteSearchBox box = new PaletteSearchBox();
+        box.setSize(1200, 30);
+        box.setFont(new java.awt.Font("Dialog", java.awt.Font.PLAIN, 12));
+        box.paint(new java.awt.image.BufferedImage(1200, 30, java.awt.image.BufferedImage.TYPE_INT_ARGB).createGraphics());
+        java.util.function.Function<java.awt.Point, Boolean> caption =
+                (java.util.function.Function<java.awt.Point, Boolean>) box.getClientProperty(com.formdev.flatlaf.FlatClientProperties.COMPONENT_TITLE_BAR_CAPTION);
+        assertTrue(caption.apply(new java.awt.Point(5, 15)));
+        assertTrue(caption.apply(new java.awt.Point(1195, 15)));
+        assertFalse(caption.apply(new java.awt.Point(600, 15)));
+    }
 }

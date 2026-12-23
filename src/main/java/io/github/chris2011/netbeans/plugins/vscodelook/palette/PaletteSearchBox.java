@@ -31,6 +31,8 @@ public final class PaletteSearchBox extends JComponent {
         setOpaque(false);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         setToolTipText("Search Everywhere (Shift Shift) · Files (Ctrl+P) · Commands (Ctrl+Shift+P)");
+        // FlatLaf takes the whole component for a button of the title bar, contains() does not count there
+        putClientProperty("JComponent.titleBarCaption", (java.util.function.Function<java.awt.Point, Boolean>) p -> !drawn.contains(p));
         addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -38,6 +40,9 @@ public final class PaletteSearchBox extends JComponent {
             }
         });
     }
+
+    /** The box as painted last: FlatLaf asks on a thread of Windows, where {@link #box()} could wait for the EDT. */
+    private volatile java.awt.Rectangle drawn = new java.awt.Rectangle();
 
     private final java.beans.PropertyChangeListener projects = e -> repaint();
 
@@ -110,6 +115,7 @@ public final class PaletteSearchBox extends JComponent {
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         java.awt.Rectangle r = box();
+        drawn = r;
         int w = r.width;
         int h = r.height;
         int x = r.x;

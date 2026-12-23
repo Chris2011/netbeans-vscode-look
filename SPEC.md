@@ -415,7 +415,7 @@ Die Liste erscheint ab zwei Repositories (wie VS Code).
 - [x] Eigenes Git-Repo `netbeans-vscode-look` im Ordner `ide/vscode-look` (später Teil des Mono-Repos).
   Außerhalb des Moduls hängt nur `settings.gradle` (include) daran.
 - [x] Titelleiste: nur das gezeichnete Suchfeld nimmt die Maus (`PaletteSearchBox.contains`); daneben bleibt
-  Titelleiste (Fenster ziehen, Doppelklick). Unit-Test `PaletteSearchBoxTest`.
+  Titelleiste (Fenster ziehen, Doppelklick). FlatLaf fragt `contains` nicht: das sagt ihm `JComponent.titleBarCaption`. Unit-Test `PaletteSearchBoxTest`.
 - [x] Bäume flacher wie VS Code: `Tree.leftChildIndent = 4`, `Tree.rightChildIndent = 8` (12 statt 18 je Ebene,
   sichtbar 15 statt 22 px wegen der Schriftskalierung 1,25). Gilt für alle Bäume. Theme `VERSION = "10"`.
 - [x] Commit-Nachricht (`CommitMessage`): einzeilig, wächst mit jeder Zeile (Enter oder Shift+Enter) bis 10 Zeilen,
