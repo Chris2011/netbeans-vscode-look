@@ -220,7 +220,8 @@ public final class DemoScenario extends E2ESupport {
     private void onlyEditors(int height) throws Exception {
         part = onEdt(() -> {
             Window main = WindowManager.getDefault().getMainWindow();
-            TopComponent tc = TopComponent.getRegistry().getActivated();
+            TopComponent tc = TopComponent.getRegistry().getOpened().stream() // not the active one: that may be the side bar
+                    .filter(t -> t.isShowing() && WindowManager.getDefault().isOpenedEditorTopComponent(t)).findFirst().orElseThrow();
             Rectangle r = javax.swing.SwingUtilities.convertRectangle(tc.getParent(), tc.getBounds(), main);
             int top = Math.max(0, r.y - 46);
             return new Rectangle(r.x, top, r.width, height > 0 ? height : r.y + r.height - top);
@@ -248,21 +249,14 @@ public final class DemoScenario extends E2ESupport {
             Settings.prefs().putBoolean(FocusMode.KEY, true);
             return null;
         });
-        for (String at : new String[] {"private static boolean fits", "static boolean isBoundary", "Scored(T value"}) {
+        for (String at : new String[] {"private static boolean fits", "char prev = text", "Scored(T value"}) {
             caretAt(e, at);
             Thread.sleep(1200);
             frame(2000);
         }
-        JTextComponent go = open("scripts/release.go");
-        for (String at : new String[] {"version := ", "return strings.TrimSpace"}) {
-            caretAt(go, at);
-            Thread.sleep(1200);
-            frame(2400);
-        }
         gif("focus-mode.gif");
         onEdt(() -> {
             Settings.prefs().remove(FocusMode.KEY);
-            TopComponent.getRegistry().getActivated().close();
             return null;
         });
     }
