@@ -939,14 +939,12 @@ public final class ProjectWindows {
                 .toString();
     }
 
-    /** E2E: minimizes the panel at the bottom, or brings it back. */
+    /** E2E: minimizes the panel at the bottom, or brings it back with the Notifications in front. */
     public static void minimizePanel(String modeName, boolean minimize) {
         ProjectLayout l = frame(modeName).layout;
         if (minimize) {
             l.minimize(ProjectLayout.Place.BOTTOM);
-            l.minimize(ProjectLayout.Place.RIGHT);
         } else {
-            l.pressMinimized("Output");
             l.pressMinimized("Notifications");
         }
     }

@@ -249,7 +249,7 @@ public final class LifecycleSteps extends E2ESupport {
         return bad.toString();
     }
 
-    private static final String AREAS = "empty editor; BOTTOM Output, Terminal; RIGHT Notifications";
+    private static final String AREAS = "empty editor; BOTTOM Output, Terminal, Notifications; (RIGHT) ";
     private static org.openide.windows.InputOutput e2eOutput;
 
     /** The areas of the project window with their own Output, Terminal and Notifications; "" when all is right. */
@@ -287,7 +287,7 @@ public final class LifecycleSteps extends E2ESupport {
         if ("[]".equals(notes)) {
             return "no notification in the window";
         }
-        // the dash: both areas go to the bar at the bottom and come back from there
+        // the dash: the panel goes to the bar at the bottom and comes back from there
         onEdt(() -> {
             ProjectWindows.minimizePanel(mode, true);
             return null;
@@ -300,7 +300,7 @@ public final class LifecycleSteps extends E2ESupport {
             return null;
         });
         String restored = onEdt(() -> ProjectWindows.layoutReport(mode));
-        if (!minimized.equals("empty editor; BOTTOM minimized Output, Terminal; RIGHT minimized Notifications") || !restored.equals(AREAS)) {
+        if (!minimized.equals("empty editor; BOTTOM minimized Output, Terminal, Notifications; (RIGHT) ") || !restored.equals(AREAS)) {
             return "minimized: " + minimized + "; restored: " + restored;
         }
         String report = exceptionReport(window);

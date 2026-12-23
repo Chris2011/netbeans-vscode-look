@@ -40,9 +40,9 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
 /**
- * What is right of the side bar in a project window (SPEC.md 3), as in VS Code: the editors, below them the panel, at
- * the far right a second panel. Output, Terminal and Notifications are this window's own; a tab can be dragged (or
- * moved with its menu) to the other area. NetBeans' floating windows have one area only, the editors; the two others
+ * What is right of the side bar in a project window (SPEC.md 3), as in VS Code: the editors, below them the panel with
+ * Output, Terminal and Notifications of this window, at the far right a second one for tabs dragged there (or moved with
+ * their menu). NetBeans' floating windows have one area only, the editors; the two others
  * are plain Swing. As in the main window the selected tab has an X, and the dash of an area minimizes it to a bar at
  * the bottom. Without an open file the editor area shows hints instead of a tab.
  */
@@ -118,7 +118,7 @@ final class ProjectLayout extends JPanel {
         notifications = new NotificationsView(n -> retitle(NOTIFICATIONS, n == 0 ? "" : "  " + n));
         add(new Tool(OUTPUT, "Output", "list-flat", output, Place.BOTTOM));
         add(new Tool(TERMINAL, "Terminal", "terminal", terminal, Place.BOTTOM));
-        add(new Tool(NOTIFICATIONS, "Notifications", "bell", notifications, Place.RIGHT));
+        add(new Tool(NOTIFICATIONS, "Notifications", "bell", notifications, Place.BOTTOM));
         notifications.dispatchCount();
         notifications.onReveal(() -> show(NOTIFICATIONS));
         terminal.setHost(new TerminalPanel.Host() {
@@ -402,7 +402,7 @@ final class ProjectLayout extends JPanel {
         return new int[] {areas.get(Place.BOTTOM).getHeight(), areas.get(Place.RIGHT).getWidth()};
     }
 
-    /** Areas with their tabs (E2E): "empty editor; BOTTOM Output, Terminal; RIGHT Notifications". */
+    /** Areas with their tabs (E2E): "empty editor; BOTTOM Output, Terminal, Notifications; (RIGHT) ". */
     String report() {
         StringBuilder sb = new StringBuilder(files ? "files" : start ? "start page" : "empty editor");
         areas.forEach((p, a) -> {

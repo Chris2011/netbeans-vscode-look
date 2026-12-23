@@ -511,10 +511,8 @@ public final class DemoScenario extends E2ESupport {
         waitFor(() -> editor(file) != null);
         onEdt(() -> { // room for the editor
             ViewWindow view = ProjectWindows.viewOf(own);
-            for (ViewWindow.Area a : new ViewWindow.Area[] {ViewWindow.Area.RIGHT, ViewWindow.Area.BOTTOM}) {
-                if (view.isVisible(a)) {
-                    view.toggle(a);
-                }
+            if (view.isVisible(ViewWindow.Area.BOTTOM)) {
+                view.toggle(ViewWindow.Area.BOTTOM);
             }
             return null;
         });

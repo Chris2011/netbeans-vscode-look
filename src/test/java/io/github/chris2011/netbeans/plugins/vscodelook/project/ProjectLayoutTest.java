@@ -32,13 +32,14 @@ public class ProjectLayoutTest {
         SwingUtilities.invokeAndWait(() -> {
             ProjectLayout l = new ProjectLayout();
             l.setEditors(new JLabel("tabs"));
-            assertEquals("empty editor; BOTTOM Output, Terminal; RIGHT Notifications", l.report());
+            assertEquals("empty editor; BOTTOM Output, Terminal, Notifications; (RIGHT) ", l.report());
             l.showFiles(true);
             assertTrue(l.report().startsWith("files;"));
 
             l.moveTool(ProjectLayout.OUTPUT, ProjectLayout.Place.RIGHT);
-            assertEquals("files; BOTTOM Terminal; RIGHT Notifications, Output", l.report());
+            assertEquals("files; BOTTOM Terminal, Notifications; RIGHT Output", l.report());
             assertTrue(l.isShown(ProjectLayout.OUTPUT));
+            l.moveTool(ProjectLayout.NOTIFICATIONS, ProjectLayout.Place.RIGHT);
             l.moveTool(ProjectLayout.TERMINAL, ProjectLayout.Place.RIGHT);
             assertFalse("an area without tabs goes", l.isVisible(ProjectLayout.Place.BOTTOM));
             l.setVisible(ProjectLayout.Place.RIGHT, false);
@@ -58,6 +59,7 @@ public class ProjectLayoutTest {
     public void tabsCloseAndAreasMinimize() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             ProjectLayout l = new ProjectLayout();
+            l.moveTool(ProjectLayout.NOTIFICATIONS, ProjectLayout.Place.RIGHT);
             l.close(ProjectLayout.OUTPUT);
             assertEquals("empty editor; BOTTOM Terminal; RIGHT Notifications", l.report());
             l.show(ProjectLayout.OUTPUT); // Window > Output, or a run writes to it
@@ -117,6 +119,7 @@ public class ProjectLayoutTest {
     public void sizesAreKept() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             ProjectLayout l = new ProjectLayout();
+            l.moveTool(ProjectLayout.NOTIFICATIONS, ProjectLayout.Place.RIGHT);
             l.setSize(1200, 800);
             layout(l);
             int[] size = l.sizes();
