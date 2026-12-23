@@ -216,6 +216,7 @@ public final class ActivityBar extends JPanel {
         }
         initComponents();
         setOpaque(true);
+        enableEvents(java.awt.AWTEvent.MOUSE_EVENT_MASK); // else a right click beside the icons goes to the window
         top.setInheritsPopupMenu(true);
         bottom.setInheritsPopupMenu(true);
         refill();

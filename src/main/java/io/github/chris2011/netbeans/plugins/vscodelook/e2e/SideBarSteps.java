@@ -786,12 +786,30 @@ public final class SideBarSteps extends E2ESupport {
         return null;
     }
 
-    /** A section dropped on the free activity bar: own icon (its group's), its view shows it; moved back, it goes. */
+    /** Right click beside the icons, too: the event comes from the window, as with a mouse. */
+    private static boolean menuBesideIcons() throws Exception {
+        return onEdt(() -> {
+            ActivityBar bar = ActivityBar.installed();
+            java.awt.Window w = javax.swing.SwingUtilities.getWindowAncestor(bar);
+            java.awt.Point p = javax.swing.SwingUtilities.convertPoint(bar, bar.getWidth() / 2, bar.top.getHeight() + 30, w);
+            java.awt.Point at = w.getLocationOnScreen();
+            w.dispatchEvent(new java.awt.event.MouseEvent(w, java.awt.event.MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0,
+                    p.x, p.y, at.x + p.x, at.y + p.y, 1, true, java.awt.event.MouseEvent.BUTTON3));
+            boolean open = Arrays.stream(javax.swing.MenuSelectionManager.defaultManager().getSelectedPath())
+                    .anyMatch(m -> m instanceof javax.swing.JPopupMenu && ((javax.swing.JPopupMenu) m).getInvoker() == bar);
+            javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
+            return open;
+        });
+    }
+
     /** Right click on an icon: ticks for all items; the menu stays open for more; hiding the shown view closes that view. */
     public Boolean hideItems() throws Exception {
         click(item("search"));
         waitFor(() -> SideBar.isShowing("search"));
         List<String> all = onEdt(() -> ActivityBar.installed().topNames());
+        if (!menuBesideIcons()) {
+            throw new AssertionError("no menu beside the icons");
+        }
         javax.swing.JPopupMenu menu = onEdt(() -> {
             javax.swing.JComponent icon = (javax.swing.JComponent) ActivityBar.installed().top.getComponent(1);
             java.awt.Point at = icon.getLocationOnScreen();
