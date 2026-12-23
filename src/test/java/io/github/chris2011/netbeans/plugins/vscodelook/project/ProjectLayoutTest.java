@@ -90,32 +90,6 @@ public class ProjectLayoutTest {
     }
 
     @Test
-    public void aWindowWithoutProjectsShowsTheStartPage() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            ProjectLayout l = new ProjectLayout();
-            l.showStart(true);
-            assertTrue(l.report(), l.report().startsWith("start page;"));
-            l.showStart(false);
-            assertTrue(l.report(), l.report().startsWith("empty editor;"));
-            l.showFiles(true);
-            l.showStart(true);
-            assertTrue("files hide the start page", l.report().startsWith("files;"));
-            l.dispose();
-        });
-    }
-
-    @Test
-    public void startPageOffersStartAndRecent() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            StartPage page = new StartPage();
-            page.fillRecent(java.util.List.of());
-            java.util.List<String> texts = page.texts();
-            assertTrue(texts.toString(), texts.containsAll(java.util.List.of("Start", "New Project...", "Open Project...",
-                    "Recent", "No recent projects")));
-        });
-    }
-
-    @Test
     public void sizesAreKept() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             ProjectLayout l = new ProjectLayout();

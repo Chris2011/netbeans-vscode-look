@@ -9,8 +9,8 @@ import org.openide.awt.ActionRegistration;
 import org.openide.util.NbBundle.Messages;
 
 /**
- * File › New Window (Ctrl+Shift+Alt+N), as in VS Code: a new window without projects that shows the start page; the
- * projects opened from it open there (SPEC.md 3).
+ * File › New Window (Ctrl+Shift+Alt+N), as in VS Code: a new window without projects; the projects opened
+ * from it open there (SPEC.md 3).
  */
 @ActionID(category = "Window", id = "io.github.chris2011.netbeans.plugins.vscodelook.NewWindowAction")
 @ActionRegistration(displayName = "#CTL_NewWindow")

@@ -6,6 +6,7 @@ import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar;
 import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityHost;
 import io.github.chris2011.netbeans.plugins.vscodelook.explorer.ExplorerViews;
 import io.github.chris2011.netbeans.plugins.vscodelook.palette.FileIndex;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.EditorBackground;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.OpenProjectAction;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
@@ -364,8 +365,8 @@ public final class LifecycleSteps extends E2ESupport {
 
     /**
      * "New Window" in the same instance: project a gets its own window (separated editor mode) with its tree, b stays
-     * open, a document of a lands in a's window; nothing of the main window moves in; closing a leaves the window with
-     * the start page, closing the window brings nothing back.
+     * open, a document of a lands in a's window; nothing of the main window moves in; closing a leaves the window
+     * empty, closing the window brings nothing back.
      */
     public Boolean openInProjectWindow() throws Exception {
         String dirs = System.getProperty(E2EScenario.PROP + ".projects");
@@ -457,7 +458,7 @@ public final class LifecycleSteps extends E2ESupport {
         if (!layout.isEmpty()) {
             throw new AssertionError("areas: " + layout);
         }
-        // the last file closes: hints again, no tab; panel and its output are the same as before
+        // the last file closes: the empty editor again, no tab; panel and its output are the same as before
         onEdt(() -> {
             for (TopComponent tc : org.openide.windows.WindowManager.getDefault().getOpenedTopComponents(
                     org.openide.windows.WindowManager.getDefault().findMode(mode))) {
@@ -474,15 +475,15 @@ public final class LifecycleSteps extends E2ESupport {
         if (!apart.isEmpty()) {
             throw new AssertionError(apart);
         }
-        // closing the project leaves the window, with the start page (as VS Code's Close Folder)
+        // closing the project leaves the window (as VS Code's Close Folder)
         projects.close(new Project[] {a});
-        String start = waitForValue(() -> onEdt(() -> ProjectWindows.layoutReport(mode)), r -> r.startsWith("start page"));
+        boolean without = waitFor(() -> java.util.Set.of().equals(ProjectWindows.windows().get(mode)));
         // closing the window: its output goes on in the main window
         onEdt(() -> {
             ProjectWindows.closeWindow(mode);
             return null;
         });
-        boolean closed = start.startsWith("start page") && waitFor(() -> org.openide.windows.WindowManager.getDefault().findMode(mode) == null
+        boolean closed = without && waitFor(() -> org.openide.windows.WindowManager.getDefault().findMode(mode) == null
                 && !ProjectWindows.windows().containsKey(mode));
         boolean kept = waitFor(() -> e2eOutput != null && !e2eOutput.isClosed());
         onEdt(() -> {
@@ -494,7 +495,7 @@ public final class LifecycleSteps extends E2ESupport {
         }
         if (!bothOpen || !window || !routed || !closed) {
             throw new AssertionError("bothOpen=" + bothOpen + " window=" + window + " (" + mode + ") routed=" + routed
-                    + " closed=" + closed + " (" + start + ")");
+                    + " closed=" + closed + " (without projects: " + without + ")");
         }
         return true;
     }
@@ -502,7 +503,7 @@ public final class LifecycleSteps extends E2ESupport {
     private static final String FRAME = "bar=true burger=true search=true view=explorer status=true editor=EmptyEditor";
 
     /**
-     * File &gt; New Window (Ctrl+Shift+Alt+N): a window without projects with the start page; a project opened from it
+     * File &gt; New Window (Ctrl+Shift+Alt+N): a window without projects with the empty editor of the main window; a project opened from it
      * opens there without asking; closing the window gives the project back to the main window.
      */
     public Boolean newEmptyWindow() throws Exception {
@@ -524,14 +525,17 @@ public final class LifecycleSteps extends E2ESupport {
         });
         String mode = waitForValue(() -> onEdt(() -> ProjectWindows.windows().keySet().stream()
                 .filter(m -> !before.contains(m)).findFirst().orElse("")), m -> !m.isEmpty());
-        String page = waitForValue(() -> onEdt(() -> ProjectWindows.layoutReport(mode)), r -> r.startsWith("start page"));
+        String page = waitForValue(() -> onEdt(() -> ProjectWindows.layoutReport(mode)), r -> r.startsWith("empty editor"));
         String frame = onEdt(() -> ProjectWindows.frameReport(mode));
         java.awt.Window window = onEdt(() -> javax.swing.SwingUtilities.getWindowAncestor(
                 org.openide.windows.WindowManager.getDefault().findMode(mode).getSelectedTopComponent()));
         Thread.sleep(1000);
-        snapshot(window, "new-window-start-page.png");
-        if (!page.startsWith("start page") || !frame.contains("view=null")) {
-            throw new AssertionError("new window: " + page + "; " + frame);
+        snapshot(window, "new-window.png");
+        List<String> wanted = org.openide.util.Utilities.actionsForPath(EditorBackground.ACTIONS).stream()
+                .map(x -> org.openide.awt.Actions.cutAmpersand(String.valueOf(x.getValue(javax.swing.Action.NAME)))).toList();
+        List<String> shown = onEdt(() -> find(window, EditorBackground.class).texts());
+        if (!page.startsWith("empty editor") || !frame.contains("view=null") || wanted.isEmpty() || !shown.equals(wanted)) {
+            throw new AssertionError("new window: " + page + "; " + frame + "; actions " + shown + " instead of " + wanted);
         }
         // a project opened for the main window goes there, though this window is in use when it has loaded
         onEdt(() -> {

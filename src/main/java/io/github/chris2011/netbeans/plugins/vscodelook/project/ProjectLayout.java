@@ -44,7 +44,7 @@ import javax.swing.SwingUtilities;
  * Output, Terminal and Notifications of this window, at the far right a second one for tabs dragged there (or moved with
  * their menu). NetBeans' floating windows have one area only, the editors; the two others
  * are plain Swing. As in the main window the selected tab has an X, and the dash of an area minimizes it to a bar at
- * the bottom. Without an open file the editor area shows hints instead of a tab.
+ * the bottom. Without an open file the editor area shows what the main window shows then.
  */
 final class ProjectLayout extends JPanel {
 
@@ -99,10 +99,7 @@ final class ProjectLayout extends JPanel {
     private final MinimizedBar bar = new MinimizedBar();
     private final CardLayout cards = new CardLayout();
     private final JPanel editors = new JPanel(cards);
-    /** The editor area without files: the shortcuts, or the start page in a window without projects. */
-    private final JPanel empty = new JPanel(new java.awt.GridBagLayout());
     private boolean files;
-    private boolean start;
     /** Where a dragged tab would go. */
     private Rectangle drop;
     /** Told when an area is shown or hidden (the buttons in the title bar). */
@@ -140,15 +137,8 @@ final class ProjectLayout extends JPanel {
             }
         });
 
-        io.github.chris2011.netbeans.plugins.vscodelook.theme.LookRefresh.with(empty,
-                () -> empty.setBackground(Colors.color("Nb.EmptyEditorArea.background", "#1F1F1F", "#FFFFFF")));
-        empty.add(EmptyEditor.hints());
-        JPanel card = new JPanel(new BorderLayout());
-        card.setOpaque(false);
-        card.setBorder(new RoundedPanes.CardBorder());
-        card.add(empty);
         editors.setOpaque(false);
-        editors.add(card, "empty");
+        editors.add(new EditorBackground(), "empty");
         vertical.setTopComponent(editors);
         vertical.setBottomComponent(areas.get(Place.BOTTOM));
         horizontal.setLeftComponent(vertical);
@@ -192,7 +182,7 @@ final class ProjectLayout extends JPanel {
         showFiles(files);
     }
 
-    /** The editors, or the hints while no file is open. */
+    /** The editors, or the background while no file is open. */
     void showFiles(boolean open) {
         files = open;
         cards.show(editors, open ? "files" : "empty");
@@ -200,18 +190,6 @@ final class ProjectLayout extends JPanel {
 
     boolean showsFiles() {
         return files;
-    }
-
-    /** Without files: the start page (window without projects) or the shortcuts. */
-    void showStart(boolean startPage) {
-        if (startPage == start && empty.getComponentCount() > 0) {
-            return;
-        }
-        start = startPage;
-        empty.removeAll();
-        empty.add(startPage ? new StartPage() : EmptyEditor.hints());
-        empty.revalidate();
-        empty.repaint();
     }
 
     // ---- areas ---------------------------------------------------------------------------------------
@@ -404,7 +382,7 @@ final class ProjectLayout extends JPanel {
 
     /** Areas with their tabs (E2E): "empty editor; BOTTOM Output, Terminal, Notifications; (RIGHT) ". */
     String report() {
-        StringBuilder sb = new StringBuilder(files ? "files" : start ? "start page" : "empty editor");
+        StringBuilder sb = new StringBuilder(files ? "files" : "empty editor");
         areas.forEach((p, a) -> {
             List<String> titles = new ArrayList<>();
             for (int i = 0; i < a.tabs.getTabCount(); i++) {

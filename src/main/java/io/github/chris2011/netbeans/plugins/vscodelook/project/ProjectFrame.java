@@ -388,7 +388,7 @@ final class ProjectFrame implements ActivityHost {
         Palette.RECENT.removeIf(i -> i.isOf(scope));
     }
 
-    /** The window's projects changed: title of the empty editor, start page, status bar. */
+    /** The window's projects changed: title of the empty editor, status bar. */
     void projectsChanged() {
         String title = ProjectWindows.title(mode.getName());
         for (TopComponent tc : WindowManager.getDefault().getOpenedTopComponents(mode)) {
@@ -400,7 +400,6 @@ final class ProjectFrame implements ActivityHost {
         if (window instanceof java.awt.Frame) {
             ((java.awt.Frame) window).setTitle(title);
         }
-        layout.showStart(ProjectWindows.dirsOf(mode.getName()).isEmpty());
         status.refreshBranch();
     }
 

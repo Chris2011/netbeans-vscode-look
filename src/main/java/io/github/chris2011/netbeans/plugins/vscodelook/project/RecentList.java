@@ -9,7 +9,7 @@ import org.netbeans.api.project.ProjectUtils;
 import org.openide.filesystems.FileUtil;
 
 /**
- * The projects opened last, newest first (Open Recent Project, start page): kept by this plugin in settings.json,
+ * The projects opened last, newest first (Open Recent Project): kept by this plugin in settings.json,
  * because NetBeans' own list ({@code RecentProjects}) is an API only for friend modules of {@code projectui}.
  */
 final class RecentList {

@@ -31,8 +31,8 @@ import org.openide.windows.WindowManager;
  * (none in a new empty window, Ctrl+Shift+Alt+N), with activity bar, side bar, menus, search box, panels with its own
  * Output, Terminal and Notifications and a status bar ({@link ProjectFrame}, {@link ProjectLayout}). Nothing of the
  * main window is moved into it. Its editor area is a separated editor mode of NetBeans' window system
- * ({@code createModeFromXml}, public API) and shows only files (while none is open: hints, or the start page of an
- * empty window); every document of its projects opens there, wherever it was opened from. A project closed in it
+ * ({@code createModeFromXml}, public API) and shows only files (while none is open: the same as the main
+ * window then); every document of its projects opens there, wherever it was opened from. A project closed in it
  * leaves the window; the window goes when it is closed, and its projects go back to the main window. The windows survive
  * a restart (NetBeans keeps separated modes; the projects of each window are remembered under
  * {@code projectWindows.<mode>}).
@@ -85,7 +85,7 @@ public final class ProjectWindows {
         Settings.prefs().put(PREF + mode, String.join(File.pathSeparator, paths));
     }
 
-    /** A window's projects changed: the main window's too, and the window's title and start page. */
+    /** A window's projects changed: the main window's too, and the window's title. */
     private static void projectsChanged() {
         ProjectScope.changed();
         ProjectFrame.all().forEach(ProjectFrame::projectsChanged);
@@ -104,7 +104,7 @@ public final class ProjectWindows {
         relocateDocuments();
     }
 
-    /** A new window without projects, showing the start page (Ctrl+Shift+Alt+N). Call on the EDT. */
+    /** A new window without projects (Ctrl+Shift+Alt+N). Call on the EDT. */
     public static void openEmpty() {
         listen();
         show(newWindow(Set.of()));
@@ -657,7 +657,7 @@ public final class ProjectWindows {
         }
     }
 
-    /** Projects closed in NetBeans leave their window; the window stays (with the start page when none is left). */
+    /** Projects closed in NetBeans leave their window; the window stays, also without any. */
     static void forgetClosedProjects() {
         if (!loaded) {
             return; // the projects of the last session are still opening
