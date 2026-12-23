@@ -1,0 +1,6 @@
+// Builds this module without the plugin collection it usually is a part of (GitHub, .github/workflows/nbm.yml):
+//   standalone/gradlew -p standalone :vscode-look:packageNbm -PnetbeansInstallDir=<NetBeans 31>
+rootProject.name = 'vscode-look-standalone'
+
+include 'vscode-look'
+project(':vscode-look').projectDir = file('..')

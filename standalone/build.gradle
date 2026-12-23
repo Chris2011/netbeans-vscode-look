@@ -1,0 +1,72 @@
+// The part of the plugin collection's build.gradle this module needs for its NBM and tests. A change there that
+// concerns the NBM belongs here, too.
+
+class NbmExtension {
+    String moduleAuthor
+    String moduleName
+    String codeNameBase
+    String homepageUrl
+}
+
+subprojects {
+    apply plugin: 'java'
+
+    group = 'io.github.chris2011.netbeans.plugins'
+
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+
+    repositories {
+        mavenCentral()
+    }
+
+    extensions.create('nbm', NbmExtension)
+
+    afterEvaluate {
+        jar {
+            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+            manifest {
+                attributes('OpenIDE-Module': nbm.codeNameBase,
+                    'OpenIDE-Module-Specification-Version': project.version,
+                    'OpenIDE-Module-Implementation-Version': project.version,
+                    'OpenIDE-Module-Name': nbm.moduleName,
+                    'OpenIDE-Module-Short-Description': project.description,
+                    'OpenIDE-Module-Long-Description': project.description)
+            }
+        }
+    }
+
+    dependencies {
+        annotationProcessor "org.netbeans.api:org-netbeans-api-annotations-common:${netbeansPlatformVersion}"
+        annotationProcessor "org.netbeans.api:org-openide-util:${netbeansPlatformVersion}"
+        annotationProcessor "org.netbeans.api:org-openide-util-lookup:${netbeansPlatformVersion}"
+        testImplementation 'junit:junit:4.13.2'
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+    }
+
+    // the annotation processors look for resources (@StaticResource) among the classes
+    tasks.register('copyResourcesToClasses', Copy) {
+        from 'src/main/resources'
+        into "${buildDir}/classes/java/main"
+    }
+    tasks.named('compileJava') {
+        dependsOn 'copyResourcesToClasses'
+        options.annotationProcessorPath = configurations.annotationProcessor + files("${buildDir}/classes/java/main")
+    }
+
+    tasks.register('generateNbmInfo') // the module has its own Info.xml and turns this off
+
+    tasks.register('packageNbm', Zip) {
+        dependsOn jar, generateNbmInfo
+        archiveExtension = 'nbm'
+        archiveBaseName = project.name
+        destinationDirectory = file("${buildDir}/nbm")
+        from(jar.outputs.files) {
+            into 'netbeans/modules'
+        }
+        from("${projectDir}/src/main/nbm")
+    }
+}
