@@ -18,6 +18,8 @@ import javax.swing.SwingUtilities;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ProjectUtils;
 import org.netbeans.api.project.ui.OpenProjects;
+import org.openide.awt.Notification;
+import org.openide.awt.NotificationDisplayer;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.loaders.DataObject;
@@ -44,6 +46,8 @@ public final class ProjectWindows {
     /** Mode name to the project folders of its window (none: an empty window). The sets are replaced, never changed. */
     private static final Map<String, Set<File>> WINDOWS = new ConcurrentHashMap<>();
     private static boolean listening;
+    /** Offers the workspace from before a group was opened. */
+    private static Notification replaced;
     /** The projects of the last session are open: from now on a project missing from NetBeans' list was closed. */
     private static volatile boolean loaded;
 
@@ -153,7 +157,7 @@ public final class ProjectWindows {
 
     /**
      * Opens the projects of a group in the window of {@code scope} (null: a new window), with {@code only} instead of the
-     * projects there, which close. They are looked up in the background. Any thread.
+     * projects there, which close (a notification brings them back). They are looked up in the background. Any thread.
      */
     public static void openAll(ProjectScope scope, java.util.Collection<File> dirs, boolean only) {
         RP.post(() -> {
@@ -188,20 +192,43 @@ public final class ProjectWindows {
         listen();
         ProjectScope in = scope;
         if (in == null) {
-            Mode mode = newWindow(Set.of());
+            Mode mode = newWindow(Arrays.stream(projects).map(ProjectWindows::dirOf).collect(java.util.stream.Collectors.toSet())); // with the Explorer
             show(mode);
             in = new ProjectScope(mode.getName());
         }
         List<Project> others = new ArrayList<>(Arrays.asList(in.projects()));
         others.removeAll(Arrays.asList(projects));
+        List<Project> added = new ArrayList<>(Arrays.asList(projects));
+        added.removeAll(Arrays.asList(OpenProjects.getDefault().getOpenProjects()));
+        Project main = OpenProjects.getDefault().getMainProject();
         moveInto(in, projects);
         if (only && !others.isEmpty()) {
-            boolean main = in == ProjectScope.MAIN && others.contains(OpenProjects.getDefault().getMainProject());
             OpenProjects.getDefault().close(others.toArray(new Project[0]));
-            if (main) {
+            boolean mainClosed = in == ProjectScope.MAIN && others.contains(main);
+            if (mainClosed) {
                 OpenProjects.getDefault().setMainProject(projects[0]);
             }
+            offerRestore(in, others, added, mainClosed ? main : null);
         }
+    }
+
+    /** "Restore" opens the closed projects again and closes those that came instead; {@code main}: null, or the main project before. */
+    private static void offerRestore(ProjectScope in, List<Project> closed, List<Project> added, Project main) {
+        if (replaced != null) {
+            replaced.clear(); // only the last workspace comes back
+        }
+        Notification[] n = {null};
+        n[0] = NotificationDisplayer.getDefault().notify(
+                "Workspace replaced, " + (closed.size() == 1 ? "1 project" : closed.size() + " projects") + " closed",
+                io.github.chris2011.netbeans.plugins.vscodelook.common.ActivityIcons.text("projects", 16), "Restore", e -> {
+                    n[0].clear();
+                    moveInto(in, closed.toArray(new Project[0]));
+                    OpenProjects.getDefault().close(added.toArray(new Project[0]));
+                    if (main != null) {
+                        OpenProjects.getDefault().setMainProject(main);
+                    }
+                });
+        replaced = n[0];
     }
 
     /** A new window: a separated editor mode of NetBeans' window system with the given projects. */
