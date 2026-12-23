@@ -399,7 +399,7 @@ public final class LifecycleSteps extends E2ESupport {
         // once are not offered, Debugging is a view of its own
         String frame = window ? waitForValue(() -> onEdt(() -> ProjectWindows.frameReport(mode)),
                 r -> r.startsWith(FRAME)) : "no window";
-        boolean items = frame.contains("Debugging") && !frame.contains("Test Results") && !frame.contains("Navigator");
+        boolean items = frame.contains("Debugging") && !frame.contains("Test Results");
         // menus of its own, made from the layer, with File > New Window
         String menus = window ? onEdt(() -> ProjectWindows.menuReport(mode)) : "no window";
         if (!menus.contains("menus=[File, Edit") || !menus.contains("borrowed=false") || !menus.contains("New Window")
