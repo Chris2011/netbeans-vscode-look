@@ -43,10 +43,15 @@ public final class WindowTitle {
         return productName(frame == null ? null : frame.getTitle());
     }
 
-    /** The title without the " - project" part NetBeans adds. */
+    /** The part of the title that names NetBeans: the project comes before or after it, depending on the version. */
     public static String productName(String title) {
         if (title == null || title.isBlank()) {
             return "Apache NetBeans";
+        }
+        for (String part : title.split(" - ")) {
+            if (part.contains("Apache NetBeans")) {
+                return part.trim();
+            }
         }
         int dash = title.indexOf(" - ");
         return (dash > 0 ? title.substring(0, dash) : title).trim();

@@ -10,6 +10,7 @@ public class WindowTitleTest {
     public void productNameWithoutProjectPart() {
         assertEquals("Apache NetBeans IDE 31", WindowTitle.productName("Apache NetBeans IDE 31"));
         assertEquals("Apache NetBeans IDE 31", WindowTitle.productName("Apache NetBeans IDE 31 - b 1"));
+        assertEquals("Apache NetBeans IDE 31", WindowTitle.productName("shop-api - Apache NetBeans IDE 31"));
         assertEquals("Apache NetBeans", WindowTitle.productName(null));
     }
 }
