@@ -54,6 +54,43 @@ public class ActivityBarTest {
     }
 
     @Test
+    public void itemsAreHiddenInTheContextMenuAndComeBackToTheirPlace() throws Exception {
+        Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+        ActivityBar[] bar = new ActivityBar[1];
+        try {
+            SwingUtilities.invokeAndWait(() -> bar[0] = new ActivityBar());
+            List<String> all = bar[0].topNames();
+            tick(bar[0], "Services");
+            tick(bar[0], "Navigator");
+            List<String> less = new ArrayList<>(all);
+            less.removeAll(List.of("Services", "Navigator"));
+            assertEquals(less, bar[0].topNames());
+            assertEquals("a drag keeps the place of hidden ones", ActivityBar.items().size(), bar[0].topOrder().size());
+            tick(bar[0], "Services");
+            tick(bar[0], "Navigator");
+            assertEquals(all, bar[0].topNames());
+        } finally {
+            io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs()
+                    .remove(io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.HIDDEN_ITEMS);
+            SwingUtilities.invokeAndWait(bar[0]::dispose);
+        }
+    }
+
+    private static void tick(ActivityBar bar, String name) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            for (Component c : ((JComponent) bar.top.getComponent(0)).getComponentPopupMenu().getComponents()) { // of an icon: the one of the bar
+                if (name.equals(((javax.swing.JMenuItem) c).getText())) {
+                    ((javax.swing.JMenuItem) c).doClick(0);
+                }
+            }
+        });
+        for (int i = 0; i < 20; i++) { // the option tells the bar
+            Thread.sleep(20);
+            SwingUtilities.invokeAndWait(() -> { });
+        }
+    }
+
+    @Test
     public void aBarOfAnotherWindowLeavesOutWhatItDoesNotOfferAndKeepsTheirPlaces() throws Exception {
         Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {

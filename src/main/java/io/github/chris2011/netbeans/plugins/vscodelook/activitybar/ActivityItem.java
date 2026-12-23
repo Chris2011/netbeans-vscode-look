@@ -28,4 +28,9 @@ public final class ActivityItem {
         this.badge = badge;
         this.sideBar = sideBar;
     }
+
+    /** Tells items apart; views made of a section have the icon of another one. */
+    String key() {
+        return viewId != null ? viewId : windowId != null ? windowId : name;
+    }
 }

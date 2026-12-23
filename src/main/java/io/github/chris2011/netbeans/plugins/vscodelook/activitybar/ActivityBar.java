@@ -24,9 +24,11 @@ import java.util.List;
 import java.util.logging.Logger;
 import javax.swing.Action;
 import javax.swing.BoxLayout;
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 import javax.swing.event.ChangeListener;
 import org.openide.filesystems.FileUtil;
@@ -37,7 +39,7 @@ import org.openide.windows.WindowManager;
 /**
  * Vertical bar at the left edge of the main window, like the activity bar of VS Code (SPEC.md 2.2).
  * A click toggles: side bar views (Explorer, Search, Source Control, Services) and NetBeans windows go on and off.
- * Items can be reordered by dragging; the order is saved.
+ * Items can be reordered by dragging, and hidden in the context menu; both are saved.
  */
 public final class ActivityBar extends JPanel {
 
@@ -107,10 +109,7 @@ public final class ActivityBar extends JPanel {
                 bars.add(installed);
             }
             for (ActivityBar bar : bars) {
-                bar.top.removeAll();
-                bar.fill(bar.top, ordered(items(), Settings.itemOrder()));
-                bar.top.revalidate();
-                bar.top.repaint();
+                bar.refill();
             }
         });
     }
@@ -191,6 +190,8 @@ public final class ActivityBar extends JPanel {
     private final java.util.prefs.PreferenceChangeListener shownOption = e -> {
         if (SHOWN.equals(e.getKey())) {
             SwingUtilities.invokeLater(() -> setVisible(Settings.prefs().getBoolean(SHOWN, true)));
+        } else if (Settings.HIDDEN_ITEMS.equals(e.getKey())) {
+            SwingUtilities.invokeLater(this::refill);
         }
     };
 
@@ -215,7 +216,9 @@ public final class ActivityBar extends JPanel {
         }
         initComponents();
         setOpaque(true);
-        fill(top, ordered(items(), Settings.itemOrder()));
+        top.setInheritsPopupMenu(true);
+        bottom.setInheritsPopupMenu(true);
+        refill();
         fill(bottom, BOTTOM);
         TopComponent.getRegistry().addPropertyChangeListener(windowListener);
         DataObject.getRegistry().addChangeListener(modifiedListener);
@@ -247,6 +250,45 @@ public final class ActivityBar extends JPanel {
             return at < 0 ? Integer.MAX_VALUE : at;
         }));
         return sorted;
+    }
+
+    /** The items at the top as the options say now. */
+    private void refill() {
+        List<String> hidden = Settings.hiddenItems();
+        List<ActivityItem> shown = ordered(items(), Settings.itemOrder());
+        shown.removeIf(i -> hidden.contains(i.key()));
+        top.removeAll();
+        fill(top, shown);
+        top.revalidate();
+        top.repaint();
+    }
+
+    /** Right click anywhere on the bar: a tick for each item it shows, in every window. The options at the bottom stay. */
+    @Override
+    public JPopupMenu getComponentPopupMenu() {
+        JPopupMenu menu = new JPopupMenu() {
+            @Override
+            public void show(Component over, int x, int y) { // of the bar: Java closes it when the icon under it goes away
+                java.awt.Point at = SwingUtilities.convertPoint(over, x, y, ActivityBar.this);
+                super.show(ActivityBar.this, at.x, at.y);
+            }
+        };
+        List<String> hidden = Settings.hiddenItems();
+        for (ActivityItem item : ordered(items(), Settings.itemOrder())) {
+            if (host != null && !host.offers(item)) {
+                continue;
+            }
+            JCheckBoxMenuItem tick = new JCheckBoxMenuItem(item.name, !hidden.contains(item.key()));
+            tick.putClientProperty("CheckBoxMenuItem.doNotCloseOnMouseClick", true); // several in one go
+            tick.addActionListener(e -> {
+                if (!tick.isSelected() && isActive(item, top)) {
+                    activate(item, top); // closes it: nothing would show what is open
+                }
+                Settings.setHidden(item.key(), !tick.isSelected());
+            });
+            menu.add(tick);
+        }
+        return menu;
     }
 
     private void fill(JPanel column, List<ActivityItem> items) {

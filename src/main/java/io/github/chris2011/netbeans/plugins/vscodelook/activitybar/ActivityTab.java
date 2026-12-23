@@ -27,6 +27,7 @@ public final class ActivityTab extends JComponent {
         this.item = item;
         this.icon = ActivityIcons.get(item.icon, ActivityBar.baseSize() / 2);
         setToolTipText(item.name);
+        setInheritsPopupMenu(true); // of the bar: which items it shows
         setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         Dimension size = new Dimension(ActivityBar.itemSize(), ActivityBar.itemSize());
         setPreferredSize(size);

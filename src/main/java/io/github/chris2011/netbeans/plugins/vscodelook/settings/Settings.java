@@ -9,6 +9,7 @@ public final class Settings {
 
     public static final String MULTIPLE_VIEWS = "multipleViews";
     public static final String ITEM_ORDER = "itemOrder";
+    public static final String HIDDEN_ITEMS = "hiddenItems";
     public static final String KEYS_VSCODE = "keysVsCode";
     public static final String KEYS_SHIFT_SHIFT = "keysShiftShift";
     public static final String BURGER_MENU = "burgerMenu";
@@ -48,6 +49,21 @@ public final class Settings {
 
     public static void setItemOrder(List<String> order) {
         prefs().put(ITEM_ORDER, String.join(",", order));
+    }
+
+    /** Keys of the items the activity bar does not show. */
+    public static List<String> hiddenItems() {
+        String value = prefs().get(HIDDEN_ITEMS, "");
+        return value.isEmpty() ? List.of() : Arrays.asList(value.split(","));
+    }
+
+    public static void setHidden(String item, boolean hidden) {
+        List<String> all = new java.util.ArrayList<>(hiddenItems());
+        all.remove(item);
+        if (hidden) {
+            all.add(item);
+        }
+        prefs().put(HIDDEN_ITEMS, String.join(",", all));
     }
 
     public static boolean expanded(String section, boolean byDefault) {
