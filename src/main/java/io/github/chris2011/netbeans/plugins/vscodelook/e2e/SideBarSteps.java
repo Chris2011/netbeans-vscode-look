@@ -787,6 +787,65 @@ public final class SideBarSteps extends E2ESupport {
     }
 
     /** A section dropped on the free activity bar: own icon (its group's), its view shows it; moved back, it goes. */
+    /** Right click on an icon: ticks for all items; the menu stays open for more; hiding the shown view closes that view. */
+    public Boolean hideItems() throws Exception {
+        click(item("search"));
+        waitFor(() -> SideBar.isShowing("search"));
+        List<String> all = onEdt(() -> ActivityBar.installed().topNames());
+        javax.swing.JPopupMenu menu = onEdt(() -> {
+            javax.swing.JComponent icon = (javax.swing.JComponent) ActivityBar.installed().top.getComponent(1);
+            java.awt.Point at = icon.getLocationOnScreen();
+            icon.dispatchEvent(new java.awt.event.MouseEvent(icon, java.awt.event.MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0,
+                    20, 20, at.x + 20, at.y + 20, 1, true, java.awt.event.MouseEvent.BUTTON3));
+            return Arrays.stream(javax.swing.MenuSelectionManager.defaultManager().getSelectedPath())
+                    .filter(javax.swing.JPopupMenu.class::isInstance).map(javax.swing.JPopupMenu.class::cast).findFirst().orElse(null);
+        });
+        if (menu == null) {
+            throw new AssertionError("no menu");
+        }
+        try {
+            int offered = onEdt(menu::getComponentCount);
+            clickTick(menu, "Services");
+            boolean gone = waitFor(() -> !ActivityBar.installed().topNames().contains("Services"));
+            Thread.sleep(300);
+            boolean open = onEdt(menu::isShowing);
+            if (!gone || !open || offered != all.size()) {
+                throw new AssertionError("hidden " + gone + ", menu still open " + open + ", " + offered + " items for " + all);
+            }
+            snapshot(onEdt(() -> javax.swing.SwingUtilities.getWindowAncestor(menu)), "activity-bar-menu.png");
+            clickTick(menu, "Search");
+            if (!waitFor(() -> !ActivityBar.installed().topNames().contains("Search") && !SideBar.isShowing("search"))) {
+                throw new AssertionError("Search still there: " + onEdt(() -> ActivityBar.installed().topNames()));
+            }
+            snapshotRaw("activity-bar-hidden.png");
+            if (onEdt(menu::isShowing)) {
+                snapshot(onEdt(() -> javax.swing.SwingUtilities.getWindowAncestor(menu)), "activity-bar-menu-2.png");
+            }
+        } finally {
+            onEdt(() -> {
+                menu.setVisible(false);
+                io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs()
+                        .remove(io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.HIDDEN_ITEMS);
+                SideBar.show("explorer", false);
+                return null;
+            });
+        }
+        return waitFor(() -> ActivityBar.installed().topNames().equals(all));
+    }
+
+    /** As a mouse click: released over the item. */
+    private static void clickTick(javax.swing.JPopupMenu menu, String name) throws Exception {
+        onEdt(() -> {
+            for (Component c : menu.getComponents()) {
+                if (name.equals(((javax.swing.JMenuItem) c).getText())) {
+                    c.dispatchEvent(new java.awt.event.MouseEvent(c, java.awt.event.MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0,
+                            5, 5, 1, false, java.awt.event.MouseEvent.BUTTON1));
+                }
+            }
+            return null;
+        });
+    }
+
     public Boolean sectionToActivityBar() throws Exception {
         String id = onEdt(() -> io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.CustomViews.create(
                 "plugins.available", "plugins"));

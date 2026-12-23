@@ -172,6 +172,7 @@ public final class E2EScenario {
             step("explorer: every project in a Git repository shows its branch", sideBarSteps::branchesShown);
             step("explorer: project menu: Find... searches the project", sideBarSteps::findInProject);
             step("find in projects: Ctrl+Shift+F opens the Search view with NetBeans' scopes", sideBarSteps::findInProjects);
+            step("activity bar: items hidden and shown by its context menu", sideBarSteps::hideItems);
             step("a section dropped on the activity bar becomes its own view with its group's icon", sideBarSteps::sectionToActivityBar);
             step("large icons: main tool bar 24 px; installed theme keeps FlatLaf's scroll bar size", () -> {
                 int size = org.openide.awt.ToolbarPool.getDefault().getPreferredIconSize();
