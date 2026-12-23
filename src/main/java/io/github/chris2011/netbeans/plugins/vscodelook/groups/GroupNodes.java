@@ -2,6 +2,7 @@ package io.github.chris2011.netbeans.plugins.vscodelook.groups;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
 import io.github.chris2011.netbeans.plugins.vscodelook.explorer.ExplorerViews;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.OpenProjectAction;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
@@ -13,7 +14,6 @@ import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +40,8 @@ import org.openide.xml.XMLUtil;
 
 /**
  * The section "Project Groups" of the Explorer: every group with its projects, open ones as in the section Projects, closed
- * ones dim (a double click opens one), and last the projects of the window that are in no group.
+ * ones dim (a double click opens one), and last the workspace: all open projects of the window, in a group or not. It is
+ * always there and cannot be deleted.
  */
 public final class GroupNodes {
 
@@ -120,15 +121,13 @@ public final class GroupNodes {
         return FileUtil.toFile(p.getProjectDirectory());
     }
 
-    /** The projects of the window that are in no group. */
-    static List<File> ungrouped(ProjectScope scope) {
-        Set<File> grouped = new HashSet<>();
-        ProjectGroups.all().forEach(g -> grouped.addAll(g.dirs));
-        return Arrays.stream(scope.projects()).map(GroupNodes::dir).filter(d -> d != null && !grouped.contains(d)).collect(Collectors.toList());
+    /** The open projects of the window. */
+    static List<File> workspace(ProjectScope scope) {
+        return Arrays.stream(scope.projects()).map(GroupNodes::dir).filter(d -> d != null).collect(Collectors.toList());
     }
 
     private static final class GroupNode extends AbstractNode {
-        /** Null: the projects in no group. */
+        /** Null: the workspace. */
         private final String group;
         private final ProjectScope scope;
         private final Watch watch;
@@ -138,6 +137,7 @@ public final class GroupNodes {
             this.group = group;
             this.scope = scope;
             setName(group == null ? NO_GROUP : group);
+            setValue("customDelete", Boolean.TRUE); // Delete asks in destroy(), as the menu does
             label();
             watch = new Watch(() -> {
                 label();
@@ -147,12 +147,12 @@ public final class GroupNodes {
 
         private List<File> dirs() {
             ProjectGroups.Group g = group == null ? null : ProjectGroups.get(group);
-            return g != null ? new ArrayList<>(g.dirs) : group == null ? ungrouped(scope) : List.of();
+            return g != null ? new ArrayList<>(g.dirs) : group == null ? workspace(scope) : List.of();
         }
 
         private void label() {
             setDisplayName((group == null ? WORKSPACE : group) + "  " + dirs().size());
-            setShortDescription(group == null ? "Open projects in no group" : "Project group");
+            setShortDescription(group == null ? "All open projects of this window" : "Project group");
         }
 
         @Override
@@ -173,7 +173,13 @@ public final class GroupNodes {
 
         @Override
         public void destroy() {
-            ProjectGroups.delete(group);
+            GroupPanel.delete(group);
+        }
+
+        private Action open(String name, ProjectScope in, boolean only) {
+            Action a = HeaderActions.action(name, null, () -> ProjectWindows.openAll(in, dirs(), only));
+            a.setEnabled(!dirs().isEmpty());
+            return a;
         }
 
         @Override
@@ -182,11 +188,13 @@ public final class GroupNodes {
                 return new Action[] {HeaderActions.action("New Group of These Projects...", null, () -> GroupPanel.show(scope, null, dirs()))};
             }
             return new Action[] {
-                HeaderActions.action("Open All Projects", null, () -> ProjectWindows.openAll(scope, dirs(), false)),
-                HeaderActions.action("Open Only This Group", null, () -> ProjectWindows.openAll(scope, dirs(), true)),
-                HeaderActions.action("Open in New Window", null, () -> ProjectWindows.openAll(null, dirs(), true)),
+                open("Open Group", scope, true), // it becomes the workspace
+                open("Add to Workspace", scope, false),
+                open("Open in New Window", null, true),
                 null,
+                HeaderActions.action("Add Projects...", null, () -> ProjectGroups.change(group, OpenProjectAction.choose(), true)),
                 HeaderActions.action("Edit Group...", null, () -> GroupPanel.show(scope, group, List.of())),
+                HeaderActions.action("Duplicate Group", null, () -> ProjectGroups.duplicate(group)),
                 HeaderActions.action("Delete Group", null, () -> GroupPanel.delete(group))};
         }
     }
@@ -231,7 +239,7 @@ public final class GroupNodes {
                     open.put(dir(p), p);
                 }
             }
-            (g != null ? g.dirs : group == null ? ungrouped(scope) : Set.<File>of()).stream()
+            (g != null ? g.dirs : group == null ? workspace(scope) : Set.<File>of()).stream()
                     .sorted((a, b) -> a.getName().compareToIgnoreCase(b.getName())).forEach(d -> keys.add(new Item(d, open.get(d))));
             return true;
         }
@@ -254,7 +262,11 @@ public final class GroupNodes {
             setName(dir.getPath());
             setDisplayName(dir.getName());
             setShortDescription(dir.getPath() + " (closed)");
-            setIconBaseWithExtension("io/github/chris2011/netbeans/plugins/vscodelook/icons/projects.svg");
+        }
+
+        @Override
+        public Image getIcon(int type) {
+            return ImageUtilities.icon2Image(io.github.chris2011.netbeans.plugins.vscodelook.common.ActivityIcons.text("projects", 16));
         }
 
         @Override

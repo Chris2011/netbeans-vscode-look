@@ -16,8 +16,8 @@ import org.openide.util.NbPreferences;
 import org.openide.util.Utilities;
 
 /**
- * Named groups of projects with a color, like the tab groups of a browser (SPEC.md 2za). A project can be in several; one in
- * none belongs to the workspace. NetBeans' groups have no public API and are one at a time for the whole IDE, so these are
+ * Named groups of projects with a color, like the tab groups of a browser (SPEC.md 2za). A project can be in several; the
+ * workspace is no group but all open projects. NetBeans' groups have no public API and are one at a time for the whole IDE, so these are
  * our own, in settings.json; those made in NetBeans are taken over once.
  */
 public final class ProjectGroups {
@@ -80,11 +80,23 @@ public final class ProjectGroups {
         store(all);
     }
 
-    /** Its projects stay open; those in no other group belong to the workspace again. */
+    /** Its open projects stay open, in the workspace. */
     public static void delete(String name) {
         List<Group> all = all();
         all.removeIf(g -> g.name.equals(name));
         store(all);
+    }
+
+    /** A copy with a name and a color of its own; from then on the two have nothing to do with each other. */
+    public static void duplicate(String name) {
+        Group g = get(name);
+        if (g != null) {
+            String copy = name + " copy";
+            for (int i = 2; get(copy) != null; i++) {
+                copy = name + " copy " + i;
+            }
+            save(null, new Group(copy, freeColor(), g.dirs));
+        }
     }
 
     /** Puts projects into a group, or takes them out. */

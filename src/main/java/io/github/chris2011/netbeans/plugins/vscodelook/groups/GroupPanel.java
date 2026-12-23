@@ -1,5 +1,6 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.groups;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.project.OpenProjectAction;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.theme.WorkspaceColors;
 import java.awt.Component;
@@ -18,23 +19,31 @@ import java.util.stream.Collectors;
 import javax.swing.ButtonGroup;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JToggleButton;
+import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import org.netbeans.api.project.Project;
+import org.netbeans.api.project.ProjectInformation;
+import org.netbeans.api.project.ProjectUtils;
+import org.netbeans.api.project.ui.OpenProjects;
 import org.openide.DialogDescriptor;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
+import org.openide.util.RequestProcessor;
 
 /**
  * The dialog "Project Groups" (Matisse form): at the left the groups and "New Group", at the right name, color and the
- * projects that belong to it, the whole workspace with one tick.
+ * projects that belong to it: the whole workspace with one tick, others from the file chooser, or none.
  */
 public final class GroupPanel extends javax.swing.JPanel {
 
+    private static final RequestProcessor RP = new RequestProcessor(GroupPanel.class.getName());
     /** The first in the list: the group to be made. */
     private static final ProjectGroups.Group NEW = new ProjectGroups.Group("", "#000000", List.of());
 
@@ -62,6 +71,7 @@ public final class GroupPanel extends javax.swing.JPanel {
         nameLabel.setLabelFor(name);
         name.setName("group.name");
         save.setName("group.save");
+        more.setName("group.more");
         name.putClientProperty("JTextField.placeholderText", "Name of the group");
         groups.getAccessibleContext().setAccessibleName("Groups");
         projectsScroll.getVerticalScrollBar().setUnitIncrement(16);
@@ -101,7 +111,7 @@ public final class GroupPanel extends javax.swing.JPanel {
             }
         });
         whole.addActionListener(e -> {
-            boxes.forEach((box, dir) -> box.setSelected(whole.isSelected() && workspace.contains(dir)));
+            boxes.forEach((box, dir) -> box.setSelected(workspace.contains(dir) ? whole.isSelected() : box.isSelected()));
             check();
         });
         groups.addListSelectionListener(e -> {
@@ -109,7 +119,84 @@ public final class GroupPanel extends javax.swing.JPanel {
                 load(groups.getSelectedValue());
             }
         });
+        more.addActionListener(e -> add(OpenProjectAction.choose()));
         fill(null);
+    }
+
+    /** Ticks these projects, open or not. */
+    final void add(Collection<File> dirs) {
+        for (File dir : dirs) {
+            JCheckBox box = boxes.entrySet().stream().filter(e -> e.getValue().equals(dir)).map(Map.Entry::getKey).findFirst()
+                    .orElseGet(() -> box(dir));
+            box.setSelected(true);
+            projects.revalidate();
+            javax.swing.SwingUtilities.invokeLater(() -> projects.scrollRectToVisible(box.getBounds()));
+        }
+        check();
+    }
+
+    /** Null: not open. */
+    private static Project open(File dir) {
+        return Arrays.stream(OpenProjects.getDefault().getOpenProjects()).filter(p -> dir.equals(GroupNodes.dir(p))).findFirst().orElse(null);
+    }
+
+    private static String name(File dir) {
+        Project p = open(dir);
+        return p == null ? dir.getName() : ProjectUtils.getInformation(p).getDisplayName();
+    }
+
+    /** Name and icon as in the Explorer. */
+    static void describe(JCheckBox box, ProjectInformation info) {
+        box.setText(info.getDisplayName());
+        Icon type = info.getIcon();
+        if (type != null) {
+            box.setIcon(new Icon() { // an icon of a check box takes the place of the tick: both in one
+                private Icon tick() {
+                    return UIManager.getIcon("CheckBox.icon");
+                }
+
+                @Override
+                public void paintIcon(Component c, java.awt.Graphics g, int x, int y) {
+                    tick().paintIcon(c, g, x, y + (getIconHeight() - tick().getIconHeight()) / 2);
+                    type.paintIcon(c, g, x + tick().getIconWidth() + box.getIconTextGap(), y + (getIconHeight() - type.getIconHeight()) / 2);
+                }
+
+                @Override
+                public int getIconWidth() {
+                    return tick().getIconWidth() + box.getIconTextGap() + type.getIconWidth();
+                }
+
+                @Override
+                public int getIconHeight() {
+                    return Math.max(tick().getIconHeight(), type.getIconHeight());
+                }
+            });
+        }
+    }
+
+    private JCheckBox box(File dir) {
+        JCheckBox box = new JCheckBox(dir.getName());
+        box.setToolTipText(dir.getPath());
+        Project open = open(dir);
+        if (open != null) {
+            describe(box, ProjectUtils.getInformation(open));
+        } else {
+            RP.post(() -> { // may have to load it
+                try {
+                    Project p = OpenProjectAction.findProject(dir);
+                    if (p != null) {
+                        ProjectInformation info = ProjectUtils.getInformation(p);
+                        javax.swing.SwingUtilities.invokeLater(() -> describe(box, info));
+                    }
+                } catch (java.io.IOException | IllegalArgumentException ex) {
+                    // not there anymore: the name of the folder stays
+                }
+            });
+        }
+        box.addActionListener(e -> check());
+        boxes.put(box, dir);
+        projects.add(box);
+        return box;
     }
 
     /** The groups there are; selects the one with that name, else the new one. */
@@ -133,15 +220,11 @@ public final class GroupPanel extends javax.swing.JPanel {
         Set<File> all = new LinkedHashSet<>(workspace);
         all.addAll(ticked);
         List<File> sorted = new ArrayList<>(all);
-        sorted.sort(Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
+        sorted.sort(Comparator.comparing(GroupPanel::name, String.CASE_INSENSITIVE_ORDER));
         projects.removeAll();
         boxes.clear();
         for (File dir : sorted) {
-            JCheckBox box = new JCheckBox(workspace.contains(dir) ? dir.getName() : dir.getName() + " (not in this window)", ticked.contains(dir));
-            box.setToolTipText(dir.getPath());
-            box.addActionListener(e -> check());
-            boxes.put(box, dir);
-            projects.add(box);
+            box(dir).setSelected(ticked.contains(dir));
         }
         projects.revalidate();
         projects.repaint();
@@ -177,9 +260,10 @@ public final class GroupPanel extends javax.swing.JPanel {
         whole.setSelected(!workspace.isEmpty() && ticked.containsAll(workspace));
         whole.setEnabled(!workspace.isEmpty());
         ProjectGroups.Group g = entered();
-        boolean taken = !g.name.equals(old()) && ProjectGroups.get(g.name) != null;
-        problem.accept(taken ? "There is a group with this name." : null);
-        save.setEnabled(!g.name.isEmpty() && !taken && !ticked.isEmpty());
+        boolean workspaceName = GroupNodes.WORKSPACE.equalsIgnoreCase(g.name);
+        boolean taken = workspaceName || !g.name.equals(old()) && ProjectGroups.get(g.name) != null;
+        problem.accept(workspaceName ? "The workspace of all open projects has this name." : taken ? "There is a group with this name." : null);
+        save.setEnabled(!g.name.isEmpty() && !taken);
     }
 
     void save() {
@@ -188,7 +272,7 @@ public final class GroupPanel extends javax.swing.JPanel {
 
     /** Asks first; true: deleted. */
     static boolean delete(String group) {
-        NotifyDescriptor d = new NotifyDescriptor.Confirmation("Delete the group \"" + group + "\"? Its projects stay open. Those in no other group belong to the workspace again.",
+        NotifyDescriptor d = new NotifyDescriptor.Confirmation("Delete the group \"" + group + "\"? Its open projects stay open.",
                 "Delete Group", NotifyDescriptor.YES_NO_OPTION);
         if (DialogDisplayer.getDefault().notify(d) != NotifyDescriptor.YES_OPTION) {
             return false;
@@ -200,8 +284,7 @@ public final class GroupPanel extends javax.swing.JPanel {
     /** Opens the dialog: with that group, or (null) a new one of {@code chosen} (none: the whole workspace). Call on the EDT. */
     public static void show(ProjectScope scope, String group, Collection<File> chosen) {
         ProjectGroups.importOnce();
-        List<File> workspace = Arrays.stream(scope.projects()).map(GroupNodes::dir).filter(d -> d != null).collect(Collectors.toList());
-        GroupPanel panel = new GroupPanel(workspace, chosen);
+        GroupPanel panel = new GroupPanel(GroupNodes.workspace(scope), chosen);
         panel.fill(group);
         panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 12, 0, 12));
         DialogDescriptor d = new DialogDescriptor(panel, "Project Groups", true, new Object[] {panel.save, panel.close}, panel.save,
@@ -249,6 +332,7 @@ public final class GroupPanel extends javax.swing.JPanel {
         whole = new javax.swing.JCheckBox();
         projectsScroll = new javax.swing.JScrollPane();
         projects = new javax.swing.JPanel();
+        more = new javax.swing.JButton();
 
         setLayout(new java.awt.GridBagLayout());
 
@@ -312,6 +396,14 @@ public final class GroupPanel extends javax.swing.JPanel {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         add(projectsScroll, gridBagConstraints);
+
+        more.setText("Add Projects...");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 5;
+        gridBagConstraints.anchor = 17;
+        gridBagConstraints.insets = new java.awt.Insets(8, 0, 0, 0);
+        add(more, gridBagConstraints);
     }// </editor-fold>//GEN-END:initComponents
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
@@ -323,5 +415,6 @@ public final class GroupPanel extends javax.swing.JPanel {
     javax.swing.JCheckBox whole;
     javax.swing.JScrollPane projectsScroll;
     javax.swing.JPanel projects;
+    javax.swing.JButton more;
     // End of variables declaration//GEN-END:variables
 }

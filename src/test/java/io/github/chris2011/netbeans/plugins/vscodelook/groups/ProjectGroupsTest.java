@@ -51,6 +51,17 @@ public class ProjectGroupsTest {
     }
 
     @Test
+    public void aCopyIsIndependent() {
+        ProjectGroups.save(null, new ProjectGroups.Group("x", "#112233", List.of(A)));
+        ProjectGroups.duplicate("x");
+        ProjectGroups.duplicate("x");
+        assertEquals("x[a b] x copy[a b] x copy 2[a b]", names());
+        ProjectGroups.change("x copy", List.of(B), true);
+        ProjectGroups.delete("x");
+        assertEquals("x copy[a b, b] x copy 2[a b]", names());
+    }
+
+    @Test
     public void brokenLinesAreSkipped() {
         assertEquals(1, ProjectGroups.parse("no color\n\t#112233\nx\tred\ngood\t#112233").size());
     }
@@ -83,16 +94,27 @@ public class ProjectGroupsTest {
         assertFalse("no name yet", all.save.isEnabled());
         all.name.setText("old");
         assertFalse("taken", all.save.isEnabled());
+        all.name.setText("workspace");
+        assertFalse("the name of the default", all.save.isEnabled());
         all.name.setText("new");
         assertTrue(all.save.isEnabled());
         all.whole.doClick();
-        assertFalse("no project", all.save.isEnabled());
+        assertTrue("an empty group", all.save.isEnabled());
+        all.save();
+        assertEquals("old[c] new[]", names());
+        ProjectGroups.delete("new");
 
         GroupPanel some = new GroupPanel(List.of(A, B), List.of(B));
         assertFalse(some.whole.isSelected());
         some.name.setText("some");
+        some.add(List.of(B, C));
+        assertEquals("one that is not open, too", Set.of(B, C), some.entered().dirs);
+        some.whole.doClick();
+        some.whole.doClick();
+        assertEquals("the tick is for the open ones only", Set.of(C), some.entered().dirs);
+        some.add(List.of(B));
         some.save();
-        assertEquals("old[c] some[b]", names());
+        assertEquals("old[c] some[b, c]", names());
 
         GroupPanel edit = new GroupPanel(List.of(A, B), List.of());
         edit.fill("old");
@@ -101,6 +123,6 @@ public class ProjectGroupsTest {
         edit.whole.doClick();
         edit.name.setText("renamed");
         edit.save();
-        assertEquals("renamed[a b, b] some[b]", names());
+        assertEquals("renamed[a b, b, c] some[b, c]", names());
     }
 }

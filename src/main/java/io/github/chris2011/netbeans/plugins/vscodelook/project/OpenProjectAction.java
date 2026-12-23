@@ -33,6 +33,8 @@ import org.openide.windows.WindowManager;
 @Messages({
     "CTL_OpenProject=&Open Project...",
     "TTL_OpenProject=Open Project",
+    "TTL_AddProjects=Add Projects to the Group",
+    "BTN_AddProjects=Add",
     "BTN_ThisWindow=This Window",
     "BTN_AddToThisWindow=Add to Workspace",
     "BTN_NewWindow=New Window",
@@ -94,6 +96,33 @@ public final class OpenProjectAction implements ActionListener {
         } catch (IOException ex) {
             LOG.log(Level.WARNING, "Could not open project " + dir, ex);
         }
+    }
+
+    /** Lets the user choose projects, open or not, without opening them; none: cancelled. Call on the EDT. */
+    public static java.util.List<File> choose() {
+        JFileChooser chooser = ProjectChooser.projectChooser();
+        chooser.setDialogTitle(Bundle.TTL_AddProjects());
+        chooser.setMultiSelectionEnabled(true);
+        java.util.List<File> out = new java.util.ArrayList<>();
+        if (chooser.showDialog(java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow(), Bundle.BTN_AddProjects())
+                != JFileChooser.APPROVE_OPTION) {
+            return out;
+        }
+        java.util.List<String> not = new java.util.ArrayList<>();
+        for (File f : chooser.getSelectedFiles()) {
+            File dir = FileUtil.normalizeFile(f);
+            FileObject folder = FileUtil.toFileObject(dir);
+            if (folder != null && folder.isFolder() && ProjectManager.getDefault().isProject(folder)) {
+                out.add(dir);
+            } else {
+                not.add(dir.getPath());
+            }
+        }
+        if (!not.isEmpty()) {
+            DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
+                    Bundle.MSG_NotAProject(String.join(", ", not)), NotifyDescriptor.WARNING_MESSAGE));
+        }
+        return out;
     }
 
     /** The window the user is in. */
