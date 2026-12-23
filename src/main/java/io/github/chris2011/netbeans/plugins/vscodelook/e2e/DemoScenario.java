@@ -10,7 +10,9 @@ import io.github.chris2011.netbeans.plugins.vscodelook.navigator.NavigatorView;
 import io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsWindow;
 import io.github.chris2011.netbeans.plugins.vscodelook.palette.Palette;
 import io.github.chris2011.netbeans.plugins.vscodelook.panel.Toasts;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.OpenProjectAction;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows;
 import io.github.chris2011.netbeans.plugins.vscodelook.scm.ChangeTree;
 import io.github.chris2011.netbeans.plugins.vscodelook.scm.LineBlame;
 import io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmView;
@@ -22,6 +24,7 @@ import io.github.chris2011.netbeans.plugins.vscodelook.tabs.PinnedTabs;
 import io.github.chris2011.netbeans.plugins.vscodelook.theme.ColorThemes;
 import io.github.chris2011.netbeans.plugins.vscodelook.theme.ThemeSwitch;
 import io.github.chris2011.netbeans.plugins.vscodelook.theme.WorkspaceColors;
+import io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewWindow;
 import java.awt.Frame;
 import java.awt.Graphics2D;
 import java.awt.Point;
@@ -68,9 +71,12 @@ public final class DemoScenario extends E2ESupport {
     private final List<Integer> holds = new ArrayList<>();
     /** The part of the window in the pictures; null: all of it. */
     private Rectangle part;
+    /** The part of the screen in the pictures, with the project windows; null: the main window. */
+    private Rectangle desk;
 
     public static void runIfRequested() {
         if (System.getProperty(PROP) != null) {
+            Settings.setExpanded("explorer.favorites", false); // it shows the home folder with the user's name
             RequestProcessor.getDefault().post(() -> {
                 try {
                     new DemoScenario().run(System.getProperty(PROP + ".stage", "dark"));
@@ -167,6 +173,7 @@ public final class DemoScenario extends E2ESupport {
         only("themeSwitch", this::themeSwitch);
         only("colorThemes", this::colorThemes);
         only("projectGroups", this::projectGroups);
+        only("projectWindow", this::projectWindow);
         only("plugins", () -> {
             onEdt(() -> {
                 SideBar.show("plugins", false);
@@ -376,11 +383,7 @@ public final class DemoScenario extends E2ESupport {
         List<File> dirs = new ArrayList<>();
         for (String name : new String[] {"shop-api", "shop-web", "shop-common", "docs-site"}) {
             File dir = new File(root, name);
-            dir.mkdirs();
-            java.nio.file.Files.writeString(new File(dir, "pom.xml").toPath(), "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n"
-                    + "  <modelVersion>4.0.0</modelVersion>\n  <groupId>demo</groupId>\n  <artifactId>" + name + "</artifactId>\n  <version>1</version>\n</project>\n");
-            FileUtil.refreshFor(dir);
-            more.add(ProjectManager.getDefault().findProject(FileUtil.toFileObject(dir)));
+            more.add(mavenProject(dir));
             dirs.add(dir);
         }
         OpenProjects.getDefault().open(more.toArray(new Project[0]), false, true);
@@ -406,6 +409,147 @@ public final class DemoScenario extends E2ESupport {
             GroupSteps.dialog().dispose();
             return null;
         });
+    }
+
+    private static Project mavenProject(File dir) throws Exception {
+        dir.mkdirs();
+        java.nio.file.Files.writeString(new File(dir, "pom.xml").toPath(), "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n"
+                + "  <modelVersion>4.0.0</modelVersion>\n  <groupId>demo</groupId>\n  <artifactId>" + dir.getName() + "</artifactId>\n  <version>1</version>\n"
+                + "  <properties><maven.compiler.release>21</maven.compiler.release></properties>\n</project>\n");
+        FileUtil.refreshFor(dir);
+        return ProjectManager.getDefault().findProject(FileUtil.toFileObject(FileUtil.normalizeFile(dir)));
+    }
+
+    /** Open Project with a second project: the question, New Window, a file there, both windows side by side. */
+    private void projectWindow() throws Exception {
+        File dir = FileUtil.normalizeFile(new File(new File(System.getProperty(PROP + ".project")).getParentFile(), "shop-api"));
+        File source = new File(dir, "src/main/java/shop/Order.java");
+        source.getParentFile().mkdirs();
+        java.nio.file.Files.writeString(source.toPath(), """
+                package shop;
+
+                import java.math.BigDecimal;
+                import java.util.ArrayList;
+                import java.util.List;
+
+                /** An order of the shop with its items. */
+                public class Order {
+
+                    private final String customer;
+                    private final List<Item> items = new ArrayList<>();
+
+                    public Order(String customer) {
+                        this.customer = customer;
+                    }
+
+                    public void add(String name, int count, BigDecimal price) {
+                        items.add(new Item(name, count, price));
+                    }
+
+                    /** What the customer pays. */
+                    public BigDecimal total() {
+                        return items.stream()
+                                .map(i -> i.price().multiply(BigDecimal.valueOf(i.count())))
+                                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    }
+
+                    @Override
+                    public String toString() {
+                        return customer + ": " + items.size() + " items, " + total();
+                    }
+
+                    record Item(String name, int count, BigDecimal price) {
+                    }
+                }
+                """);
+        Project shop = mavenProject(dir);
+        open(CODE + "palette/Fuzzy.java");
+        Window main = WindowManager.getDefault().getMainWindow();
+        Rectangle before = onEdt(main::getBounds);
+        onEdt(() -> {
+            main.setBounds(40, 40, 1200, 740);
+            main.validate();
+            return null;
+        });
+        desk = new Rectangle(20, 20, 1540, 900);
+        Thread.sleep(2000);
+        frame(1800);
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            try {
+                OpenProjectAction.open(shop, dir);
+            } catch (java.io.IOException ex) {
+                org.openide.util.Exceptions.printStackTrace(ex);
+            }
+        });
+        if (!waitFor(() -> newWindowButton() != null)) {
+            throw new AssertionError("no question");
+        }
+        Thread.sleep(1200);
+        frame(2600);
+        javax.swing.SwingUtilities.invokeLater(() -> newWindowButton().doClick());
+        String id = waitForValue(() -> onEdt(() -> String.valueOf(ProjectWindows.windowNameOfProject(dir))), m -> !m.equals("null"));
+        waitFor(() -> ViewModeSteps.window(id) != null && ViewModeSteps.window(id).isShowing());
+        Window own = onEdt(() -> ViewModeSteps.window(id));
+        onEdt(() -> { // so that both can be seen
+            own.setBounds(420, 190, 1100, 700);
+            own.validate();
+            return null;
+        });
+        Thread.sleep(8000); // Maven loads the project
+        frame(2400);
+        onEdt(() -> {
+            javax.swing.JTree tree = find(own, javax.swing.JTree.class);
+            for (int i = 0; tree != null && i < 3; i++) { // project, Source Packages, package
+                tree.expandRow(i);
+            }
+            return null;
+        });
+        Thread.sleep(2500);
+        frame(1800);
+        FileObject file = FileUtil.toFileObject(source);
+        ViewModeSteps.open(file);
+        waitFor(() -> editor(file) != null);
+        onEdt(() -> { // room for the editor
+            ViewWindow view = ProjectWindows.viewOf(own);
+            for (ViewWindow.Area a : new ViewWindow.Area[] {ViewWindow.Area.RIGHT, ViewWindow.Area.BOTTOM}) {
+                if (view.isVisible(a)) {
+                    view.toggle(a);
+                }
+            }
+            return null;
+        });
+        Thread.sleep(5000);
+        frame(4000);
+        gif("project-window.gif");
+        onEdt(() -> {
+            ProjectWindows.closeWindow(id);
+            main.setBounds(before);
+            return null;
+        });
+    }
+
+    /** New Window in the question of Open Project; null: not asked. */
+    private static javax.swing.AbstractButton newWindowButton() {
+        for (Window w : Window.getWindows()) {
+            if (w instanceof JDialog && w.isShowing()) {
+                javax.swing.AbstractButton b = newWindowButton((JDialog) w);
+                if (b != null) {
+                    return b;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static javax.swing.AbstractButton newWindowButton(java.awt.Container c) {
+        for (java.awt.Component child : c.getComponents()) {
+            javax.swing.AbstractButton b = child instanceof javax.swing.AbstractButton && "New Window".equals(((javax.swing.AbstractButton) child).getText())
+                    ? (javax.swing.AbstractButton) child : child instanceof java.awt.Container ? newWindowButton((java.awt.Container) child) : null;
+            if (b != null) {
+                return b;
+            }
+        }
+        return null;
     }
 
     private void undoDelete() throws Exception {
@@ -602,16 +746,26 @@ public final class DemoScenario extends E2ESupport {
 
     private BufferedImage captureNow() {
         Window main = WindowManager.getDefault().getMainWindow();
-        BufferedImage img = new BufferedImage(main.getWidth(), main.getHeight(), BufferedImage.TYPE_INT_RGB);
+        Rectangle area = desk != null ? desk : main.getBounds();
+        BufferedImage img = new BufferedImage(area.width, area.height, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
-        paint(g, main, main);
+        if (desk != null) {
+            g.setColor(new java.awt.Color(0x3A4A5C));
+            g.fillRect(0, 0, area.width, area.height);
+        }
+        paint(g, main, area.getLocation());
+        for (Window w : Window.getWindows()) {
+            if (desk != null && w.isShowing() && ProjectWindows.isProjectWindow(w)) {
+                paint(g, w, area.getLocation());
+            }
+        }
         g.dispose();
         Rectangle r = part == null ? null : part.intersection(new Rectangle(img.getWidth(), img.getHeight()));
         return r == null ? img : img.getSubimage(r.x, r.y, r.width, r.height);
     }
 
-    private static void paint(Graphics2D g, Window w, Window main) {
-        Point at = new Point(w.getX() - main.getX(), w.getY() - main.getY());
+    private static void paint(Graphics2D g, Window w, Point origin) {
+        Point at = new Point(w.getX() - origin.x, w.getY() - origin.y);
         java.awt.Container content = w instanceof RootPaneContainer ? ((RootPaneContainer) w).getRootPane() : w;
         Point inner = w == content ? new Point() : javax.swing.SwingUtilities.convertPoint(content, 0, 0, w);
         Graphics2D c = (Graphics2D) g.create(at.x + inner.x, at.y + inner.y, content.getWidth(), content.getHeight());
@@ -619,7 +773,7 @@ public final class DemoScenario extends E2ESupport {
         c.dispose();
         for (Window owned : w.getOwnedWindows()) {
             if (owned.isShowing()) {
-                paint(g, owned, main);
+                paint(g, owned, origin);
             }
         }
     }
@@ -666,6 +820,7 @@ public final class DemoScenario extends E2ESupport {
         frames.clear();
         holds.clear();
         part = null;
+        desk = null;
     }
 
     private static IIOMetadataNode child(IIOMetadataNode root, String name) {

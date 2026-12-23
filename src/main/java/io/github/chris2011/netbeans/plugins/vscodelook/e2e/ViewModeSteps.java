@@ -181,7 +181,7 @@ public final class ViewModeSteps extends E2ESupport {
         }
     }
 
-    private static Window window(String mode) {
+    static Window window(String mode) {
         org.openide.windows.Mode m = WindowManager.getDefault().findMode(mode);
         TopComponent tc = m == null ? null : m.getSelectedTopComponent();
         return tc == null ? null : javax.swing.SwingUtilities.getWindowAncestor(tc);
