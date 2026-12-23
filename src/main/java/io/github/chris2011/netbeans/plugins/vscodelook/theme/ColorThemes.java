@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
 import java.util.TreeMap;
+import javax.swing.UIDefaults;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 
@@ -63,6 +64,24 @@ public final class ColorThemes {
             laf.setExtraDefaults(extra(laf.isDark()));
         }
         return laf;
+    }
+
+    /** All values of a theme that need not be the one in use; null: there is no such theme. Call on the EDT. */
+    static UIDefaults defaults(String id, boolean dark) {
+        FlatLaf laf = create(id, dark);
+        if (laf == null) {
+            return null;
+        }
+        boolean shown = ThemeSwitch.shown().equals(VS_CODE);
+        if (id.equals(VS_CODE) == shown) {
+            return laf.getDefaults();
+        }
+        vsCodeColors(!shown);
+        try {
+            return laf.getDefaults();
+        } finally {
+            vsCodeColors(shown);
+        }
     }
 
     private static FlatLaf own(String name) {

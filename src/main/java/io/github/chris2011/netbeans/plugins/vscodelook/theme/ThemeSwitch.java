@@ -46,6 +46,10 @@ public final class ThemeSwitch {
     /** The theme in use, an id of {@link ColorThemes}. */
     private static String shown = ColorThemes.VS_CODE;
 
+    static String shown() {
+        return shown;
+    }
+
     private static final PreferenceChangeListener OPTION = e -> {
         if (ColorThemes.KEY.equals(e.getKey())) {
             SwingUtilities.invokeLater(ThemeSwitch::follow);

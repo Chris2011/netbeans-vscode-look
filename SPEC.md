@@ -905,6 +905,11 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 
 - [x] **Strg+P** (`FileProvider`, `RecentFiles`): ohne Eingabe nur „Open Editors“ und „Recently Closed“ (über Neustarts gemerkt,
   höchstens 20); „Recently Used“ gibt es nur noch bei Befehlen (Strg+Umschalt+P). Mit Eingabe: offene Dateien, das gewählte
+- [x] **Vorschau eines Themas** (`ThemePreview`, `ThemeSample` als Matisse-Formular): unter der Auswahl in den Optionen ein Bild der
+  üblichen Elemente (Activity Bar, Baum, Tabs, Felder, Knöpfe) mit den Werten des Themas, auch für das unter der Maus in der
+  offenen Liste. Echte Komponenten, über FlatLafs `runWithUIDefaultsGetter` gemalt; das benutzte Thema bleibt.
+- [x] **Mausrad in den Optionen** (`PageMarks`): ein Scrollbereich in einer Seite, der nichts zu scrollen hat, verschluckte das
+  Rad; jetzt scrollt die Seite.
   Projekt, „Other Projects“, „Other Files“ (geschlossene außerhalb der Projekte). Was den Text so enthält, wie er getippt ist,
   kommt vor dem, was nur seine Buchstaben hat; das steht dann ganz unten unter „Similar Names“.
 

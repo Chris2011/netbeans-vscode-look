@@ -81,7 +81,7 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 - **Undo delete**: a file deleted in the side bar comes back from a notification within 30 seconds (adjustable).
 - **Find in Projects** (Ctrl+Shift+F) opens the side bar search, with NetBeans' scopes (open, main, current project, selection, folders).
 - **Color themes**: besides VS Code's, 52 themes that come with FlatLaf (Arc, Dracula, Nord, One Dark, Solarized, Material and
-  more), chosen in the options or the palette, without a restart. Editors keep the dark or light syntax colors.
+  more), chosen in the options (with a preview of each) or the palette, without a restart. Editors keep the dark or light syntax colors.
 - **Dark and light** without a restart, and a **zoom** for the whole IDE (Alt+Shift with +, -, 0).
 - **Search**: results as a folder tree with file icons and line numbers.
 - **Command palette**: Ctrl+P shows the open and the recently closed files; typing finds open files first, then those of the

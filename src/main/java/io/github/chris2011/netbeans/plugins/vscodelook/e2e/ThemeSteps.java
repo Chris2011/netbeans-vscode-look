@@ -379,6 +379,78 @@ public final class ThemeSteps extends E2ESupport {
         }
     }
 
+    public Boolean optionsThemePreview() throws Exception {
+        javax.swing.JDialog[] dialog = new javax.swing.JDialog[1];
+        String theme = UIManager.getLookAndFeel().getName();
+        io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsWindow w = onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsWindow ow =
+                    new io.github.chris2011.netbeans.plugins.vscodelook.options.OptionsWindow();
+            dialog[0] = new javax.swing.JDialog(org.openide.windows.WindowManager.getDefault().getMainWindow(), "Options", false);
+            dialog[0].setContentPane(ow.component());
+            dialog[0].setSize(1000, 700);
+            dialog[0].setVisible(true);
+            ow.select("Appearance/VSCodeLook/view");
+            return ow;
+        });
+        try {
+            Thread.sleep(1500);
+            StringBuilder bad = new StringBuilder();
+            onEdt(() -> {
+                javax.swing.JLabel picture = named(dialog[0], "theme.preview");
+                javax.swing.JScrollPane inner = (javax.swing.JScrollPane) javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, picture);
+                javax.swing.JScrollPane page = (javax.swing.JScrollPane) javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JScrollPane.class, inner);
+                inner.dispatchEvent(new java.awt.event.MouseWheelEvent(inner, java.awt.event.MouseEvent.MOUSE_WHEEL, 0, 0, 50, 50, 0, false,
+                        java.awt.event.MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, 2));
+                int scrolled = page.getVerticalScrollBar().getValue();
+                if (scrolled == 0) {
+                    bad.append("the wheel does not scroll; ");
+                }
+                page.getVerticalScrollBar().setValue(0);
+                return null;
+            });
+            javax.swing.JComboBox<?> themes = onEdt(() -> find(named(dialog[0], "theme.preview").getParent(), javax.swing.JComboBox.class));
+            snapshot(dialog[0], "options-theme-now.png");
+            for (String name : new String[] {"Dracula", "FlatLaf Light"}) {
+                onEdt(() -> {
+                    themes.showPopup();
+                    ((javax.swing.plaf.basic.ComboPopup) themes.getUI().getAccessibleChild(themes, 0)).getList().setSelectedValue(name, true);
+                    return null;
+                });
+                Thread.sleep(500);
+                snapshot(dialog[0], "options-theme-" + name.replace(' ', '-') + ".png");
+            }
+            onEdt(() -> {
+                themes.hidePopup();
+                return null;
+            });
+            Thread.sleep(500);
+            if (!theme.equals(UIManager.getLookAndFeel().getName())) {
+                bad.append("the theme changed to ").append(UIManager.getLookAndFeel().getName());
+            }
+            if (bad.length() > 0) {
+                throw new AssertionError(bad);
+            }
+            return true;
+        } finally {
+            onEdt(() -> {
+                w.cancelAll();
+                dialog[0].dispose();
+                return null;
+            });
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends java.awt.Component> T named(java.awt.Container in, String name) {
+        for (java.awt.Component c : in.getComponents()) {
+            T found = name.equals(c.getName()) ? (T) c : c instanceof java.awt.Container ? named((java.awt.Container) c, name) : null;
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
     public Boolean optionsPicture() throws Exception {
         java.io.File dir = new java.io.File(System.getProperty(E2EScenario.PROP)).getParentFile();
         javax.swing.JDialog[] dialog = new javax.swing.JDialog[1];

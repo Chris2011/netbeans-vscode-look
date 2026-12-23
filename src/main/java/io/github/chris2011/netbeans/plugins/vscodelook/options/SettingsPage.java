@@ -4,6 +4,8 @@ import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
 import io.github.chris2011.netbeans.plugins.vscodelook.palette.providers.ViewProvider;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.SettingDef;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.SettingsRegistry;
+import io.github.chris2011.netbeans.plugins.vscodelook.theme.ColorThemes;
+import io.github.chris2011.netbeans.plugins.vscodelook.theme.ThemePreview;
 import java.awt.Component;
 import java.awt.Font;
 import java.util.ArrayList;
@@ -108,7 +110,7 @@ public final class SettingsPage {
                         edit(d, values.get(i));
                     }
                 });
-                editor = combo;
+                editor = d.key.equals(ColorThemes.KEY) ? ThemePreview.below(combo, values) : combo;
                 break;
             }
             default: {
