@@ -32,6 +32,27 @@ public class HandCursorTest {
     }
 
     @Test
+    public void handOverWhatReactsInTheStatusBar() {
+        javax.swing.JPanel line = new javax.swing.JPanel();
+        line.setName("statusLine");
+        JLabel text = new JLabel("text");
+        JLabel tip = new JLabel("tip");
+        tip.setToolTipText("only a tool tip");
+        JLabel ending = new JLabel("Unix (LF)");
+        ending.addMouseListener(new java.awt.event.MouseAdapter() { });
+        for (JLabel l : new JLabel[] {text, tip, ending}) {
+            l.setSize(50, 20);
+            line.add(l);
+        }
+        assertFalse(HandCursor.clickable(text, new Point(1, 1)));
+        assertFalse(HandCursor.clickable(tip, new Point(1, 1)));
+        assertTrue(HandCursor.clickable(ending, new Point(1, 1)));
+        assertFalse("the mouse left it", HandCursor.clickable(ending, new Point(-1, -1)));
+        line.remove(ending);
+        assertFalse("elsewhere a listener says nothing", HandCursor.clickable(ending, new Point(1, 1)));
+    }
+
+    @Test
     public void takesBackOnlyItsOwn() {
         JList<String> list = new JList<>(new String[] {"a"});
         list.setSize(100, 200);

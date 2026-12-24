@@ -8,6 +8,7 @@ import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.event.AWTEventListener;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -15,10 +16,11 @@ import javax.swing.JList;
 import javax.swing.JMenuItem;
 import javax.swing.JTabbedPane;
 import javax.swing.JTree;
+import javax.swing.ToolTipManager;
 
 /**
  * The hand cursor over what reacts to a click, as VS Code's pointer (SPEC.md 2z): buttons, drop-down lists, tabs and
- * the rows of lists and trees, in every window. Menu items keep the arrow, as in VS Code; a cursor a component set
+ * the rows of lists and trees, in every window, and what reacts in NetBeans' status bar (line ending, notifications). Menu items keep the arrow, as in VS Code; a cursor a component set
  * itself stays.
  */
 public final class HandCursor implements AWTEventListener {
@@ -91,6 +93,25 @@ public final class HandCursor implements AWTEventListener {
             JTree tree = (JTree) c;
             Rectangle r = tree.getRowBounds(tree.getClosestRowForLocation(p.x, p.y));
             return r != null && p.y >= r.y && p.y < r.y + r.height; // the whole width of the row, as VS Code
+        }
+        return c.contains(p) && listens(c) && inStatusLine(c);
+    }
+
+    /** Has a mouse listener of its own, not only the one of a tool tip. */
+    private static boolean listens(JComponent c) {
+        for (MouseListener l : c.getMouseListeners()) {
+            if (!(l instanceof ToolTipManager)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean inStatusLine(Component c) {
+        for (Component p = c.getParent(); p != null; p = p.getParent()) {
+            if ("statusLine".equals(p.getName())) { // NetBeans' name for it
+                return true;
+            }
         }
         return false;
     }
