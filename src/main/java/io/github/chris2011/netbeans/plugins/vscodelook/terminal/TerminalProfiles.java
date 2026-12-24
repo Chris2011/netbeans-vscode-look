@@ -49,6 +49,7 @@ public final class TerminalProfiles {
     }
 
     static final String SSH_ASK = "SSH\u2026";
+    private static final String SSH_PREFIX = "SSH: ";
     static final String PREF_DEFAULT = "terminal.defaultProfile";
     static final String PREF_SSH_HOSTS = "terminal.sshHosts";
     private static volatile List<Profile> detected;
@@ -85,6 +86,19 @@ public final class TerminalProfiles {
         return all.get(0);
     }
 
+    /** The profile a terminal of the last session had; the default one when it is gone. */
+    static Profile named(String name) {
+        if (name.startsWith(SSH_PREFIX)) {
+            return ssh(name.substring(SSH_PREFIX.length()));
+        }
+        for (Profile p : all()) {
+            if (p.name.equals(name) && !p.asksForHost()) {
+                return p;
+            }
+        }
+        return preferred();
+    }
+
     /** Names of the local shells, for the "Default Profile" setting. */
     public static java.util.Map<String, String> names() {
         java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
@@ -97,7 +111,7 @@ public final class TerminalProfiles {
     }
 
     static Profile ssh(String host) {
-        return new Profile("SSH: " + host, List.of(isWindows() ? "ssh.exe" : "ssh", host), Map.of());
+        return new Profile(SSH_PREFIX + host, List.of(isWindows() ? "ssh.exe" : "ssh", host), Map.of());
     }
 
     static List<String> sshHosts() {

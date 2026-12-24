@@ -22,6 +22,7 @@ public class TerminalSessionTest {
         File dir = new File(System.getProperty("java.io.tmpdir"));
         // started on a worker thread that ends afterwards, as the terminal panel does
         TerminalSession s = org.openide.util.RequestProcessor.getDefault().submit(() -> TerminalSession.startShell(shell, dir)).get();
+        s.past.accept(List.of("of the last session", "x".repeat(300)));
         javax.swing.JFrame frame = new javax.swing.JFrame();
         try {
             // shown and resized as in the IDE panel: JediTerm resizes the pty and may answer terminal queries
@@ -41,6 +42,11 @@ public class TerminalSessionTest {
                 });
                 Thread.sleep(200);
             }
+            javax.swing.SwingUtilities.invokeAndWait(() -> { // room on the screen: not filled with the lines above
+                frame.setSize(1300, 700);
+                frame.validate();
+            });
+            Thread.sleep(500);
             // real keyboard focus, as in the IDE (a background test window does not get it by itself)
             javax.swing.SwingUtilities.invokeAndWait(() -> {
                 java.awt.Component panel = ((com.jediterm.terminal.ui.JediTermWidget) s.component).getTerminalPanel();
@@ -60,6 +66,12 @@ public class TerminalSessionTest {
             String screen = s.screenText();
             // the typed line echoes the command; the output line shows the marker without "echo "
             assertTrue("screen:\n" + screen, screen.lines().anyMatch(l -> l.trim().equals("vscodelook-marker")));
+            assertTrue("screen:\n" + screen, !screen.contains("last session") && !screen.contains("xxx"));
+            int above = ((com.jediterm.terminal.ui.JediTermWidget) s.component).getTerminalPanel().getVerticalScrollModel().getMinimum();
+            assertTrue("lines to scroll to: " + above, above <= -4);
+            List<String> kept = s.text.get();
+            assertTrue("kept: " + kept, kept.indexOf("of the last session") == 0 && kept.get(1).equals("x".repeat(300))
+                    && kept.get(2).equals(TerminalSession.RESTORED) && kept.lastIndexOf("vscodelook-marker") > 2);
         } finally {
             s.close();
             javax.swing.SwingUtilities.invokeAndWait(frame::dispose);

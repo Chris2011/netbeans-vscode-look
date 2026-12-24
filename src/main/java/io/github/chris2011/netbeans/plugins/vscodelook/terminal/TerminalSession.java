@@ -6,7 +6,13 @@ import com.jediterm.core.util.TermSize;
 import com.jediterm.terminal.ProcessTtyConnector;
 import com.jediterm.terminal.TerminalColor;
 import com.jediterm.terminal.TextStyle;
+import com.jediterm.terminal.model.CharBuffer;
+import com.jediterm.terminal.model.JediTerminal;
+import com.jediterm.terminal.model.LinesStorage;
+import com.jediterm.terminal.model.TerminalLine;
+import com.jediterm.terminal.model.TerminalTextBuffer;
 import com.jediterm.terminal.ui.JediTermWidget;
+import com.jediterm.terminal.util.CharUtils;
 import com.jediterm.terminal.ui.settings.DefaultSettingsProvider;
 import com.pty4j.PtyProcess;
 import com.pty4j.PtyProcessBuilder;
@@ -51,6 +57,10 @@ public final class TerminalSession {
     private volatile String shell;
     /** Programs running in the terminal, the innermost last (file names). */
     java.util.function.Supplier<List<String>> programs = List::of;
+    /** The last lines of output, for the next start. */
+    java.util.function.Supplier<List<String>> text = List::of;
+    /** Puts lines of the last session above the screen. */
+    java.util.function.Consumer<List<String>> past = lines -> { };
 
     TerminalSession(TerminalProfiles.Profile profile, File cwd, JComponent component, Runnable stop,
             java.util.function.Supplier<String> screen, java.util.function.Consumer<String> input) {
@@ -188,6 +198,36 @@ public final class TerminalSession {
             return new Cells(settings, text, style);
         }
 
+        @Override
+        protected JediTerminal createTerminal(com.jediterm.terminal.TerminalDisplay display, TerminalTextBuffer buffer,
+                com.jediterm.terminal.model.StyleState style) {
+            return new JediTerminal(display, buffer, style) {
+                /**
+                 * JediTerm fills a screen with room left from the lines above it, ConPTY does not and goes on writing where
+                 * it was: over them. So they stay above.
+                 * shortcut: they are not wrapped anew then, a longer line is cut until the terminal is wide enough.
+                 */
+                @Override
+                public void resize(TermSize size, com.jediterm.terminal.RequestOrigin origin) {
+                    buffer.lock();
+                    try {
+                        java.util.ArrayDeque<TerminalLine> above = new java.util.ArrayDeque<>();
+                        LinesStorage screen = buffer.getScreenLinesStorage();
+                        if (TerminalProfiles.isWindows() && !buffer.isUsingAlternateBuffer()
+                                && (screen.getSize() < buffer.getHeight() || screen.get(screen.getSize() - 1).isNulOrEmpty())) {
+                            while (buffer.getHistoryLinesCount() > 0) {
+                                above.push(buffer.getHistoryLinesStorage().removeFromTop());
+                            }
+                        }
+                        super.resize(size, origin);
+                        above.forEach(buffer.getHistoryLinesStorage()::addToTop); // the last one first
+                    } finally {
+                        buffer.unlock();
+                    }
+                }
+            };
+        }
+
         void look() { // the same color behind the cells and around them
             setBackground(ThemeSettings.background());
             getTerminalPanel().setBackground(ThemeSettings.background());
@@ -246,6 +286,8 @@ public final class TerminalSession {
             }
         });
         session.programs = () -> ProcessHandle.of(process.pid()).map(TerminalSession::programs).orElse(List.of());
+        session.text = () -> text(widget.getTerminalTextBuffer());
+        session.past = lines -> past(widget.getTerminalTextBuffer(), lines);
         session.pid = process.pid();
         session.contributions = java.util.Collections.unmodifiableMap(ours);
         session.processes = () -> ProcessHandle.of(process.pid()).map(TerminalSession::processes).orElse(List.of());
@@ -260,6 +302,64 @@ public final class TerminalSession {
         };
         return session;
     }
+
+    /** Lines kept over a restart, as many as VS Code. */
+    private static final int KEPT = 100;
+
+    /** The last lines, without colors; a line that goes on in the next row is one. */
+    private static List<String> text(TerminalTextBuffer buffer) {
+        List<String> out = new java.util.ArrayList<>();
+        buffer.lock();
+        try {
+            boolean wrapped = false;
+            for (LinesStorage rows : List.of(buffer.getHistoryLinesStorage(), buffer.getScreenLinesStorage())) {
+                for (TerminalLine row : rows) {
+                    String t = row.getText().replace('\u0000', ' ').replace(String.valueOf(CharUtils.DWC), "");
+                    if (wrapped) {
+                        out.add(out.remove(out.size() - 1) + t);
+                    } else {
+                        out.add(t);
+                    }
+                    wrapped = row.isWrapped();
+                }
+            }
+        } finally {
+            buffer.unlock();
+        }
+        out.replaceAll(String::stripTrailing);
+        while (!out.isEmpty() && out.get(out.size() - 1).isEmpty()) {
+            out.remove(out.size() - 1);
+        }
+        return new java.util.ArrayList<>(out.subList(Math.max(0, out.size() - KEPT), out.size()));
+    }
+
+    /** Above the screen, not on it: ConPTY clears the screen when it starts. */
+    private static void past(TerminalTextBuffer buffer, List<String> lines) {
+        if (lines.isEmpty()) {
+            return;
+        }
+        List<String> all = new java.util.ArrayList<>(lines);
+        all.add(RESTORED);
+        buffer.lock();
+        try {
+            int width = buffer.getWidth();
+            for (String line : all) {
+                int from = 0;
+                do {
+                    int to = Math.min(line.length(), from + width);
+                    TerminalLine row = new TerminalLine();
+                    row.writeString(0, new CharBuffer(line.substring(from, to)), TextStyle.EMPTY);
+                    row.setWrapped(to < line.length());
+                    buffer.getHistoryLinesStorage().addToBottom(row);
+                    from = to;
+                } while (from < line.length());
+            }
+        } finally {
+            buffer.unlock();
+        }
+    }
+
+    static final String RESTORED = " *  History restored";
 
     /** pty4j process to JediTerm: UTF-8, resizing passed on to the pseudo terminal. */
     public static final class Connector extends ProcessTtyConnector {
