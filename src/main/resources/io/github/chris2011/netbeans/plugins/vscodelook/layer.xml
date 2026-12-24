@@ -20,6 +20,12 @@
             </file>
         </folder>
         <folder name="ExplorerSections"/>
+        <!-- NetBeans' own action behind ours of the same name (Actions/Window below) -->
+        <folder name="NetBeans">
+            <file name="OpenInTerminal.instance">
+                <attr name="instanceCreate" newvalue="org.netbeans.modules.dlight.terminal.action.OpenInTerminalAction"/>
+            </file>
+        </folder>
     </folder>
     <!--
       NetBeans' commands for its explorer windows open our sections (explorer.Reveal): same files as in the layers of
@@ -159,6 +165,11 @@
             </file>
         </folder>
         <folder name="Window">
+            <!-- Open in Terminal: in a project window its own terminal -->
+            <file name="org-netbeans-modules-dlight-terminal-action-OpenInTerminalAction.instance">
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.terminal.NetBeansTerminalAction.create"/>
+                <attr name="weight" intvalue="100"/>
+            </file>
             <file name="org-netbeans-modules-navigator-ShowNavigatorAction.instance">
                 <attr name="instanceCreate" methodvalue="org.openide.awt.Actions.alwaysEnabled"/>
                 <attr name="delegate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.explorer.Reveal.navigator"/>
