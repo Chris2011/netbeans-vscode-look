@@ -93,7 +93,7 @@ public final class PaletteProviders {
                     }
                 }),
                 new PaletteItem.Action("Copy Path", () -> copy(f.getAbsolutePath())),
-                new PaletteItem.Action("Open in Integrated Terminal", () -> TerminalPanel.openIn(f.getParentFile())),
+                new PaletteItem.Action("Open in Terminal", () -> TerminalPanel.openIn(f.getParentFile())),
                 new PaletteItem.Action("Copy Relative Path", () -> copy(path)));
     }
 

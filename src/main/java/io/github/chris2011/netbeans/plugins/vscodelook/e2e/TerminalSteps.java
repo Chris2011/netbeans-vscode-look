@@ -189,17 +189,32 @@ public final class TerminalSteps extends E2ESupport {
         if (!name.startsWith("b 1 (") || TerminalProfiles.isWindows() && !inner.equals("b 1 (Windows PowerShell)")) {
             throw new AssertionError("terminal name: " + name + ", with PowerShell started in it: " + inner);
         }
-        boolean actions = FileUtil.getConfigFile("Loaders/folder/any/Actions/io-github-chris2011-netbeans-plugins-vscodelook-OpenFolderInTerminal.shadow") != null
-                && FileUtil.getConfigFile("Projects/Actions/io-github-chris2011-netbeans-plugins-vscodelook-OpenProjectInTerminal.shadow") != null;
+        // one in each menu: of a folder and a project not under Tools, too
+        String actions = onEdt(() -> terminalActions("Loaders/folder/any/Actions", b) + terminalActions("Projects/Actions", b)
+                + terminalActions("UI/ToolActions/Files", b) + terminalActions("UI/ToolActions/Files", new File(b, "pom.xml")));
         onEdt(() -> {
             panel.killAll();
             panel.close();
             return null;
         });
-        if (!opened || !actions) {
+        if (!opened || !"[Open in Terminal][Open in Terminal][][Open in Terminal]".equals(actions)) {
             throw new AssertionError("opened=" + opened + " actions=" + actions);
         }
         return true;
+    }
+
+    /** The commands with a terminal a menu shows for a file. */
+    private static String terminalActions(String menu, File f) throws Exception {
+        org.openide.nodes.Node node = org.openide.loaders.DataObject.find(FileUtil.toFileObject(f)).getNodeDelegate();
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (javax.swing.Action a : org.openide.util.Utilities.actionsForPath(menu)) {
+            javax.swing.Action of = a instanceof org.openide.util.ContextAwareAction
+                    ? ((org.openide.util.ContextAwareAction) a).createContextAwareInstance(org.openide.util.lookup.Lookups.singleton(node)) : a;
+            if (of != null && String.valueOf(of.getValue(javax.swing.Action.NAME)).contains("Terminal") && of.isEnabled()) {
+                out.add(String.valueOf(of.getValue(javax.swing.Action.NAME)));
+            }
+        }
+        return out.toString();
     }
 
     /** NetBeans' "Open in Terminal" in the main window: our terminal, not NetBeans' window. */

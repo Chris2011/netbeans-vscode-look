@@ -109,7 +109,7 @@ public final class RepositoryList {
 
     private static JPopupMenu menu(ScmView view, GitChanges.State s) {
         JPopupMenu menu = new JPopupMenu();
-        menu.add(ScmView.item("Open in Integrated Terminal", () -> TerminalPanel.openIn(s.root)));
+        menu.add(ScmView.item("Open in Terminal", () -> TerminalPanel.openIn(s.root)));
         menu.add(ScmView.item("Refresh", () -> view.refresh(s.root)));
         menu.addSeparator();
         io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.HeaderActions.fill(menu, ScmHeaderActions.gitMenu(view, s));

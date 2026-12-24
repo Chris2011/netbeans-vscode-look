@@ -79,9 +79,7 @@ final class StatusSteps extends E2ESupport {
             JFrame window = onEdt(() -> (JFrame) ViewModeSteps.window(mode));
             bad.append(branch(window, "project"));
             bad.append(onEdt(() -> sash(window)));
-            for (String item : new String[] {"Open in Terminal", "Open in Integrated Terminal"}) {
-                bad.append(terminal(window, item));
-            }
+            bad.append(terminal(window, "Open in Terminal"));
             Thread.sleep(1000);
             snapshot(window, "status-project.png");
             bad.append(changes(window, main, mode, a));

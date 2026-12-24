@@ -241,10 +241,10 @@ UI (wie VS Code)
 
 Open in Terminal
 - [x] Ein ausgeblendetes Panel lässt die Shells laufen (wie VS Code); IDE-Ende und Deinstallation beenden sie.
-- [x] Source Control: Repository-Zeile → Rechtsklick „Open in Integrated Terminal“.
-- [x] Explorer: Kontextmenü von Projekten und Ordnern → „Open in Integrated Terminal“
-  (Action im Layer `Loaders/folder/any/Actions` und für Projekte).
-- [x] Palette: bei Dateien und Ordnern die Aktion „Open in Integrated Terminal“ (Ordner der Datei).
+- [x] Source Control: Repository-Zeile → Rechtsklick „Open in Terminal“.
+- [x] Explorer: Kontextmenü von Projekten und Ordnern → „Open in Terminal“, bei Dateien unter Tools: überall NetBeans'
+  umgeleitete Action (`NetBeansTerminalAction`), in jedem Menü nur einmal.
+- [x] Palette: bei Dateien und Ordnern die Aktion „Open in Terminal“ (Ordner der Datei).
 
 ## 2d. Source Control: Repository-Liste (wie VS Code)
 Die Liste erscheint ab zwei Repositories (wie VS Code).
@@ -1014,7 +1014,9 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 - [x] **Zeilen über dem Bildschirm** bleiben unter Windows beim Vergrößern dort, solange der Bildschirm nicht voll ist. JediTerm
   holte sie herunter, ConPTY schrieb darüber.
 - [x] **Open in Terminal** von NetBeans öffnet auch im Hauptfenster das integrierte Terminal. NetBeans' eigenes bleibt nur für
-  Ordner, die nicht auf diesem Rechner liegen.
+  Ordner, die nicht auf diesem Rechner liegen. Den zweiten Befehl „Open in Integrated Terminal“ gibt es nicht mehr.
+- [x] **Breite der Terminal-Liste** bleibt, wie sie gezogen wurde, auch beim Wechsel des Terminals und nach einem Neustart
+  (`terminal.listWidth`).
 - [x] **Sticky Scroll in Bäumen ab dem ersten Pixel**: ein offener Ordner bleibt sofort stehen. Vorher erst, wenn seine ganze
   Zeile weg war.
 - [x] **Sticky Scroll im Editor** (`EditorSticky`): die ersten Zeilen der Blöcke, in denen der obere Rand steht (Klasse, Methode,

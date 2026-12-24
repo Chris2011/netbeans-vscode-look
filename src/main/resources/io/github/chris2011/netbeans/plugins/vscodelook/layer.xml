@@ -186,7 +186,7 @@
             </file>
         </folder>
         <folder name="Window">
-            <!-- Open in Terminal: in a project window its own terminal -->
+            <!-- Open in Terminal: our terminal of the window in use -->
             <file name="org-netbeans-modules-dlight-terminal-action-OpenInTerminalAction.instance">
                 <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.terminal.NetBeansTerminalAction.create"/>
                 <attr name="weight" intvalue="100"/>
@@ -431,6 +431,31 @@
         <file name="DS-O.shadow">
             <attr name="originalFile" stringvalue="Actions/Project/io-github-chris2011-netbeans-plugins-vscodelook-OpenProjectAction.instance"/>
         </file>
+    </folder>
+    <!-- one "Open in Terminal" in every menu: of folders at the top, of files under Tools, as NetBeans has it -->
+    <folder name="Loaders">
+        <folder name="folder">
+            <folder name="any">
+                <folder name="Actions">
+                    <file name="io-github-chris2011-netbeans-plugins-vscodelook-OpenInTerminal.shadow">
+                        <attr name="originalFile" stringvalue="Actions/Window/org-netbeans-modules-dlight-terminal-action-OpenInTerminalAction.instance"/>
+                        <attr name="position" intvalue="1050"/>
+                    </file>
+                </folder>
+            </folder>
+        </folder>
+    </folder>
+    <folder name="UI">
+        <folder name="ToolActions">
+            <folder name="Files">
+                <file name="org-netbeans-modules-dlight-terminal-action-OpenInTerminalAction.shadow_hidden"/>
+                <file name="io-github-chris2011-netbeans-plugins-vscodelook-OpenInTerminal.instance">
+                    <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.terminal.NetBeansTerminalAction.files"/>
+                    <attr name="instanceOf" stringvalue="javax.swing.Action"/>
+                    <attr name="position" intvalue="2050"/>
+                </file>
+            </folder>
+        </folder>
     </folder>
     <folder name="ProjectsTabActions">
         <file name="org-netbeans-modules-project-ui-OpenProject.shadow">
