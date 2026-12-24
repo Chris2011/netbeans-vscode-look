@@ -5,6 +5,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -14,6 +15,7 @@ import org.netbeans.libs.git.GitException;
 import org.netbeans.libs.git.GitRepository;
 import org.netbeans.libs.git.GitStatus;
 import org.netbeans.libs.git.progress.ProgressMonitor;
+import org.openide.filesystems.FileUtil;
 
 /** Git state and operations of the Source Control view, on the public Git library of NetBeans (SPEC.md 2.5). */
 public final class GitChanges {
@@ -287,6 +289,40 @@ public final class GitChanges {
             client.checkout(new File[] {entry.file}, null, false, monitor);
             return null;
         });
+    }
+
+    /** What an untracked file can be ignored by: itself, all files with its extension, its folder. */
+    static List<String> ignorePatterns(String path) {
+        List<String> out = new ArrayList<>(List.of("/" + escape(path)));
+        int slash = path.lastIndexOf('/');
+        String name = path.substring(slash + 1);
+        int dot = name.lastIndexOf('.');
+        if (dot > 0 && dot < name.length() - 1) {
+            out.add("*" + escape(name.substring(dot)));
+        }
+        if (slash > 0) {
+            out.add(ignoreFolder(path.substring(0, slash)));
+        }
+        return out;
+    }
+
+    static String ignoreFolder(String path) {
+        return "/" + escape(path) + "/";
+    }
+
+    /** Characters that mean something in a pattern. */
+    private static String escape(String path) {
+        return path.replaceAll("[\\\\\\[\\]*?]", "\\\\$0").replaceAll(" $", "\\\\ ");
+    }
+
+    /** Adds a line to the .gitignore of the repository, the rest of the file stays as it is. */
+    static void ignore(File root, String pattern) throws IOException {
+        File file = new File(root, ".gitignore");
+        String before = file.exists() ? Files.readString(file.toPath(), StandardCharsets.ISO_8859_1) : ""; // any encoding
+        String end = before.contains("\r\n") ? "\r\n" : "\n";
+        Files.writeString(file.toPath(), (before.isEmpty() || before.endsWith("\n") ? "" : end) + pattern + end,
+                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        FileUtil.refreshFor(file); // an open editor, NetBeans' own Git status
     }
 
     /** Commits the index; with {@code all} first stages every change (VS Code "smart commit"). */

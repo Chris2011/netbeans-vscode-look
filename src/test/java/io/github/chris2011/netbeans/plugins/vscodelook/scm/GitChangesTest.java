@@ -72,6 +72,38 @@ public class GitChangesTest {
         assertTrue(GitChanges.read(root).changes.isEmpty());
     }
 
+    /** Every pattern offered ignores the file, whatever is in its name, and leaves what was in .gitignore. */
+    @Test
+    public void ignores() throws Exception {
+        assertEquals(List.of("/a.log", "*.log"), GitChanges.ignorePatterns("a.log"));
+        assertEquals(List.of("/x/y/a.log", "*.log", "/x/y/"), GitChanges.ignorePatterns("x/y/a.log"));
+        assertEquals("no extension", List.of("/.env"), GitChanges.ignorePatterns(".env"));
+        File root = tmp.newFolder("ignore");
+        GitClient client = GitRepository.getInstance(root).createClient();
+        try {
+            client.init(new ProgressMonitor.DefaultProgressMonitor());
+        } finally {
+            client.release();
+        }
+        String path = "b [1]/#!c d.t[x]t";
+        File file = new File(root, path);
+        assertTrue(file.getParentFile().mkdirs());
+        Files.writeString(file.toPath(), "x");
+        Files.writeString(new File(root, "b 1.txt").toPath(), "x");
+        File gitignore = new File(root, ".gitignore");
+        String before = "# mine\r\n/other"; // the last line has no end
+        for (String pattern : GitChanges.ignorePatterns(path)) {
+            Files.writeString(gitignore.toPath(), before);
+            assertEquals(".gitignore=U b 1.txt=U " + path + "=U", letters(GitChanges.read(root).changes));
+            GitChanges.ignore(root, pattern);
+            assertEquals(before + "\r\n" + pattern + "\r\n", Files.readString(gitignore.toPath()));
+            assertEquals(pattern, ".gitignore=U b 1.txt=U", letters(GitChanges.read(root).changes));
+        }
+        Files.delete(gitignore.toPath());
+        GitChanges.ignore(root, "/b 1.txt");
+        assertEquals("/b 1.txt\n", Files.readString(gitignore.toPath()));
+    }
+
     /** What git prints becomes the same rows as NetBeans' library gives. */
     @Test
     public void statusOfTheInstalledGit() throws Exception {

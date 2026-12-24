@@ -48,7 +48,7 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 - **Explorer**: projects with Git branch, sorting by name, last touched, project type, path or
   open order. Files open and show their classes, functions and keys; files that belong together, like package.json and
   package-lock.json, are in one another.
-- **Source Control**: changes as a list or a folder tree, stage / unstage / discard, all NetBeans Git actions in the
+- **Source Control**: changes as a list or a folder tree, stage / unstage / discard / ignore, all NetBeans Git actions in the
   section menu, and a graph of the commits with their branches. A branch with commits of its own can become a pull request
   on GitHub, into the branch it split off.
 - **Focus mode**: the class, method or block at the cursor keeps its colors, the rest is dim. In every language: where

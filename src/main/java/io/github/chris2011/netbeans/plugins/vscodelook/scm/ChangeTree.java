@@ -12,6 +12,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.BorderFactory;
+import javax.swing.JMenu;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTree;
@@ -31,7 +32,8 @@ import org.openide.NotifyDescriptor;
  * "Staged Changes" (only when something is staged) and "Changes" are its top nodes, below them the folders (nested,
  * chains of single folders compacted to "a/b/c", NetBeans' folder icon) and the files with NetBeans' file icons.
  * As a list (option "View as List") the files sit directly under the groups with their folder as a hint.
- * A click on a file shows its diff; context menus stage, unstage and discard files, folders or whole groups.
+ * A click on a file shows its diff; context menus stage, unstage and discard files, folders or whole groups, and add
+ * untracked files and folders to .gitignore.
  */
 public final class ChangeTree {
 
@@ -265,6 +267,9 @@ public final class ChangeTree {
                         ? fileMenu(view, state, (GitChanges.Entry) node.getUserObject(), groupOf(node).staged)
                         : groupMenu(view, state, groupOf(node), entriesBelow(node),
                                 node.getUserObject() instanceof Folder ? "" : "All ");
+                if (node.getUserObject() instanceof Folder) {
+                    addIgnoreFolder(menu, view, state, ((Folder) node.getUserObject()).path, groupOf(node), entriesBelow(node));
+                }
                 menu.show(tree, e.getX(), e.getY());
             }
         });
@@ -290,7 +295,7 @@ public final class ChangeTree {
         return path == null ? null : ((DefaultMutableTreeNode) path.getLastPathComponent()).getUserObject();
     }
 
-    private static JPopupMenu fileMenu(ScmView view, GitChanges.State state, GitChanges.Entry entry, boolean staged) {
+    static JPopupMenu fileMenu(ScmView view, GitChanges.State state, GitChanges.Entry entry, boolean staged) {
         JPopupMenu menu = new JPopupMenu();
         menu.add(ScmView.item("Open File", () -> ScmOpen.openFile(entry.file)));
         menu.add(ScmView.item("Open Changes", () -> ScmOpen.diff(state.root, entry)));
@@ -300,8 +305,26 @@ public final class ChangeTree {
         } else {
             menu.add(ScmView.item("Stage Changes  +", () -> view.run(state.root, () -> GitChanges.stage(state.root, List.of(entry.file)))));
             menu.add(ScmView.item("Discard Changes  ↶", () -> view.discard(state.root, entry)));
+            if (entry.letter == 'U') { // Git goes on watching a tracked file, ignored or not
+                menu.addSeparator();
+                JMenu ignore = new JMenu("Add to .gitignore");
+                for (String pattern : GitChanges.ignorePatterns(entry.path)) {
+                    ignore.add(ScmView.item(pattern, () -> view.run(state.root, () -> GitChanges.ignore(state.root, pattern))));
+                }
+                menu.add(ignore);
+            }
         }
         return menu;
+    }
+
+    /** For a folder with untracked files. */
+    static void addIgnoreFolder(JPopupMenu menu, ScmView view, GitChanges.State state, String path, Group g,
+            List<GitChanges.Entry> entries) {
+        if (!g.staged && entries.stream().anyMatch(e -> e.letter == 'U')) {
+            menu.addSeparator();
+            menu.add(ScmView.item("Add to .gitignore",
+                    () -> view.run(state.root, () -> GitChanges.ignore(state.root, GitChanges.ignoreFolder(path)))));
+        }
     }
 
     /** A group ({@code all} "All ") or a folder (""): stage, unstage or discard all files below it. */

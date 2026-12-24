@@ -981,6 +981,12 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   (`Section.edge`), in Projekt-Fenstern zwischen Seitenleiste und Editoren statt innerhalb der Seitenleiste.
 - [x] **Handcursor** auch über den klickbaren Teilen der Statusleiste (Branch, Zeilenende, Cursorposition, Benachrichtigungen).
 
+## 2zd. Runde: Ignorieren in Source Control
+
+- [x] **Add to .gitignore** im Rechtsklick-Menü der Änderungen, nur bei noch nicht versionierten Dateien (`U`): Untermenü mit
+  der Datei, allen Dateien ihrer Endung und ihrem Ordner. Auf einem Ordner mit solchen Dateien direkt der Ordner. Die Zeile
+  kommt ans Ende der `.gitignore` im Repository (`GitChanges.ignore`), der Rest der Datei bleibt unverändert.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.
