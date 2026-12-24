@@ -4,6 +4,7 @@ import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows;
 import java.awt.BorderLayout;
 import java.io.File;
 import java.io.StringReader;
+import java.util.List;
 import javax.swing.SwingUtilities;
 import org.netbeans.api.diff.DiffController;
 import org.netbeans.api.diff.StreamSource;
@@ -19,6 +20,9 @@ import org.openide.windows.WindowManager;
 
 /** Opening a changed file or its diff against HEAD in the editor area. */
 public final class ScmOpen {
+
+    private static final String DIFF = "vscodelook.diff";
+    private static final String CONTENT = "vscodelook.diff.content";
 
     private ScmOpen() {
     }
@@ -47,7 +51,8 @@ public final class ScmOpen {
                 StreamSource work = entry.file.exists()
                         ? StreamSource.createSource(entry.path, entry.path + " (Working Tree)", mime, entry.file)
                         : StreamSource.createSource(entry.path, entry.path + " (deleted)", mime, new StringReader(""));
-                show(base, work, entry.file.getName() + " (Working Tree)", mode);
+                show(base, work, entry.file.getName() + " (Working Tree)", mode, entry.file,
+                        head + '\0' + entry.file.lastModified() + ' ' + entry.file.length());
             } catch (Exception ex) {
                 DialogDisplayer.getDefault().notifyLater(new NotifyDescriptor.Message("Git: " + ex.getMessage(),
                         NotifyDescriptor.ERROR_MESSAGE));
@@ -68,19 +73,37 @@ public final class ScmOpen {
                     new StringReader(parent == null ? "" : GitLog.content(root, parent, entry.path)));
             StreamSource work = StreamSource.createSource(entry.path, entry.path + " (" + id + ")", mime,
                     new StringReader(GitLog.content(root, commit.id, entry.path)));
-            show(base, work, entry.file.getName() + " (" + id + ")", mode);
+            show(base, work, entry.file.getName() + " (" + id + ")", mode, entry.file, commit.id);
         });
     }
 
-    private static void show(StreamSource base, StreamSource work, String title, String mode) {
+    /** In the tab this diff already has in the window, if it is still open; {@code content} tells whether that is up to date. */
+    private static void show(StreamSource base, StreamSource work, String title, String mode, File file, String content) {
         SwingUtilities.invokeLater(() -> {
             try {
-                DiffController controller = DiffController.createEnhanced(base, work);
-                TopComponent tc = new TopComponent();
-                tc.setLayout(new BorderLayout());
-                tc.add(controller.getJComponent(), BorderLayout.CENTER);
-                tc.setDisplayName(title);
-                Mode editor = WindowManager.getDefault().findMode(mode);
+                List<String> which = List.of(mode, file.getPath(), title);
+                TopComponent tc = TopComponent.getRegistry().getOpened().stream()
+                        .filter(t -> which.equals(t.getClientProperty(DIFF))).findFirst().orElse(null);
+                boolean isNew = tc == null;
+                if (isNew) {
+                    tc = new TopComponent() {
+                        @Override
+                        public int getPersistenceType() {
+                            return PERSISTENCE_NEVER; // it would come back empty after a restart
+                        }
+                    };
+                    tc.setLayout(new BorderLayout());
+                    tc.setDisplayName(title);
+                    tc.putClientProperty(DIFF, which);
+                }
+                if (!content.equals(tc.getClientProperty(CONTENT))) {
+                    DiffController controller = DiffController.createEnhanced(base, work);
+                    tc.removeAll();
+                    tc.add(controller.getJComponent(), BorderLayout.CENTER);
+                    tc.revalidate();
+                    tc.putClientProperty(CONTENT, content);
+                }
+                Mode editor = isNew ? WindowManager.getDefault().findMode(mode) : null;
                 if (editor != null) {
                     editor.dockInto(tc);
                 }
