@@ -234,11 +234,6 @@ final class ProjectFrame implements ActivityHost {
                     dispose();
                 }
             }
-
-            @Override
-            public void windowActivated(java.awt.event.WindowEvent e) {
-                status.refreshBranch();
-            }
         });
         projectsChanged();
         if (scope.projects().length > 0 || !ProjectWindows.dirsOf(mode.getName()).isEmpty()) {
@@ -400,7 +395,7 @@ final class ProjectFrame implements ActivityHost {
         if (window instanceof java.awt.Frame) {
             ((java.awt.Frame) window).setTitle(title);
         }
-        status.refreshBranch();
+        status.branch.refresh();
     }
 
     /** E2E: activity bar, burger, search box, side bar view, status bar, selected editor tab, offered items. */

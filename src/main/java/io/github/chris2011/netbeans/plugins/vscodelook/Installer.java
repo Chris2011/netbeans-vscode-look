@@ -92,6 +92,7 @@ public final class Installer extends ModuleInstall {
             step("activity bar", ActivityBar::install, times);
         }
         step("side bar windows", NbWindows::replace, times);
+        step("branch", io.github.chris2011.netbeans.plugins.vscodelook.project.BranchLabel::install, times);
         step("palette keys", PaletteKeys::install, times);
         step("compact menu", BurgerMenu.Mode::install, times);
         step("window title", WindowTitle::install, times);
@@ -161,6 +162,7 @@ public final class Installer extends ModuleInstall {
                 Palette.current().close();
             }
             ActivityBar.uninstall();
+            io.github.chris2011.netbeans.plugins.vscodelook.project.BranchLabel.uninstall();
             TopComponent sideBar = Windows.opened(SideBar.ID);
             if (sideBar != null) {
                 sideBar.close();

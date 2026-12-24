@@ -97,7 +97,7 @@ public final class GitChanges {
     }
 
     /** The working tree root containing {@code dir}, or {@code null}. */
-    static File repositoryRoot(File dir) {
+    public static File repositoryRoot(File dir) {
         for (File d = dir; d != null; d = d.getParentFile()) {
             if (new File(d, ".git").exists()) {
                 return d;

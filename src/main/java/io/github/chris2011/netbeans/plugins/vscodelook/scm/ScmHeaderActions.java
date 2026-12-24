@@ -127,8 +127,8 @@ public final class ScmHeaderActions {
     }
 
     /** NetBeans' "Switch to Branch" for a repository; null without the Git module. */
-    static Action switchBranch(GitChanges.State state) {
-        return git("checkout-SwitchBranchAction", "Checkout to...", context(state.root));
+    public static Action switchBranch(File root) {
+        return git("checkout-SwitchBranchAction", "Checkout to...", context(root));
     }
 
     static List<Object> gitMenu(ScmView view, GitChanges.State state) {

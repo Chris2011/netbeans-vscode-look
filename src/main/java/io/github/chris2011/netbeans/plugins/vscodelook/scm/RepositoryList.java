@@ -128,7 +128,7 @@ public final class RepositoryList {
     private static void press(ScmView view, GitChanges.State s, RepositoryRow.Part part, JComponent list, int x, int y) {
         switch (part) {
             case BRANCH:
-                javax.swing.Action a = ScmHeaderActions.switchBranch(s);
+                javax.swing.Action a = ScmHeaderActions.switchBranch(s.root);
                 if (a != null) {
                     a.actionPerformed(new java.awt.event.ActionEvent(list, java.awt.event.ActionEvent.ACTION_PERFORMED, ""));
                 }
