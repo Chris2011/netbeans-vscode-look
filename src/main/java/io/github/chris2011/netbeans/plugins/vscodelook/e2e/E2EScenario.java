@@ -217,6 +217,8 @@ public final class E2EScenario {
             step("source control: the commit of the line behind it", viewSteps::lineBlame);
             step("source control: commit button in both themes", viewSteps::commitButtonColors);
             step("notifications: an exception in a project window stays in that window", new ToastSteps()::exceptionInProjectWindow);
+            step("status bar: branch at the left of both windows, a click asks for another; terminals open in their window",
+                    new StatusSteps()::branchAndTerminal);
             step("notifications: toasts at the bottom right, at most three, until closed", new ToastSteps()::toasts);
             step("notifications: an exception is a toast", new TabSteps()::exceptionToast);
             step("language mode: a Markdown file as HTML without reopening it", new LanguageSteps()::languageMode);

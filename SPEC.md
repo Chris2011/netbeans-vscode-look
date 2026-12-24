@@ -970,6 +970,17 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 - [x] **Navigator ohne offene Datei**: `NullPointerException` behoben (`List.of().indexOf(null)`, `NavigatorViewTest`);
   der Filter verträgt Knoten ohne Namen.
 
+## 2zc. Runde: Statusleiste, Terminal und Ziehkanten in jedem Fenster
+
+- [x] **Branch links in der Statusleiste** (`BranchLabel`) im Hauptfenster und in jedem Projekt-Fenster: vom Repository der
+  Datei, die im Fenster zuletzt bearbeitet wurde, sonst vom Projekt des Fensters. Folgt `HEAD`. Ein Klick öffnet NetBeans'
+  Dialog zum Wechseln (`SwitchBranchAction`) über diesem Fenster. Außerhalb eines Repositorys ist nichts zu sehen.
+- [x] **Open in Terminal** von NetBeans (Projektmenü, Tools-Menü einer Datei, `Alt+Shift+K`) öffnet in einem Projekt-Fenster
+  dessen eigenes Terminal (`NetBeansTerminalAction`, über den Layer). Im Hauptfenster bleibt es NetBeans' Aktion.
+- [x] **Ziehkanten** liegen auf der sichtbaren Linie: zwischen zwei Abschnitten 4 px darüber und darunter
+  (`Section.edge`), in Projekt-Fenstern zwischen Seitenleiste und Editoren statt innerhalb der Seitenleiste.
+- [x] **Handcursor** auch über den klickbaren Teilen der Statusleiste (Branch, Zeilenende, Cursorposition, Benachrichtigungen).
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.

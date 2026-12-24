@@ -77,7 +77,8 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 - **Terminal card**: over a terminal's name, its process ID, command line and shell integration, with its environment and
   details.
 - **Sticky scroll** in every tree: the parents of the first row stay at the top while scrolling.
-- **Hand cursor** over everything clickable: buttons, drop-downs, tabs, list and tree rows.
+- **Git branch** at the left of the status bar of every window; a click switches to another one.
+- **Hand cursor** over everything clickable: buttons, drop-downs, tabs, list and tree rows, the status bar.
 - **Undo delete**: a file deleted in the side bar comes back from a notification within 30 seconds (adjustable).
 - **Find in Projects** (Ctrl+Shift+F) opens the side bar search, with NetBeans' scopes (open, main, current project, selection, folders).
 - **Color themes**: besides VS Code's, 52 themes that come with FlatLaf (Arc, Dracula, Nord, One Dark, Solarized, Material and
