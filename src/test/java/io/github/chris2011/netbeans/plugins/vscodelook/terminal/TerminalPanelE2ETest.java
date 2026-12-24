@@ -93,20 +93,20 @@ public class TerminalPanelE2ETest {
     /** "folder (shell)": the shell follows the profile and what is started in the terminal; the name stays. */
     @Test
     public void namedLikeTheFolderWithTheShellInUse() throws Exception {
-        TerminalProfiles.Profile cmd = new TerminalProfiles.Profile("Command Prompt", List.of("C:\\Windows\\cmd.exe"), Map.of());
+        TerminalProfiles.Profile cmd = new TerminalProfiles.Profile("CMD", List.of("C:\\Windows\\cmd.exe"), Map.of());
         TerminalProfiles.Profile bash = new TerminalProfiles.Profile("Git Bash", List.of("C:\\Git\\bin\\bash.exe"), Map.of());
         edt(() -> {
             panel.newTerminal(cmd, new File("/work/my-app"));
             return null;
         });
-        assertTrue(waitFor(() -> panel.labels().equals(List.of("my-app (Command Prompt)"))));
+        assertTrue(waitFor(() -> panel.labels().equals(List.of("my-app (CMD)"))));
         TerminalSession s = panel.sessions().get(0);
         s.programs = () -> List.of("C:\\Windows\\cmd.exe", "C:\\PowerShell\\7\\pwsh.exe", "C:\\git.exe");
         assertTrue(s.updateShell());
         assertEquals("my-app (PowerShell)", s.label());
         s.programs = () -> List.of("C:\\Windows\\cmd.exe", "C:\\node.exe");
         assertTrue("left again", s.updateShell());
-        assertEquals("my-app (Command Prompt)", s.label());
+        assertEquals("my-app (CMD)", s.label());
 
         edt(() -> {
             panel.rename(s, "server");
@@ -114,7 +114,7 @@ public class TerminalPanelE2ETest {
             return null;
         });
         assertTrue(waitFor(() -> panel.labels().equals(List.of("server (Git Bash)"))));
-        assertEquals("the shell before has ended", List.of("Command Prompt"), closed);
+        assertEquals("the shell before has ended", List.of("CMD"), closed);
         TerminalSession b = panel.sessions().get(0);
         b.programs = () -> List.of("C:\\Git\\bin\\bash.exe", "C:\\Git\\usr\\bin\\bash.exe");
         assertTrue("Git Bash runs bash in bash", !b.updateShell());

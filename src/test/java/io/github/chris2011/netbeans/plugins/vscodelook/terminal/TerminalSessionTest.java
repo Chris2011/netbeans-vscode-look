@@ -20,6 +20,18 @@ public class TerminalSessionTest {
                 ? new TerminalProfiles.Profile("cmd", List.of(System.getenv().getOrDefault("ComSpec", "cmd.exe")), Map.of())
                 : new TerminalProfiles.Profile("sh", List.of("/bin/sh"), Map.of());
         File dir = new File(System.getProperty("java.io.tmpdir"));
+        String[] clipboard = {""};
+        TerminalSession.clipboard = () -> new com.jediterm.terminal.TerminalCopyPasteHandler() {
+            @Override
+            public void setContents(String text, boolean selection) {
+                clipboard[0] = text;
+            }
+
+            @Override
+            public String getContents(boolean selection) {
+                return clipboard[0];
+            }
+        };
         // started on a worker thread that ends afterwards, as the terminal panel does
         TerminalSession s = org.openide.util.RequestProcessor.getDefault().submit(() -> TerminalSession.startShell(shell, dir)).get();
         s.past.accept(List.of("of the last session", "x".repeat(300)));
@@ -72,9 +84,63 @@ public class TerminalSessionTest {
             List<String> kept = s.text.get();
             assertTrue("kept: " + kept, kept.indexOf("of the last session") == 0 && kept.get(1).equals("x".repeat(300))
                     && kept.get(2).equals(TerminalSession.RESTORED) && kept.lastIndexOf("vscodelook-marker") > 2);
+
+            // Ctrl+V and the right button paste, the right button copies what is selected
+            com.jediterm.terminal.ui.TerminalPanel cells = ((com.jediterm.terminal.ui.JediTermWidget) s.component).getTerminalPanel();
+            if (windows) {
+                clipboard[0] = "echo by-key ";
+                boolean consumed = edt(() -> {
+                    java.awt.event.KeyEvent v = new java.awt.event.KeyEvent(cells, java.awt.event.KeyEvent.KEY_PRESSED, 0,
+                            java.awt.event.InputEvent.CTRL_DOWN_MASK, java.awt.event.KeyEvent.VK_V, '\u0016');
+                    cells.processKeyEvent(v);
+                    cells.processKeyEvent(new java.awt.event.KeyEvent(cells, java.awt.event.KeyEvent.KEY_TYPED, 0,
+                            java.awt.event.InputEvent.CTRL_DOWN_MASK, java.awt.event.KeyEvent.VK_UNDEFINED, '\u0016'));
+                    return v.isConsumed();
+                });
+                assertTrue("Ctrl+V goes no further", consumed);
+            }
+            clipboard[0] = "by-mouse";
+            edt(() -> {
+                mouse(cells, java.awt.event.MouseEvent.MOUSE_PRESSED, 50, 5, java.awt.event.MouseEvent.BUTTON3);
+                mouse(cells, java.awt.event.MouseEvent.MOUSE_RELEASED, 50, 5, java.awt.event.MouseEvent.BUTTON3);
+                mouse(cells, java.awt.event.MouseEvent.MOUSE_CLICKED, 50, 5, java.awt.event.MouseEvent.BUTTON3);
+                return null;
+            });
+            String typed = windows ? "echo by-key by-mouse" : "by-mouse";
+            end = System.currentTimeMillis() + 10_000;
+            while (System.currentTimeMillis() < end && !s.screenText().contains(typed)) {
+                Thread.sleep(50);
+            }
+            assertTrue("screen:\n" + s.screenText(), s.screenText().contains(typed) && !s.screenText().contains("^V"));
+            boolean selected = edt(() -> {
+                mouse(cells, java.awt.event.MouseEvent.MOUSE_PRESSED, 2, 5, java.awt.event.MouseEvent.BUTTON1);
+                mouse(cells, java.awt.event.MouseEvent.MOUSE_DRAGGED, 120, 5, java.awt.event.MouseEvent.BUTTON1);
+                mouse(cells, java.awt.event.MouseEvent.MOUSE_RELEASED, 120, 5, java.awt.event.MouseEvent.BUTTON1);
+                boolean some = cells.getSelection() != null;
+                mouse(cells, java.awt.event.MouseEvent.MOUSE_RELEASED, 50, 5, java.awt.event.MouseEvent.BUTTON3);
+                return some && cells.getSelection() == null;
+            });
+            assertTrue("selected, then not any more", selected);
+            assertTrue("copied: " + clipboard[0], !clipboard[0].equals("by-mouse") && screenLine(s, clipboard[0]));
         } finally {
+            TerminalSession.clipboard = com.jediterm.terminal.DefaultTerminalCopyPasteHandler::new;
             s.close();
             javax.swing.SwingUtilities.invokeAndWait(frame::dispose);
         }
+    }
+
+    private static boolean screenLine(TerminalSession s, String text) {
+        return !text.isBlank() && s.screenText().contains(text.strip());
+    }
+
+    private static void mouse(java.awt.Component c, int id, int x, int y, int button) {
+        c.dispatchEvent(new java.awt.event.MouseEvent(c, id, System.currentTimeMillis(),
+                java.awt.event.InputEvent.getMaskForButton(button), x, y, 1, false, button));
+    }
+
+    private static <T> T edt(java.util.concurrent.Callable<T> c) throws Exception {
+        java.util.concurrent.FutureTask<T> t = new java.util.concurrent.FutureTask<>(c);
+        javax.swing.SwingUtilities.invokeAndWait(t);
+        return t.get();
     }
 }

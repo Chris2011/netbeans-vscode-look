@@ -3,7 +3,9 @@ package io.github.chris2011.netbeans.plugins.vscodelook.terminal;
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
 
 import com.jediterm.core.util.TermSize;
+import com.jediterm.terminal.DefaultTerminalCopyPasteHandler;
 import com.jediterm.terminal.ProcessTtyConnector;
+import com.jediterm.terminal.TerminalCopyPasteHandler;
 import com.jediterm.terminal.TerminalColor;
 import com.jediterm.terminal.TextStyle;
 import com.jediterm.terminal.model.CharBuffer;
@@ -12,6 +14,8 @@ import com.jediterm.terminal.model.LinesStorage;
 import com.jediterm.terminal.model.TerminalLine;
 import com.jediterm.terminal.model.TerminalTextBuffer;
 import com.jediterm.terminal.ui.JediTermWidget;
+import com.jediterm.terminal.ui.TerminalAction;
+import com.jediterm.terminal.ui.TerminalActionPresentation;
 import com.jediterm.terminal.util.CharUtils;
 import com.jediterm.terminal.ui.settings.DefaultSettingsProvider;
 import com.pty4j.PtyProcess;
@@ -19,6 +23,8 @@ import com.pty4j.PtyProcessBuilder;
 import com.pty4j.WinSize;
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -26,6 +32,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import javax.swing.JComponent;
+import javax.swing.KeyStroke;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.StyleConstants;
 import org.netbeans.api.editor.mimelookup.MimeLookup;
@@ -44,6 +51,8 @@ public final class TerminalSession {
     }
 
     static Factory factory = TerminalSession::startShell;
+    /** The clipboard of new terminals; tests keep the user's as it is. */
+    static java.util.function.Supplier<TerminalCopyPasteHandler> clipboard = DefaultTerminalCopyPasteHandler::new;
 
     public final TerminalProfiles.Profile profile;
     public final File cwd;
@@ -83,7 +92,7 @@ public final class TerminalSession {
                 ? title + " (" + shell + ")" : title;
     }
 
-    private static final Map<String, String> SHELLS = Map.ofEntries(Map.entry("cmd", "Command Prompt"),
+    private static final Map<String, String> SHELLS = Map.ofEntries(Map.entry("cmd", TerminalProfiles.CMD),
             Map.entry("powershell", "Windows PowerShell"), Map.entry("pwsh", "PowerShell"), Map.entry("bash", "bash"),
             Map.entry("zsh", "zsh"), Map.entry("fish", "fish"), Map.entry("nu", "nu"), Map.entry("wsl", "WSL"),
             Map.entry("ssh", "SSH"));
@@ -236,6 +245,36 @@ public final class TerminalSession {
 
         private static final class Cells extends com.jediterm.terminal.ui.TerminalPanel {
             private float size = 13f;
+
+            @Override
+            protected TerminalCopyPasteHandler createCopyPasteHandler() {
+                return clipboard.get();
+            }
+
+            /** The right button copies the selection, or pastes without one, as in VS Code; with Shift JediTerm's menu. */
+            @Override
+            protected void processMouseEvent(MouseEvent e) {
+                if (e.getButton() != MouseEvent.BUTTON3 || e.isShiftDown() || isRemoteMouseAction(e)) {
+                    super.processMouseEvent(e);
+                } else if (e.getID() == MouseEvent.MOUSE_RELEASED) {
+                    requestFocusInWindow();
+                    ThemeSettings names = new ThemeSettings();
+                    if (getSelection() == null) {
+                        act(names.getPasteActionPresentation().getName(), null);
+                    } else { // with this key JediTerm takes the selection away afterwards
+                        act(names.getCopyActionPresentation().getName(), new KeyEvent(this, KeyEvent.KEY_PRESSED, e.getWhen(),
+                                KeyEvent.CTRL_DOWN_MASK, KeyEvent.VK_C, KeyEvent.CHAR_UNDEFINED));
+                    }
+                }
+            }
+
+            private void act(String name, KeyEvent key) {
+                for (TerminalAction a : getActions()) {
+                    if (name.equals(a.getName())) {
+                        a.actionPerformed(key);
+                    }
+                }
+            }
 
             Cells(com.jediterm.terminal.ui.settings.SettingsProvider settings, com.jediterm.terminal.model.TerminalTextBuffer text,
                     com.jediterm.terminal.model.StyleState style) {
@@ -424,6 +463,18 @@ public final class TerminalSession {
 
     /** Terminal colors and font from the IDE: panel background, theme text color, editor font. */
     public static final class ThemeSettings extends DefaultSettingsProvider {
+        /** Ctrl+Shift+V everywhere; on Windows also Ctrl+V, which programs of other systems use themselves. */
+        @Override
+        public TerminalActionPresentation getPasteActionPresentation() {
+            TerminalActionPresentation paste = super.getPasteActionPresentation();
+            if (!TerminalProfiles.isWindows()) {
+                return paste;
+            }
+            List<KeyStroke> keys = new java.util.ArrayList<>(paste.getKeyStrokes());
+            keys.add(0, KeyStroke.getKeyStroke(KeyEvent.VK_V, KeyEvent.CTRL_DOWN_MASK));
+            return new TerminalActionPresentation(paste.getName(), keys);
+        }
+
         @Override
         public TerminalColor getDefaultBackground() {
             return new TerminalColor(() -> jediColor(background()));

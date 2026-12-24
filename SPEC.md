@@ -222,7 +222,7 @@ friend-only und deshalb nicht nutzbar. JNA kommt aus NetBeans (`org.netbeans.lib
 werden als `ext`-Jars im NBM mitgeliefert.
 
 Shells (Profile, automatisch erkannt)
-- [x] Windows: Command Prompt (`cmd.exe`), Windows PowerShell (`powershell.exe`), PowerShell 7 (`pwsh.exe`),
+- [x] Windows: CMD (`cmd.exe`), Windows PowerShell (`powershell.exe`), PowerShell 7 (`pwsh.exe`),
   Git Bash, jede WSL-Distribution (`wsl -l -q`, Shell der Distribution), MSYS2/Cygwin-bash wenn vorhanden.
 - [x] Linux/macOS: Shells aus `/etc/shells` und `$SHELL` (bash, zsh, fish, sh, …).
 - [x] Remote: **SSH…** (Host abfragen, `ssh user@host` über den System-SSH-Client). Zuletzt benutzte Hosts
@@ -237,7 +237,8 @@ UI (wie VS Code)
 - [x] **Split**: zwei oder mehr Terminals nebeneinander in einer Gruppe (`JSplitPane`).
 - [x] `Ctrl+\`` blendet das Panel ein und aus. In der Palette: „Terminal: Create New Terminal (Profil)“, „Terminal: Split“,
   „Terminal: Rename“, „Terminal: Kill“.
-- [x] Theme-Farben aus FlatLaf (hell und dunkel), Schrift = Editor-Schrift. Kopieren und Einfügen über `Ctrl+Shift+C/V`.
+- [x] Theme-Farben aus FlatLaf (hell und dunkel), Schrift = Editor-Schrift. Kopieren und Einfügen über `Ctrl+Shift+C/V`,
+  unter Windows Einfügen auch mit `Ctrl+V`. Rechtsklick fügt ein, mit Auswahl kopiert er sie; Shift+Rechtsklick öffnet das Menü.
 
 Open in Terminal
 - [x] Ein ausgeblendetes Panel lässt die Shells laufen (wie VS Code); IDE-Ende und Deinstallation beenden sie.

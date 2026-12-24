@@ -38,7 +38,8 @@ public class TerminalProfilesTest {
     public void windowsProfiles() {
         Assume.assumeTrue(TerminalProfiles.isWindows());
         List<TerminalProfiles.Profile> list = TerminalProfiles.windows(p -> null, () -> List.of("Ubuntu", "Debian"));
-        assertEquals("Command Prompt", list.get(0).name);
+        assertEquals("CMD", list.get(0).name);
+        assertEquals("its name before", "CMD", TerminalProfiles.named("Command Prompt").name);
         assertTrue(list.stream().anyMatch(p -> p.name.equals("Windows PowerShell")));
         if (new File(System.getenv().getOrDefault("SystemRoot", "C:\\Windows"), "System32\\wsl.exe").isFile()) {
             TerminalProfiles.Profile ubuntu = list.stream().filter(p -> p.name.equals("Ubuntu (WSL)")).findFirst().orElseThrow();

@@ -48,6 +48,7 @@ public final class TerminalProfiles {
         }
     }
 
+    static final String CMD = "CMD";
     static final String SSH_ASK = "SSH\u2026";
     private static final String SSH_PREFIX = "SSH: ";
     static final String PREF_DEFAULT = "terminal.defaultProfile";
@@ -76,7 +77,7 @@ public final class TerminalProfiles {
 
     /** The user's default profile, else the first one (cmd / $SHELL). */
     public static Profile preferred() {
-        String name = Settings.prefs().get(PREF_DEFAULT, null);
+        String name = current(Settings.prefs().get(PREF_DEFAULT, null));
         List<Profile> all = all();
         for (Profile p : all) {
             if (p.name.equals(name) && !p.asksForHost()) {
@@ -92,11 +93,16 @@ public final class TerminalProfiles {
             return ssh(name.substring(SSH_PREFIX.length()));
         }
         for (Profile p : all()) {
-            if (p.name.equals(name) && !p.asksForHost()) {
+            if (p.name.equals(current(name)) && !p.asksForHost()) {
                 return p;
             }
         }
         return preferred();
+    }
+
+    /** A name kept in the settings or with the terminals: cmd had another one before. */
+    private static String current(String name) {
+        return "Command Prompt".equals(name) ? CMD : name;
     }
 
     /** Names of the local shells, for the "Default Profile" setting. */
@@ -137,7 +143,7 @@ public final class TerminalProfiles {
         String programFiles = System.getenv().getOrDefault("ProgramFiles", "C:\\Program Files");
         List<Profile> list = new ArrayList<>();
         String comspec = System.getenv().getOrDefault("ComSpec", root + "\\System32\\cmd.exe");
-        list.add(new Profile("Command Prompt", List.of(comspec), Map.of()));
+        list.add(new Profile(CMD, List.of(comspec), Map.of()));
         addIfFile(list, "Windows PowerShell", new File(root, "System32\\WindowsPowerShell\\v1.0\\powershell.exe"), "-NoLogo");
         File pwsh = which.apply("pwsh.exe");
         if (pwsh == null) {
