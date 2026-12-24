@@ -40,6 +40,7 @@ public final class StyledText extends JComponent {
     private Part end;
     private Icon icon;
     private int iconGap = 4;
+    private int until = Integer.MAX_VALUE;
     private static final int END_GAP = 8;
     private Font boldOf;
     private Font bold;
@@ -98,6 +99,12 @@ public final class StyledText extends JComponent {
         return add(text.substring(from), null, false);
     }
 
+    /** Room up to {@code x} in the list or tree: what is painted there stays free. */
+    public StyledText until(int x) {
+        until = x;
+        return this;
+    }
+
     public void setIconGap(int gap) {
         iconGap = gap;
     }
@@ -152,7 +159,7 @@ public final class StyledText extends JComponent {
         }
         Insets in = getInsets();
         int x = in.left;
-        int right = getWidth() - in.right;
+        int right = Math.min(getWidth() - in.right, until - getX());
         int height = getHeight() - in.top - in.bottom;
         if (icon != null) {
             icon.paintIcon(this, g2, x, in.top + (height - icon.getIconHeight()) / 2);

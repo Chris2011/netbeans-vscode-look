@@ -48,6 +48,45 @@ public class ChangeTreeTest {
         assertEquals("a/Y.java", ((GitChanges.Entry) ((DefaultMutableTreeNode) a.getChildAt(1)).getUserObject()).path);
     }
 
+    /** At the right of the rows: open, discard and stage where they do something; a click between them hits none. */
+    @Test
+    public void actionsOfARow() {
+        GitChanges.State state = new GitChanges.State(new File("/repo"), "main", List.of(entry("s", 'M')),
+                List.of(entry("a/gone", 'D'), entry("a/new", 'U')));
+        ChangeRows rows = (ChangeRows) ChangeTree.create(null, state).getViewport().getView();
+        for (int i = 0; i < rows.getRowCount(); i++) {
+            rows.expandRow(i);
+        }
+        rows.setSize(300, 400);
+        rows.dispatchEvent(new java.awt.event.MouseEvent(rows, java.awt.event.MouseEvent.MOUSE_MOVED, 0, 0, 50,
+                rows.getRowBounds(5).y + 5, 0, false));
+        rows.paint(new java.awt.image.BufferedImage(300, 400, java.awt.image.BufferedImage.TYPE_INT_RGB).createGraphics());
+        String[] expected = {"[UNSTAGE]", "[OPEN_FILE, UNSTAGE]", "[DISCARD, STAGE]", "[DISCARD, STAGE]", "[DISCARD, STAGE]",
+            "[OPEN_FILE, DISCARD, STAGE]"};
+        assertEquals(expected.length, rows.getRowCount());
+        for (int row = 0; row < expected.length; row++) {
+            java.util.Set<ChangeRows.Action> found = new java.util.LinkedHashSet<>();
+            for (int x = 0; x < 300; x++) {
+                ChangeRows.Action a = rows.actionAt(new java.awt.Point(x, rows.getRowBounds(row).y + 5));
+                if (a != null) {
+                    found.add(a);
+                }
+            }
+            assertEquals("row " + row, expected[row], found.toString());
+            assertEquals("the letter is no action", null, rows.actionAt(new java.awt.Point(295, rows.getRowBounds(row).y + 5)));
+        }
+        assertEquals(null, rows.actionAt(new java.awt.Point(250, 390)));
+        assertEquals("[]", ChangeRows.actions((DefaultMutableTreeNode) ChangeTree.model(
+                new GitChanges.State(new File("/repo"), "main", List.of(), List.of()), true).getChildAt(0)).toString());
+    }
+
+    @Test
+    public void colorOfAFolder() {
+        assertEquals('M', ChangeRows.status(List.of(entry("a", 'U'), entry("b", 'M'), entry("c", 'D'))));
+        assertEquals('C', ChangeRows.status(List.of(entry("a", 'M'), entry("b", 'C'))));
+        assertEquals('D', ChangeRows.status(List.of(entry("a", 'D'))));
+    }
+
     /** "Add to .gitignore" only where it does something: untracked files and folders with such. */
     @Test
     public void ignoreForUntrackedFiles() {

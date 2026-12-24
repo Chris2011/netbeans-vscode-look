@@ -15,7 +15,9 @@ cloud-upload     cloud_upload
 collapse-all     collapse_all
 dark-mode        dark_mode
 debug            bug_report
+discard          undo
 editor-only      fullscreen
+file-open        file_open
 files            file_copy
 git              fork_right
 layout-bottom    dock_to_bottom

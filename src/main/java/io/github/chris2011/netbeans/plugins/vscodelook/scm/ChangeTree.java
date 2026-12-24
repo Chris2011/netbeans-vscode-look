@@ -32,6 +32,7 @@ import org.openide.NotifyDescriptor;
  * "Staged Changes" (only when something is staged) and "Changes" are its top nodes, below them the folders (nested,
  * chains of single folders compacted to "a/b/c", NetBeans' folder icon) and the files with NetBeans' file icons.
  * As a list (option "View as List") the files sit directly under the groups with their folder as a hint.
+ * At the right of a row are its status and, under the mouse, its actions ({@link ChangeRows}).
  * A click on a file shows its diff; context menus stage, unstage and discard files, folders or whole groups, and add
  * untracked files and folders to .gitignore.
  */
@@ -51,9 +52,13 @@ public final class ChangeTree {
             return staged ? "scm.tree.staged" : "scm.tree.changes";
         }
 
+        String title() {
+            return staged ? "Staged Changes" : "Changes";
+        }
+
         @Override
         public String toString() {
-            return (staged ? "Staged Changes" : "Changes") + "  " + entries.size();
+            return title() + "  " + entries.size();
         }
     }
 
@@ -159,12 +164,12 @@ public final class ChangeTree {
         children.forEach(node::add);
     }
 
-    private static String name(GitChanges.Entry e) {
+    static String name(GitChanges.Entry e) {
         return e.path.substring(e.path.lastIndexOf('/') + 1);
     }
 
     /** The group a node belongs to. */
-    private static Group groupOf(DefaultMutableTreeNode node) {
+    static Group groupOf(DefaultMutableTreeNode node) {
         for (DefaultMutableTreeNode n = node; n != null; n = (DefaultMutableTreeNode) n.getParent()) {
             if (n.getUserObject() instanceof Group) {
                 return (Group) n.getUserObject();
@@ -174,7 +179,7 @@ public final class ChangeTree {
     }
 
     /** The files below a node (a folder: all files in it and its subfolders). */
-    private static List<GitChanges.Entry> entriesBelow(DefaultMutableTreeNode node) {
+    static List<GitChanges.Entry> entriesBelow(DefaultMutableTreeNode node) {
         List<GitChanges.Entry> out = new ArrayList<>();
         java.util.Enumeration<javax.swing.tree.TreeNode> all = node.depthFirstEnumeration();
         while (all.hasMoreElements()) {
@@ -192,7 +197,7 @@ public final class ChangeTree {
 
     public static JScrollPane create(ScmView view, GitChanges.State state) {
         DefaultMutableTreeNode root = model(state);
-        JTree tree = new JTree(new DefaultTreeModel(root));
+        ChangeRows tree = new ChangeRows(new DefaultTreeModel(root));
         tree.setRootVisible(false);
         tree.setShowsRootHandles(true);
         boolean treeMode = treeMode();
@@ -237,8 +242,14 @@ public final class ChangeTree {
         tree.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
+                if (!SwingUtilities.isLeftMouseButton(e) || e.getClickCount() > 1) {
+                    return; // the first click of a double click has opened it
+                }
+                ChangeRows.Action action = tree.actionAt(e.getPoint());
                 Object o = userObjectAt(tree, e);
-                if (o instanceof GitChanges.Entry && SwingUtilities.isLeftMouseButton(e)) {
+                if (action != null) {
+                    perform(view, state, tree.nodeAt(e.getPoint()), action);
+                } else if (o instanceof GitChanges.Entry) {
                     ScmOpen.diff(state.root, (GitChanges.Entry) o);
                 }
             }
@@ -277,6 +288,28 @@ public final class ChangeTree {
         JScrollPane scroll = new JScrollPane(tree);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         return scroll;
+    }
+
+    /** A click on an action of a row: for its file, or all files below it. */
+    private static void perform(ScmView view, GitChanges.State state, DefaultMutableTreeNode node, ChangeRows.Action action) {
+        List<GitChanges.Entry> entries = entriesBelow(node);
+        switch (action) {
+            case OPEN_FILE:
+                ScmOpen.openFile(entries.get(0).file);
+                break;
+            case DISCARD:
+                if (node.getUserObject() instanceof GitChanges.Entry) {
+                    view.discard(state.root, entries.get(0));
+                } else {
+                    discard(view, state, entries);
+                }
+                break;
+            case STAGE:
+                stage(view, state, entries);
+                break;
+            default:
+                unstage(view, state, entries);
+        }
     }
 
     /** Expands {@code node} and every folder below it the user has not closed. */
@@ -369,7 +402,7 @@ public final class ChangeTree {
         }
     }
 
-    /** Group rows bold with their count, folder rows with NetBeans' folder icon, files in the color of their status. */
+    /** Icon and name; status, count and actions are at the right ({@link ChangeRows}). */
     private static final class Renderer implements TreeCellRenderer {
         private final StyledText cell = new StyledText();
         private final boolean treeMode;
@@ -391,17 +424,17 @@ public final class ChangeTree {
             Color selFg = selected ? UIManager.getColor("Tree.selectionForeground") : null;
             cell.setFont(tree.getFont());
             cell.setForeground(selFg != null ? selFg : tree.getForeground());
+            cell.until(((ChangeRows) tree).room(row));
             if (!(o instanceof GitChanges.Entry)) {
-                boolean folder = o instanceof Folder;
-                return cell.clear(folder ? FileIcons.folder(expanded) : null).add(String.valueOf(o), null, !folder);
+                return o instanceof Group ? cell.clear(null).add(((Group) o).title(), null, false)
+                        : cell.clear(FileIcons.folder(expanded)).add(String.valueOf(o), null, false);
             }
             GitChanges.Entry e = (GitChanges.Entry) o;
-            Color status = ScmView.color(e.letter);
-            cell.clear(FileIcons.of(e.file)).add(name(e), selFg != null ? null : status, false);
+            cell.clear(FileIcons.of(e.file)).add(name(e), null, false);
             if (!treeMode && e.path.contains("/")) { // in the tree the folders are nodes above the file
                 cell.add("  " + e.path.substring(0, e.path.lastIndexOf('/')), SearchView.mutedColor(), false);
             }
-            return cell.add("   " + e.letter, status, false);
+            return cell;
         }
     }
 }
