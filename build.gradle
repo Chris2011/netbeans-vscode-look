@@ -503,12 +503,15 @@ public class FormProbe extends javax.swing.JPanel {
         def projects = "${new File(root, 'projects/a')};${new File(root, 'projects/b')}"
         def exe = new File(nbInstall, System.getProperty('os.name').toLowerCase().contains('win') ? 'bin/netbeans64.exe' : 'bin/netbeans')
 
+        def tmp = new File(root, 'tmp')
+        tmp.mkdirs()
         def failures = []
         def only = project.findProperty('e2eOnly') ?: '' // -Pe2eOnly="terminal;palette": first start, matching steps only
         (only ? only.contains('next start') ? [1, 2] : [1] : [1, 2, 3]).each { run -> // 1: install, 2: dark theme active, 3: light theme + uninstall
             def result = new File(root, "result${run}.txt")
             def cmd = [exe.path, '--userdir', userdir.path, '--cachedir', new File(root, 'cache').path,
                        '--jdkhome', new File(nbInstall, 'jdk').path, '--nosplash',
+                       "-J-Djava.io.tmpdir=${tmp}", // NetBeans' Git does not follow repositories in the temp folder
                        "-J-Dvscodelook.e2e=${result}", "-J-Dvscodelook.e2e.projects=${projects}",
                        "-J-Dvscodelook.e2e.secondStart=${run == 2}", "-J-Dvscodelook.e2e.lightStart=${run == 3}",
                        "-J-Dvscodelook.e2e.nbm=${packageNbm.archiveFile.get().asFile}", "-J-Dvscodelook.e2e.only=${only}"]

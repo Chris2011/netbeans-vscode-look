@@ -1026,6 +1026,16 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   gerät, wird freigescrollt. Die Blöcke kommen aus der Einrückung (`BlockLines`), also in jeder Sprache gleich; Kommentare zählen
   nicht. Option „Sticky Scroll in Editors“ (an), auch unter View › Appearance › Sticky Scroll.
 
+## 2zg. Runde: Git im Terminal, Diff
+
+- [x] **Git-Befehle im Terminal werden bemerkt**: Source Control beobachtet auch `.git/index` (add, reset) und die Branches
+  (fetch, push); den Index nur, solange das installierte `git` liest, NetBeans' Bibliothek schreibt ihn selbst. Beobachtet wird
+  auch ab dem ersten Terminal eines Fensters. NetBeans' eigenes Git merkt es selbst (E2E: nach etwa 6 s).
+  Grenze: Worktrees und Submodule, deren `.git` eine Datei ist.
+- [x] **Ein Tab je Diff**: Derselbe Diff nutzt in seinem Fenster den offenen Tab wieder; der Inhalt wird nur ersetzt, wenn sich
+  `HEAD` oder die Datei geändert haben.
+- [x] **Kräftigere Diff-Farben**: nach denen von NetBeans, Text bleibt lesbar (`LightContrastTest`). Theme-Version 15.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.

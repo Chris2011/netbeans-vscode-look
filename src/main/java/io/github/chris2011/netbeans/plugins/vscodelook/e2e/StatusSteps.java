@@ -209,7 +209,7 @@ final class StatusSteps extends E2ESupport {
             Thread.sleep(1000);
             String both = onEdt(() -> opened(before));
             String wanted = "e2e-changed.txt (Working Tree)@" + mode;
-            return button(window, file, "Stage Changes", "staged") + button(window, file, "Unstage Changes", "unstaged")
+            return gitInTheTerminal(window, file) + button(window, file, "Stage Changes", "staged") + button(window, file, "Unstage Changes", "unstaged")
                     + (diff.equals(wanted) ? "" : "double click opened [" + diff + "]; ")
                     + (both.equals(wanted + ", e2e-changed.txt@" + mode) ? "" : "with Open File [" + both + "]; ")
                     + (activated.isEmpty() ? "" : activated + "; ");
@@ -226,6 +226,28 @@ final class StatusSteps extends E2ESupport {
             java.nio.file.Files.deleteIfExists(file.toPath());
             FileUtil.refreshFor(file.getParentFile());
         }
+    }
+
+    /** What Git does in the terminal of the project window is shown in the Source Control of that window. */
+    private static String gitInTheTerminal(JFrame window, File file) throws Exception {
+        TerminalPanel panel = onEdt(() -> ProjectScope.of(window).host().terminal());
+        if (onEdt(() -> panel.sessions().isEmpty())) {
+            return "no terminal for git; ";
+        }
+        for (String[] c : new String[][] {{"git add " + file.getName(), "Staged Changes"}, {"git reset", "Changes"}}) {
+            onEdt(() -> {
+                panel.sessions().get(0).send(c[0] + (File.separatorChar == '\\' ? "\r" : "\n"));
+                return null;
+            });
+            if (!waitFor(() -> {
+                java.awt.Rectangle row = changeRow(window, file);
+                return row != null && changeTree(window, file).getPathForLocation(row.x + 5, row.y + 5).getPathComponent(1)
+                        .toString().startsWith(c[1]);
+            })) {
+                return c[0] + " in the terminal is not noticed; ";
+            }
+        }
+        return "";
     }
 
     /** The button at the right of the file's row does what its tool tip says; a picture with the mouse over it. */

@@ -125,6 +125,7 @@ public final class E2EScenario {
             step("explorer: Favorites lists NetBeans' favorites", sideBarSteps::favoritesShown);
             step("compact mode: from the start", viewModeSteps::compactStart);
             step("theme active after restart", themeSteps::themeActive);
+            step("git: one diff tab for each file, in the theme's colors", new GitSteps()::oneDiffTabForEachFile);
             step("UI font one size up (14)", themeSteps::fontSize);
             step("scroll bars: FlatLaf's original 10 px despite the larger font", () -> {
                 int[] w = new int[1];
@@ -249,6 +250,8 @@ public final class E2EScenario {
             step("terminal: text cursor, cells on the panel color, icons in the tool bar", terminalSteps::terminalLook);
             step("terminal: open the repository in the integrated terminal, context actions registered", terminalSteps::terminalOpenIn);
             step("terminal: NetBeans' Open in Terminal uses ours in the main window", terminalSteps::netBeansAction);
+            step("git: commands in the terminal are noticed", new GitSteps()::gitInTheTerminal);
+            step("git: one diff tab for each file, however often it is opened", new GitSteps()::oneDiffTabForEachFile);
             step("contrast: everything readable after dark and light (WCAG AA), nothing in the old theme", new ContrastSteps()::audit);
             step("compact mode: on for the next start", viewModeSteps::compactForNextStart);
             step("theme: a theme of FlatLaf for the next start", themeSteps::themeForNextStart);
