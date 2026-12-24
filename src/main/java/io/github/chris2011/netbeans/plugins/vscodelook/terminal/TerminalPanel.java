@@ -454,6 +454,7 @@ public final class TerminalPanel extends JPanel {
 
     /** The terminal with the keyboard is the selected one. */
     private void follow(TerminalSession s) {
+        io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmView.of(ProjectScope.of(this)); // notices what Git does in it
         s.component.addFocusListener(new java.awt.event.FocusAdapter() {
             @Override
             public void focusGained(java.awt.event.FocusEvent e) {

@@ -24,8 +24,13 @@ final class GitStatusCommand {
     private GitStatusCommand() {
     }
 
+    /** The installed git when it reads the changes, or null: then NetBeans' library does, and writes the index. */
+    static File inUse() {
+        return io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().getBoolean(OPTION, true) ? git() : null;
+    }
+
     static GitChanges.State read(File root) {
-        File exe = io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().getBoolean(OPTION, true) ? git() : null;
+        File exe = inUse();
         if (exe == null) {
             return null;
         }

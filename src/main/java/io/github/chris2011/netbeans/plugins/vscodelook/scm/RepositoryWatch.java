@@ -104,12 +104,16 @@ final class RepositoryWatch {
     }
 
     /**
-     * Not generated folders. Of {@code .git} only HEAD and its log (commit, checkout, pull): reading the status
-     * rewrites {@code .git/index} and would refresh forever.
+     * Not generated folders. Of {@code .git} only HEAD and its log (commit, checkout, pull), the branches (fetch, push)
+     * and the index (add, reset); the index not while NetBeans' library reads the status: that rewrites it and would
+     * refresh forever.
      */
     static boolean matters(Path inRepository) {
         if (inRepository.startsWith(".git")) {
-            return inRepository.equals(Path.of(".git", "HEAD")) || inRepository.equals(Path.of(".git", "logs", "HEAD"));
+            String name = inRepository.toString().replace(File.separatorChar, '/');
+            return name.equals(".git/HEAD") || name.equals(".git/logs/HEAD") || name.equals(".git/packed-refs")
+                    || name.startsWith(".git/refs/") && !name.endsWith(".lock")
+                    || name.equals(".git/index") && GitStatusCommand.inUse() != null;
         }
         for (Path name : inRepository) {
             if (GeneratedFolders.is(name.toString())) {

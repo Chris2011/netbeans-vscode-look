@@ -115,8 +115,14 @@ public class ManyRepositoriesTest {
         try {
             watch.watch(Set.of(repo));
             Files.writeString(build.resolve("index.js"), "x");
-            Files.writeString(repo.toPath().resolve(".git/index"), "x");
-            assertNull("generated files and the index", changed.poll(700, TimeUnit.MILLISECONDS));
+            Files.writeString(repo.toPath().resolve(".git/index.lock"), "x");
+            assertNull("generated files and locks", changed.poll(700, TimeUnit.MILLISECONDS));
+            if (GitStatusCommand.inUse() != null) {
+                Files.writeString(repo.toPath().resolve(".git/index"), "x");
+                assertEquals("git add", repo, changed.poll(5, TimeUnit.SECONDS));
+                Thread.sleep(300);
+                changed.clear();
+            }
             Files.writeString(deep.resolve("X.java"), "x");
             assertEquals(repo, changed.poll(5, TimeUnit.SECONDS));
             Thread.sleep(300);
@@ -132,6 +138,7 @@ public class ManyRepositoriesTest {
             watch.close();
         }
         assertFalse(RepositoryWatch.matters(Path.of("node_modules", "a")));
+        assertTrue("git push", RepositoryWatch.matters(Path.of(".git", "refs", "remotes", "origin", "main")));
     }
 
     /** Only with -Dscm.measure="folder;folder": how long real repositories take (reads only). */
