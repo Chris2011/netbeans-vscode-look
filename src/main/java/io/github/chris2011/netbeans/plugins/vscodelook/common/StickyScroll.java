@@ -255,8 +255,9 @@ public final class StickyScroll extends JComponent {
             int row = tree.getClosestRowForLocation(view.x, probe);
             TreePath at = row < 0 ? null : tree.getPathForRow(row);
             int length = level + paths.size();
-            if (at == null || at.getPathCount() <= length) {
-                break; // the row there is on that level itself
+            if (at == null || at.getPathCount() < length || at.getPathCount() == length
+                    && (!tree.isExpanded(at) || tree.getModel().isLeaf(at.getLastPathComponent()))) {
+                break; // nothing in it; an open one stays from the first pixel on, not when its whole row is gone
             }
             TreePath parent = at;
             while (parent.getPathCount() > length) {
@@ -311,7 +312,7 @@ public final class StickyScroll extends JComponent {
 
     /** Top of the first row after the subtree of {@code parent}, if it is in view; -1 else. */
     private int subtreeEnd(TreePath parent, Rectangle view) {
-        int row = tree.getClosestRowForLocation(view.x, view.y);
+        int row = tree.getRowForPath(parent);
         int last = tree.getClosestRowForLocation(view.x, view.y + view.height);
         for (int r = Math.max(0, row); r <= last && r < tree.getRowCount(); r++) {
             TreePath p = tree.getPathForRow(r);

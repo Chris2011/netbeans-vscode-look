@@ -60,6 +60,11 @@ public class StickyScrollTest {
             StickyScroll.attach(tree);
             at(tree, 0);
             assertEquals("at the top nothing", List.of(), StickyScroll.shown(tree));
+            at(tree, 1); // from the first pixel on: A and A1 stay where they are
+            assertEquals(List.of("A", "A1"), StickyScroll.shown(tree));
+            assertArrayEquals(new int[] {0, ROW}, StickyScroll.tops(tree));
+            at(tree, 23 * ROW + 1);
+            assertEquals(List.of("B"), StickyScroll.shown(tree));
             at(tree, 5 * ROW); // x4 at the top
             assertEquals(List.of("A", "A1"), StickyScroll.shown(tree));
             assertArrayEquals(new int[] {0, ROW}, StickyScroll.tops(tree));
