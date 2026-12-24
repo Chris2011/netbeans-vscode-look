@@ -29,6 +29,7 @@ import javax.swing.JPopupMenu;
 import javax.swing.JSplitPane;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.plaf.basic.BasicSplitPaneUI;
 import org.netbeans.api.project.Project;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
@@ -62,6 +63,8 @@ public final class TerminalPanel extends JPanel {
     private final CardLayout cards;
     private final JPanel content;
     private final DefaultListModel<TerminalSession> listModel = new DefaultListModel<>();
+    private static final String LIST_WIDTH = "terminal.listWidth";
+
     final JList<TerminalSession> list;
     private final JSplitPane body;
     /** True while this code changes the list itself, so its selection events are not user choices. */
@@ -264,6 +267,8 @@ public final class TerminalPanel extends JPanel {
                 placeList();
             }
         });
+        watchDivider();
+        body.addPropertyChangeListener("UI", e -> watchDivider());
         body.setBorder(BorderFactory.createEmptyBorder());
         add(view, BorderLayout.CENTER);
         updateList();
@@ -321,7 +326,7 @@ public final class TerminalPanel extends JPanel {
         }
     }
 
-    /** Opens a new terminal with the default profile in {@code dir} (Open in Integrated Terminal). */
+    /** Opens a new terminal with the default profile in {@code dir} (Open in Terminal). */
     public static void openIn(File dir) {
         SwingUtilities.invokeLater(() -> {
             TerminalPanel p = get();
@@ -634,18 +639,25 @@ public final class TerminalPanel extends JPanel {
         boolean showList = listModel.size() > 1; // VS Code shows the list only with several terminals
         body.getRightComponent().setVisible(showList);
         body.setDividerSize(showList ? 4 : 0);
-        listPlaced = !showList;
         placeList();
     }
 
-    /** False: the list has no width yet, the panel had none (terminals of the last session). */
-    private boolean listPlaced = true;
-
+    /** The list is as wide as the user last made it, in every window and after a restart. */
     private void placeList() {
-        if (!listPlaced && getWidth() > 0) {
-            listPlaced = true;
-            body.setDividerLocation(Math.max(200, getWidth() - 220));
+        if (body.getRightComponent().isVisible() && getWidth() > 0) {
+            body.setDividerLocation(Math.max(200, getWidth() - Settings.prefs().getInt(LIST_WIDTH, 220)));
         }
+    }
+
+    /** Keeps the width when the user lets go of the divider; a new look and feel makes a new one. */
+    private void watchDivider() {
+        ((BasicSplitPaneUI) body.getUI()).getDivider().addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                SwingUtilities.invokeLater(() -> // the split pane moves it first
+                        Settings.prefs().putInt(LIST_WIDTH, getWidth() - body.getDividerLocation()));
+            }
+        });
     }
 
     private JPopupMenu profileMenu() {

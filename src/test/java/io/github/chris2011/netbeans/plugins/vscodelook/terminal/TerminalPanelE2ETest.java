@@ -173,11 +173,42 @@ public class TerminalPanelE2ETest {
             return f;
         });
         assertTrue(waitFor(() -> next.list.getWidth() > 0 && next.list.getWidth() <= 220));
+        // made wider by the user: stays with another terminal and in a window of another size
+        try {
+            edt(() -> {
+                javax.swing.JSplitPane body = (javax.swing.JSplitPane) SwingUtilities.getAncestorOfClass(javax.swing.JSplitPane.class, next.list);
+                java.awt.Component divider = ((javax.swing.plaf.basic.BasicSplitPaneUI) body.getUI()).getDivider();
+                drag(divider, java.awt.event.MouseEvent.MOUSE_PRESSED, 0);
+                drag(divider, java.awt.event.MouseEvent.MOUSE_DRAGGED, -150);
+                drag(divider, java.awt.event.MouseEvent.MOUSE_RELEASED, body.isContinuousLayout() ? 0 : -150);
+                return null;
+            });
+            assertTrue(waitFor(() -> next.list.getWidth() > 330));
+            int wide = edt(next.list::getWidth);
+            edt(() -> {
+                next.list.setSelectedIndex(2);
+                return null;
+            });
+            edt(() -> null);
+            assertEquals("another terminal", wide, (int) edt(next.list::getWidth));
+            edt(() -> {
+                frame.setSize(1100, 300);
+                return null;
+            });
+            assertTrue("a larger window", waitFor(() -> next.getWidth() > 1000 && next.list.getWidth() == wide));
+        } finally {
+            io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().remove("terminal.listWidth");
+        }
         edt(() -> {
             frame.dispose();
             next.killAll();
             return null;
         });
+    }
+
+    private static void drag(java.awt.Component divider, int id, int x) {
+        divider.dispatchEvent(new java.awt.event.MouseEvent(divider, id, System.currentTimeMillis(),
+                java.awt.event.InputEvent.BUTTON1_DOWN_MASK, x, 20, 1, false, java.awt.event.MouseEvent.BUTTON1));
     }
 
     private static boolean waitFor(BooleanSupplier c) throws Exception {
