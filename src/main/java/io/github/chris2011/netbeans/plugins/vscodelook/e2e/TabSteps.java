@@ -364,6 +364,48 @@ final class TabSteps extends E2ESupport {
         return true;
     }
 
+    /** Ctrl+Shift+F12 and Ctrl+F12 in a Java file open the list, not the Navigator; File Members also for a file of a tree. */
+    public Boolean members() throws Exception {
+        String errors = onEdt(TabSteps::errors);
+        ViewModeSteps.open(ViewModeSteps.longJava());
+        JTextComponent e = editor("class Outline");
+        click(item("explorer"));
+        waitFor(() -> SideBar.isShowing("explorer"));
+        StringBuilder bad = new StringBuilder();
+        for (String key : new String[] {"SD-F12", "D-F12"}) {
+            onEdt(() -> e.requestFocusInWindow());
+            onEdt(() -> {
+                FileUtil.getConfigObject("Shortcuts/" + key + ".shadow", javax.swing.Action.class)
+                        .actionPerformed(new ActionEvent(e, ActionEvent.ACTION_PERFORMED, ""));
+                return null;
+            });
+            if (!waitFor(() -> symbols() != null)) {
+                bad.append(key).append(" opens no list; ");
+            }
+            Thread.sleep(1000); // NetBeans' action went on later
+            if (onEdt(() -> SideBar.isShowing("navigator") || io.github.chris2011.netbeans.plugins.vscodelook.common.Windows.opened("navigatorTC") != null)) {
+                bad.append(key).append(" opens the Navigator; ");
+            }
+            onEdt(() -> {
+                javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
+                return null;
+            });
+        }
+        org.openide.loaders.DataObject other = org.openide.loaders.DataObject.find(
+                FileUtil.toFileObject(new File(projectB(), "src/main/java/demo/PaletteProbe.java")));
+        NavigatorView w = onEdt(() -> GoToSymbol.open(other, ((RootPaneContainer) main()).getRootPane()));
+        String probe = waitForValue(() -> onEdt(() -> w.state() + "\n" + w.probe("")), t -> t.lines().count() > 1);
+        onEdt(() -> {
+            javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
+            return null;
+        });
+        String after = onEdt(TabSteps::errors);
+        if (bad.length() > 0 || !probe.startsWith("PaletteProbe.java") || probe.lines().count() < 2 || !errors.equals(after)) {
+            throw new AssertionError(bad + "file of a tree [" + probe + "], exceptions " + errors + " then " + after);
+        }
+        return true;
+    }
+
     private static NavigatorView navigator() {
         return (NavigatorView) SectionLayout.open(ProjectScope.MAIN, "navigator.symbols");
     }

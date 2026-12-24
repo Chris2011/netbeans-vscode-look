@@ -202,6 +202,7 @@ public final class E2EScenario {
             step("editor tabs: pinned ones stay at the left and open", new TabSteps()::pinned);
             step("editor tabs: a dot instead of the cross while not saved", new TabSteps()::unsaved);
             step("go to symbol: NetBeans' members in the middle of the window, Enter goes there and closes", new TabSteps()::goToSymbol);
+            step("go to symbol: also for NetBeans' Members and File Members", new TabSteps()::members);
             step("navigator: a view of the side bar like the others, its section moves", new TabSteps()::navigatorView);
             step("workspace colors: title bar and activity bar of a window, none for the main window", new TabSteps()::workspaceColors);
             step("project groups: dialog, section, several projects, a project in two groups", new GroupSteps()::groups);

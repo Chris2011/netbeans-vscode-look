@@ -33,6 +33,21 @@
       against modules this one does not depend on (favorites).
     -->
     <folder name="Actions">
+        <folder name="Edit">
+            <!-- Members, File Members of Java (Ctrl+Shift+F12, Ctrl+F12): Go to Symbol in Editor -->
+            <file name="org-netbeans-modules-java-navigation-actions-ShowMembersAtCaretAction.instance">
+                <attr name="instanceCreate" methodvalue="org.openide.awt.Actions.alwaysEnabled"/>
+                <attr name="delegate" newvalue="io.github.chris2011.netbeans.plugins.vscodelook.navigator.GoToSymbol"/>
+                <attr name="displayName" stringvalue="&amp;Members"/>
+                <attr name="weight" intvalue="100"/>
+            </file>
+            <file name="org-netbeans-modules-java-navigation-actions-ShowMembersAction.instance">
+                <attr name="instanceCreate" methodvalue="org.openide.awt.Actions.alwaysEnabled"/>
+                <attr name="delegate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.navigator.GoToSymbol.fileMembers"/>
+                <attr name="displayName" stringvalue="&amp;File Members"/>
+                <attr name="weight" intvalue="100"/>
+            </file>
+        </folder>
         <folder name="View">
             <file name="io-github-chris2011-netbeans-plugins-vscodelook-language-mode.instance">
                 <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.language.LanguagePicker.action"/>

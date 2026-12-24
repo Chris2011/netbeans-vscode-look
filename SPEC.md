@@ -969,6 +969,10 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 - [x] Projekt-Fenster folgen derselben Einstellung. Ein altes `titleBar.burgerMenu: false` wird zu `full`.
 - [x] **Navigator ohne offene Datei**: `NullPointerException` behoben (`List.of().indexOf(null)`, `NavigatorViewTest`);
   der Filter verträgt Knoten ohne Namen.
+- [x] **Members und File Members** von NetBeans (`Strg+Umschalt+F12`, `Strg+F12`) öffnen „Go to Symbol in Editor“ (über den Layer).
+  Vorher: `IllegalArgumentException: Panel is not available for activation`, weil NetBeans' eigenes Fenster zu bleibt.
+  `Strg+Umschalt+F12` zeigt damit immer die Datei des Editors, nicht mehr den Typ am Cursor.
+- [x] **Sticky Scroll im Editor**: `IndexOutOfBoundsException` behoben, wenn nur der Schatten unter den Zeilen neu gemalt wurde.
 
 ## 2zc. Runde: Statusleiste, Terminal und Ziehkanten in jedem Fenster
 
