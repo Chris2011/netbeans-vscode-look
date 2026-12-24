@@ -131,6 +131,9 @@ public final class SettingsRegistry {
                 }));
         add(new SettingDef("terminal", "shellInName", "terminal.shellInName", SettingDef.Type.BOOLEAN, "true",
                 "Shell in the Name", "Terminals are named \"project (shell)\"; off: only the project.", null));
+        add(new SettingDef("terminal", "restore", "terminal.restore", SettingDef.Type.BOOLEAN, "true",
+                "Restore Terminals", "Terminals come back after a restart with their last 100 lines, which are kept as plain "
+                + "text in the user directory; off: nothing is kept.", null));
         add(new SettingDef("terminal", "sshHosts", "terminal.sshHosts", SettingDef.Type.TEXT, "",
                 "SSH Hosts", "Remembered hosts (user@host, comma separated); each becomes a terminal profile.", null));
     }

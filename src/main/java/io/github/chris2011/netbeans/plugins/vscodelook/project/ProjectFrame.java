@@ -140,6 +140,8 @@ final class ProjectFrame implements ActivityHost {
         FRAMES.put(w, frame); // first: the views ask for their window while they are made
         if (!frame.install()) {
             FRAMES.remove(w);
+        } else if (layout == null) {
+            io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalStore.attach(mode.getName(), frame.layout.terminal);
         }
     }
 

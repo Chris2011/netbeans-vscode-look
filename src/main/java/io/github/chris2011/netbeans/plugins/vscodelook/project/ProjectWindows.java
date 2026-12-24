@@ -586,11 +586,6 @@ public final class ProjectWindows {
         return f == null ? null : f.layout.output;
     }
 
-    /** IDE exit. */
-    public static void endTerminals() {
-        ProjectFrame.all().forEach(f -> f.layout.terminal.killAll());
-    }
-
     // ---- listeners ------------------------------------------------------------------------------------
 
     private static final PropertyChangeListener CLOSED = e -> {
@@ -631,7 +626,8 @@ public final class ProjectWindows {
         if ((opened || activated) && e.getNewValue() instanceof TopComponent) {
             TopComponent tc = (TopComponent) e.getNewValue();
             // the window it was used from, before activating it moves the focus
-            Window active = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
+            Window active = tc.getClientProperty(io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalWindow.STAYS) != null
+                    ? null : java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
             SwingUtilities.invokeLater(() -> {
                 if (opened && place(tc) && !isProjectMode(WindowManager.getDefault().findMode(tc))) {
                     tc.requestActive(); // back in the main window
@@ -737,6 +733,7 @@ public final class ProjectWindows {
             frame.dispose();
         }
         Settings.prefs().remove(PREF + mode.getName());
+        io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalStore.forget(mode.getName());
         WINDOWS.remove(mode.getName());
         ANCHORS.remove(mode.getName());
         projectsChanged();

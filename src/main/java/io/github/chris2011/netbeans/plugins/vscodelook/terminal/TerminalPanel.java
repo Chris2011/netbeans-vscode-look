@@ -47,8 +47,8 @@ public final class TerminalPanel extends JPanel {
     public interface Host {
         boolean isShown();
 
-        /** In front, with its area open. */
-        void show();
+        /** In front, with its area open; {@code activate}: the keyboard goes there, too. */
+        void show(boolean activate);
 
         void hide();
     }
@@ -98,6 +98,11 @@ public final class TerminalPanel extends JPanel {
         TerminalSession only = listModel.size() == 1 ? listModel.get(0) : null;
         name.setVisible(only != null);
         name.setText(only == null ? "" : only.label());
+    }
+
+    /** E2E. */
+    public int listWidth() {
+        return list.getWidth();
     }
 
     /** Names shown (tests, E2E). */
@@ -253,6 +258,12 @@ public final class TerminalPanel extends JPanel {
         view.listScroll.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0,
                 Colors.color("Component.borderColor", "#2B2B2B", "#E4E5E6")));
         body.setResizeWeight(1);
+        addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                placeList();
+            }
+        });
         body.setBorder(BorderFactory.createEmptyBorder());
         add(view, BorderLayout.CENTER);
         updateList();
@@ -297,7 +308,7 @@ public final class TerminalPanel extends JPanel {
 
     public void open() {
         if (host != null) {
-            host.show();
+            host.show(true);
         }
         if (focused != null) {
             focused.component.requestFocusInWindow();
@@ -330,7 +341,7 @@ public final class TerminalPanel extends JPanel {
             p.close();
         } else {
             p.open();
-            if (p.groups.isEmpty()) {
+            if (p.groups.isEmpty() && !p.restoring) {
                 p.newTerminal(TerminalProfiles.preferred(), defaultDir());
             }
         }
@@ -431,6 +442,13 @@ public final class TerminalPanel extends JPanel {
             g.sessions.set(at, s);
             instead.close();
         }
+        follow(s);
+        show(s);
+        TerminalStore.save(this);
+    }
+
+    /** The terminal with the keyboard is the selected one. */
+    private void follow(TerminalSession s) {
         s.component.addFocusListener(new java.awt.event.FocusAdapter() {
             @Override
             public void focusGained(java.awt.event.FocusEvent e) {
@@ -443,13 +461,83 @@ public final class TerminalPanel extends JPanel {
                 }
             }
         });
-        show(s);
+    }
+
+    // ---- over a restart ----------------------------------------------------------------------------
+
+    /** The terminals of the last session are being started. */
+    private boolean restoring;
+
+    boolean isRestoring() {
+        return restoring;
+    }
+
+    /** What {@link #restore} needs, for {@link TerminalStore}. */
+    java.util.Map<String, Object> state() {
+        List<Object> all = new ArrayList<>();
+        for (TerminalGroup g : groups) {
+            List<Object> group = new ArrayList<>();
+            for (TerminalSession s : g.sessions) {
+                group.add(java.util.Map.of("title", s.title, "shell", s.profile.name, "dir", String.valueOf(s.cwd),
+                        "text", s.text.get()));
+            }
+            all.add(group);
+        }
+        return java.util.Map.of("shown", isOpened(), "focused", sessions().indexOf(focused), "groups", all);
+    }
+
+    /** Starts the terminals of {@code state} in the background; the panel is shown if it was, without the keyboard. */
+    void restore(java.util.Map<?, ?> state) {
+        restoring = true;
+        RP.post(() -> {
+            List<TerminalGroup> back = new ArrayList<>();
+            for (Object group : TerminalStore.list(state.get("groups"))) {
+                TerminalGroup g = new TerminalGroup();
+                for (Object o : TerminalStore.list(group)) {
+                    java.util.Map<?, ?> t = (java.util.Map<?, ?>) o;
+                    TerminalProfiles.Profile profile = TerminalProfiles.named(String.valueOf(t.get("shell")));
+                    try {
+                        TerminalSession s = TerminalSession.factory.start(profile, new File(String.valueOf(t.get("dir"))));
+                        s.title = String.valueOf(t.get("title"));
+                        List<String> text = new ArrayList<>();
+                        TerminalStore.list(t.get("text")).forEach(line -> text.add(String.valueOf(line)));
+                        s.past.accept(text);
+                        g.sessions.add(s);
+                    } catch (Exception | LinkageError ex) {
+                        java.util.logging.Logger.getLogger(TerminalPanel.class.getName()).log(java.util.logging.Level.INFO,
+                                "Terminal of the last session not started: " + profile.name, ex);
+                    }
+                }
+                if (!g.sessions.isEmpty()) {
+                    back.add(g);
+                }
+            }
+            SwingUtilities.invokeLater(() -> restored(back, state));
+        });
+    }
+
+    private void restored(List<TerminalGroup> back, java.util.Map<?, ?> state) {
+        restoring = false;
+        groups.addAll(0, back);
+        back.forEach(g -> g.sessions.forEach(this::follow));
+        List<TerminalSession> all = sessions();
+        if (focused == null && !all.isEmpty()) { // else the user opened one meanwhile
+            int at = state.get("focused") instanceof Number ? ((Number) state.get("focused")).intValue() : 0;
+            select(all.get(Math.max(0, Math.min(at, all.size() - 1))));
+            if (host != null && Boolean.TRUE.equals(state.get("shown"))) {
+                host.show(false);
+            }
+        } else {
+            updateList();
+        }
+        TerminalStore.save(this);
     }
 
     public void rename(TerminalSession s, String title) {
         if (s != null && title != null && !title.isBlank()) {
             s.title = title.trim();
             namesChanged();
+            TerminalStore.save(this);
         }
     }
 
@@ -480,6 +568,7 @@ public final class TerminalPanel extends JPanel {
         } else {
             show(left.get(left.size() - 1));
         }
+        TerminalStore.save(this);
     }
 
     private TerminalGroup groupOf(TerminalSession s) {
@@ -493,6 +582,11 @@ public final class TerminalPanel extends JPanel {
 
     /** Makes the session's group visible and focuses the session. */
     private void show(TerminalSession s) {
+        select(s);
+        s.component.requestFocusInWindow();
+    }
+
+    private void select(TerminalSession s) {
         focused = s;
         active = groupOf(s);
         rebuild();
@@ -502,7 +596,6 @@ public final class TerminalPanel extends JPanel {
         } finally {
             adjusting = false;
         }
-        s.component.requestFocusInWindow();
     }
 
     private void rebuild() {
@@ -541,7 +634,16 @@ public final class TerminalPanel extends JPanel {
         boolean showList = listModel.size() > 1; // VS Code shows the list only with several terminals
         body.getRightComponent().setVisible(showList);
         body.setDividerSize(showList ? 4 : 0);
-        if (showList) {
+        listPlaced = !showList;
+        placeList();
+    }
+
+    /** False: the list has no width yet, the panel had none (terminals of the last session). */
+    private boolean listPlaced = true;
+
+    private void placeList() {
+        if (!listPlaced && getWidth() > 0) {
+            listPlaced = true;
             body.setDividerLocation(Math.max(200, getWidth() - 220));
         }
     }

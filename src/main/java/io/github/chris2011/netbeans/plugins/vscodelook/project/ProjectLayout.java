@@ -125,7 +125,7 @@ final class ProjectLayout extends JPanel {
             }
 
             @Override
-            public void show() {
+            public void show(boolean activate) {
                 ProjectLayout.this.show(TERMINAL);
             }
 

@@ -11,6 +11,7 @@ import io.github.chris2011.netbeans.plugins.vscodelook.palette.PaletteKeys;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.NbWindows;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBarWindows;
+import io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalStore;
 import io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalWindow;
 import io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalProfiles;
 import io.github.chris2011.netbeans.plugins.vscodelook.theme.RoundedPanes;
@@ -50,6 +51,7 @@ public final class Installer extends ModuleInstall {
         WindowManager.getDefault().invokeWhenUIReady(() -> {
             setUp("UI ready", false);
             WindowManager.getDefault().removeWindowSystemListener(EARLY);
+            step("terminals", TerminalStore::restoreMain, new StringBuilder());
             // build the palette indexes in the background, so the first Ctrl+P / Shift Shift is fast
             org.openide.util.RequestProcessor.getDefault().post(() -> {
                 CommandIndex.warmUp();
@@ -121,12 +123,8 @@ public final class Installer extends ModuleInstall {
     }
 
     @Override
-    public void close() { // IDE exit: end the shells of the integrated terminal
-        TopComponent terminal = Windows.opened(TerminalWindow.ID);
-        if (terminal instanceof TerminalWindow) {
-            ((TerminalWindow) terminal).panel.killAll();
-        }
-        io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows.endTerminals();
+    public void close() { // IDE exit: keep the terminals for the next start, end their shells
+        TerminalStore.end();
         io.github.chris2011.netbeans.plugins.vscodelook.settings.JsonPreferences.get().flush();
     }
 

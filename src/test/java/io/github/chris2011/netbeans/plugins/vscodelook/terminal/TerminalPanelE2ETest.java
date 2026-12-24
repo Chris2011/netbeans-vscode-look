@@ -120,6 +120,66 @@ public class TerminalPanelE2ETest {
         assertTrue("Git Bash runs bash in bash", !b.updateShell());
     }
 
+    /** The terminals of a session in another panel, as after a restart: groups, names, folders, output, the selected one. */
+    @Test
+    public void backAfterARestart() throws Exception {
+        List<List<String>> past = new java.util.concurrent.CopyOnWriteArrayList<>();
+        TerminalSession.factory = (profile, cwd) -> {
+            TerminalSession s = new TerminalSession(profile, cwd, new JLabel(profile.name), () -> { }, () -> "", text -> { });
+            s.text = () -> List.of("output of " + s.title);
+            s.past = past::add;
+            return s;
+        };
+        TerminalProfiles.Profile shell = TerminalProfiles.preferred();
+        edt(() -> {
+            panel.newTerminal(shell, new File("/work/a"));
+            return null;
+        });
+        assertTrue(waitFor(() -> panel.sessions().size() == 1));
+        edt(() -> {
+            panel.split();
+            return null;
+        });
+        assertTrue(waitFor(() -> panel.sessions().size() == 2));
+        edt(() -> {
+            panel.newTerminal(shell, new File("/work/b"));
+            return null;
+        });
+        assertTrue(waitFor(() -> panel.sessions().size() == 3));
+        String json = edt(() -> {
+            panel.rename(panel.sessions().get(1), "server");
+            panel.list.setSelectedValue(panel.sessions().get(1), false);
+            return org.json.simple.JSONValue.toJSONString(panel.state());
+        });
+
+        TerminalPanel next = edt(TerminalPanel::new);
+        edt(() -> {
+            next.restore((Map<?, ?>) org.json.simple.JSONValue.parse(json));
+            return null;
+        });
+        assertTrue(waitFor(() -> next.sessions().size() == 3 && !next.isRestoring()));
+        assertEquals(panel.labels(), next.labels());
+        assertEquals(2, next.groups.size());
+        assertEquals(2, next.groups.get(0).sessions.size());
+        assertEquals(new File("/work/b"), next.sessions().get(2).cwd);
+        assertSame(next.sessions().get(1), next.focused());
+        assertEquals(List.of(List.of("output of a"), List.of("output of server"), List.of("output of b")), past);
+        // shown only now: the list has its usual width
+        javax.swing.JFrame frame = edt(() -> {
+            javax.swing.JFrame f = new javax.swing.JFrame();
+            f.add(next);
+            f.setSize(900, 300);
+            f.setVisible(true);
+            return f;
+        });
+        assertTrue(waitFor(() -> next.list.getWidth() > 0 && next.list.getWidth() <= 220));
+        edt(() -> {
+            frame.dispose();
+            next.killAll();
+            return null;
+        });
+    }
+
     private static boolean waitFor(BooleanSupplier c) throws Exception {
         long end = System.currentTimeMillis() + 5000;
         while (System.currentTimeMillis() < end) {

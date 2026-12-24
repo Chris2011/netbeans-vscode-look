@@ -11,6 +11,9 @@ public final class TerminalWindow extends TopComponent {
     /** Not the id of earlier versions: profiles remember another class for that one. */
     public static final String ID = "vscodelook-terminal-window";
 
+    /** Set while the window opens for the main window, also when a project window is in front. */
+    public static final String STAYS = "vscodelook.staysInMainWindow";
+
     public final TerminalPanel panel = new TerminalPanel();
 
     public TerminalWindow() {
@@ -24,9 +27,16 @@ public final class TerminalWindow extends TopComponent {
             }
 
             @Override
-            public void show() {
-                open();
-                requestActive();
+            public void show(boolean activate) {
+                if (activate) {
+                    open();
+                    requestActive();
+                } else {
+                    putClientProperty(STAYS, true);
+                    open();
+                    requestVisible();
+                    putClientProperty(STAYS, null);
+                }
             }
 
             @Override
@@ -34,6 +44,7 @@ public final class TerminalWindow extends TopComponent {
                 close();
             }
         });
+        TerminalStore.attach(TerminalStore.MAIN, panel);
     }
 
     @Override
