@@ -322,6 +322,10 @@ public final class EditorSticky extends JComponent {
             return;
         }
         Graphics2D line = (Graphics2D) g.create(0, tops[i], getWidth(), heights.get(i));
+        if (line.getClipBounds().isEmpty()) { // only the shadow or another line is painted; the editor fails then
+            line.dispose();
+            return;
+        }
         line.setColor(editor.getBackground());
         line.fillRect(0, 0, getWidth(), heights.get(i));
         Graphics2D text = (Graphics2D) line.create();

@@ -50,6 +50,17 @@ final class StickySteps extends E2ESupport {
         }), s -> s.contains("method200("));
         Thread.sleep(800);
         snapshot(ViewModeSteps.main(), "sticky-editor.png");
+        onEdt(() -> { // each part painted alone, the shadow too: was an IndexOutOfBoundsException
+            Component sticky = ToastSteps.named(editor, "editorSticky");
+            java.awt.Graphics2D g = new java.awt.image.BufferedImage(sticky.getWidth(), sticky.getHeight(),
+                    java.awt.image.BufferedImage.TYPE_INT_RGB).createGraphics();
+            for (int y = 0; y < sticky.getHeight(); y++) {
+                g.setClip(0, y, sticky.getWidth(), 1);
+                sticky.paint(g);
+            }
+            g.dispose();
+            return null;
+        });
         String clicked = onEdt(() -> {
             Component sticky = ToastSteps.named(editor, "editorSticky");
             int row = (sticky.getHeight() - 4) / 2;
