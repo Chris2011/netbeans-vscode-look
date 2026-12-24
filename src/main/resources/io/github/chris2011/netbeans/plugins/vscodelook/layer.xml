@@ -104,6 +104,12 @@
                 <attr name="displayName" stringvalue="Editor Outline"/>
                 <attr name="what" stringvalue="outline.shown"/>
             </file>
+            <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-stickyScroll.instance">
+                <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.viewmode.ViewModeAction.create"/>
+                <attr name="instanceOf" stringvalue="javax.swing.Action"/>
+                <attr name="displayName" stringvalue="Sticky Scroll"/>
+                <attr name="what" stringvalue="editor.stickyScroll"/>
+            </file>
             <file name="io-github-chris2011-netbeans-plugins-vscodelook-look-theme.instance">
                 <attr name="instanceCreate" methodvalue="io.github.chris2011.netbeans.plugins.vscodelook.theme.LookAction.create"/>
                 <attr name="instanceOf" stringvalue="javax.swing.Action"/>
@@ -270,6 +276,10 @@
                 <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-outline-shown.shadow">
                     <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-outline-shown.instance"/>
                     <attr name="position" intvalue="310"/>
+                </file>
+                <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-stickyScroll.shadow">
+                    <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-stickyScroll.instance"/>
+                    <attr name="position" intvalue="315"/>
                 </file>
                 <file name="io-github-chris2011-netbeans-plugins-vscodelook-view-focusMode.shadow">
                     <attr name="originalFile" stringvalue="Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-focusMode.instance"/>

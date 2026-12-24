@@ -59,6 +59,9 @@ public final class SettingsRegistry {
         add(new SettingDef("view", "stickyScroll", io.github.chris2011.netbeans.plugins.vscodelook.common.StickyScroll.KEY,
                 SettingDef.Type.BOOLEAN, "true", "Sticky Scroll in Trees",
                 "While a tree scrolls, the parents of its first row stay at the top, as in VS Code.", null));
+        add(new SettingDef("view", "stickyScrollEditor", io.github.chris2011.netbeans.plugins.vscodelook.focus.EditorSticky.KEY,
+                SettingDef.Type.BOOLEAN, "true", "Sticky Scroll in Editors",
+                "The first lines of the class, method and blocks at the top of an editor stay there; a click goes to one.", null));
         add(new SettingDef("view", "notificationToasts", io.github.chris2011.netbeans.plugins.vscodelook.panel.Toasts.KEY,
                 SettingDef.Type.BOOLEAN, "true", "Notifications as Toasts",
                 "New notifications at the bottom right of the window, at most three, until closed. Off: NetBeans' balloon.", null));

@@ -67,6 +67,7 @@ public final class EditorOutline extends JComponent {
     public static final class Factory implements SideBarFactory {
         @Override
         public JComponent createSideBar(JTextComponent editor) {
+            io.github.chris2011.netbeans.plugins.vscodelook.focus.EditorSticky.attach(editor); // for the same editors
             return new EditorOutline(editor);
         }
     }
