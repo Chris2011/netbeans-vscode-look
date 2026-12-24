@@ -65,7 +65,7 @@ final class ProjectFrame implements ActivityHost {
     private final JPanel west = new JPanel(new BorderLayout());
     private final JPanel side = new JPanel(new BorderLayout());
     private final JLabel title = new JLabel();
-    /** Right edge of the side bar: drag to change its width. */
+    /** Between the side bar and the editors: drag to change the side bar's width. */
     private final JComponent sash = new JComponent() {
     };
     private int sideWidth = 280;
@@ -188,12 +188,12 @@ final class ProjectFrame implements ActivityHost {
         MouseAdapter drag = new MouseAdapter() {
             @Override
             public void mouseDragged(MouseEvent e) {
-                sideWidth = Math.max(160, Math.min(800, SwingUtilities.convertPoint(sash, e.getPoint(), side).x));
+                sideWidth = Math.max(160, Math.min(800,
+                        SwingUtilities.convertPoint(sash, e.getPoint(), sash.getParent()).x + sash.getWidth() / 2));
                 west.revalidate();
             }
         };
         sash.addMouseMotionListener(drag);
-        side.add(sash, BorderLayout.EAST);
         west.setOpaque(true);
         io.github.chris2011.netbeans.plugins.vscodelook.theme.LookRefresh.with(west,
                 () -> west.setBackground(Colors.color("SideBar.background", "#181818", "#FAFAFD")));
@@ -202,6 +202,7 @@ final class ProjectFrame implements ActivityHost {
             {
                 setOpaque(false);
                 add(side, BorderLayout.CENTER);
+                add(sash, BorderLayout.EAST);
             }
 
             @Override

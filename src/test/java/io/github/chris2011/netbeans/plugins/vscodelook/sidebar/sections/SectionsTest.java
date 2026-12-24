@@ -77,6 +77,34 @@ public class SectionsTest {
         assertEquals("never smaller than the minimum", Sections.MIN, Sections.contentHeight(s[0]));
     }
 
+    /** The line between two sections is in the middle of the pixels that can be dragged, not at their upper end. */
+    @Test
+    public void theSashIsAroundTheLine() {
+        Section[] s = new Section[2];
+        Sections stack = stack(s);
+        s[0].doLayout();
+        s[1].doLayout();
+        assertEquals(Sections.ABOVE, Sections.SASH - 1); // the line itself is the first pixel of the header
+        java.awt.Component above = s[0].getComponentAt(20, s[0].getHeight() - 1);
+        assertEquals(java.awt.Cursor.N_RESIZE_CURSOR, above.getCursor().getType());
+        assertEquals("the rest is the content's", s[0].content, s[0].getComponentAt(20, s[0].getHeight() - 1 - Sections.ABOVE));
+        assertEquals("nothing below the last one", s[1].content, s[1].getComponentAt(20, s[1].getHeight() - 1));
+
+        int a = Sections.contentHeight(s[0]);
+        for (int id : new int[] {java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_DRAGGED,
+            java.awt.event.MouseEvent.MOUSE_RELEASED}) {
+            int y = id == java.awt.event.MouseEvent.MOUSE_PRESSED ? 1 : 31;
+            above.dispatchEvent(new java.awt.event.MouseEvent(above, id, 0, 0, 10, y, 10, y, 1, false, java.awt.event.MouseEvent.BUTTON1));
+        }
+        stack.doLayout();
+        assertEquals(a + 30, Sections.contentHeight(s[0]));
+
+        stack.setExpanded(s[1], false); // nothing to drag any more
+        stack.doLayout();
+        s[0].doLayout();
+        assertEquals(s[0].content, s[0].getComponentAt(20, s[0].getHeight() - 1));
+    }
+
     @Test
     public void aSectionOpenedFromTheKeyboardGetsRoom() {
         Section[] s = new Section[2];

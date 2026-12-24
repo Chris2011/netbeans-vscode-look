@@ -21,6 +21,33 @@ public final class Section extends JPanel {
         this.expanded = expanded;
         header.setText(title.toUpperCase());
         add(content, java.awt.BorderLayout.CENTER);
+        edge.setPreferredSize(new java.awt.Dimension());
+        edge.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.N_RESIZE_CURSOR));
+        add(edge, BorderLayout.SOUTH, 0);
+    }
+
+    /**
+     * Over the last pixels of the section: with the top of the next header it makes the sash, so that the line between
+     * the two is in its middle. Only there while that edge can be dragged; otherwise the mouse is the content's.
+     */
+    final JComponent edge = new JComponent() {
+        @Override
+        public boolean contains(int x, int y) {
+            return super.contains(x, y) && getParent().getParent() instanceof Sections
+                    && ((Sections) getParent().getParent()).sashBelow(Section.this) != null;
+        }
+    };
+
+    @Override
+    public void doLayout() {
+        super.doLayout();
+        edge.setBounds(0, getHeight() - ABOVE, getWidth(), ABOVE);
+    }
+
+    /** The edge lies over the content. */
+    @Override
+    public boolean isOptimizedDrawingEnabled() {
+        return false;
     }
 
     /** The header as shown (E2E). */

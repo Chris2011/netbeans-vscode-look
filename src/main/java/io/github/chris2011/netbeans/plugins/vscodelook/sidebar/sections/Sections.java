@@ -89,8 +89,6 @@ public final class Sections extends JPanel {
             section.size = Settings.prefs().getInt(SIZE + key, -1);
         }
         MouseAdapter mouse = new MouseAdapter() {
-            private int startY;
-
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (resized) {
@@ -111,31 +109,40 @@ public final class Sections extends JPanel {
             @Override
             public void mousePressed(MouseEvent e) {
                 if (onSash(section, e.getY())) {
-                    resizing = section;
-                    startY = e.getYOnScreen();
-                    freeze();
+                    startResize(section, e);
                 }
             }
 
             @Override
             public void mouseDragged(MouseEvent e) {
-                if (resizing == section) {
-                    resizeAt(section, e.getYOnScreen() - startY);
-                }
+                resize(e);
             }
 
             @Override
             public void mouseReleased(MouseEvent e) {
-                if (resizing == section) {
-                    resizing = null;
-                    resized = true;
-                    javax.swing.SwingUtilities.invokeLater(() -> resized = false); // no click after a resize
-                    saveSizes();
-                }
+                endResize();
             }
         };
         section.header.addMouseListener(mouse);
         section.header.addMouseMotionListener(mouse);
+        MouseAdapter edge = new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                startResize(sashBelow(section), e);
+            }
+
+            @Override
+            public void mouseDragged(MouseEvent e) {
+                resize(e);
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                endResize();
+            }
+        };
+        section.edge.addMouseListener(edge);
+        section.edge.addMouseMotionListener(edge);
         if (localOrder != null || view != null && SectionLayout.isMovable(key)) {
             SectionDrag.draggable(section);
         }
@@ -220,10 +227,13 @@ public final class Sections extends JPanel {
     static final String SIZE = "sectionSize.";
     /** Least height of an open section's content. */
     static final int MIN = 48;
-    /** Height of the sash at the top edge of a header. */
+    /** Height of the sash at the top edge of a header: the line and as much below it as there is above ({@link #ABOVE}). */
     static final int SASH = 5;
+    /** Height of the sash above the line, over the section there ({@link Section#edge}). */
+    static final int ABOVE = 4;
 
     private Section resizing;
+    private int startY;
     private boolean resized;
     private final java.util.Map<Section, Integer> start = new java.util.HashMap<>();
 
@@ -266,6 +276,34 @@ public final class Sections extends JPanel {
         }
         Section[] ab = around(s);
         return ab[0] != null && ab[1] != null;
+    }
+
+    /** The section below {@code s} when the edge between them can be dragged, else null. */
+    Section sashBelow(Section s) {
+        java.util.List<Section> all = sections();
+        int next = all.indexOf(s) + 1;
+        return next < all.size() && onSash(all.get(next), 0) ? all.get(next) : null;
+    }
+
+    private void startResize(Section below, MouseEvent e) {
+        resizing = below;
+        startY = e.getYOnScreen();
+        freeze();
+    }
+
+    private void resize(MouseEvent e) {
+        if (resizing != null) {
+            resizeAt(resizing, e.getYOnScreen() - startY);
+        }
+    }
+
+    private void endResize() {
+        if (resizing != null) {
+            resizing = null;
+            resized = true;
+            javax.swing.SwingUtilities.invokeLater(() -> resized = false); // no click after a resize
+            saveSizes();
+        }
     }
 
     /** Sizes as shown now: the start of a resize. */
