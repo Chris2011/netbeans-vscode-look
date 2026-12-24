@@ -1,5 +1,6 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.scm;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows;
 import java.awt.BorderLayout;
 import java.io.File;
 import java.io.StringReader;
@@ -34,8 +35,9 @@ public final class ScmOpen {
         }
     }
 
-    /** Diff HEAD (left) against the working copy (right), in the editor area. */
+    /** Diff HEAD (left) against the working copy (right), in the editor area of the window in use. Call on the EDT. */
     public static void diff(File root, GitChanges.Entry entry) {
+        String mode = ProjectWindows.activeEditorMode();
         ScmView.RP.post(() -> {
             try {
                 String head = GitChanges.headContent(root, entry.file);
@@ -45,7 +47,7 @@ public final class ScmOpen {
                 StreamSource work = entry.file.exists()
                         ? StreamSource.createSource(entry.path, entry.path + " (Working Tree)", mime, entry.file)
                         : StreamSource.createSource(entry.path, entry.path + " (deleted)", mime, new StringReader(""));
-                show(base, work, entry.file.getName() + " (Working Tree)");
+                show(base, work, entry.file.getName() + " (Working Tree)", mode);
             } catch (Exception ex) {
                 DialogDisplayer.getDefault().notifyLater(new NotifyDescriptor.Message("Git: " + ex.getMessage(),
                         NotifyDescriptor.ERROR_MESSAGE));
@@ -55,6 +57,7 @@ public final class ScmOpen {
 
     /** What a commit changed in a file, against its first parent. */
     static void diff(File root, GitGraph.Commit commit, GitChanges.Entry entry) {
+        String mode = ProjectWindows.activeEditorMode();
         ScmView.RP.post(() -> {
             FileObject fo = FileUtil.toFileObject(entry.file);
             String mime = fo == null ? "text/plain" : fo.getMIMEType();
@@ -65,11 +68,11 @@ public final class ScmOpen {
                     new StringReader(parent == null ? "" : GitLog.content(root, parent, entry.path)));
             StreamSource work = StreamSource.createSource(entry.path, entry.path + " (" + id + ")", mime,
                     new StringReader(GitLog.content(root, commit.id, entry.path)));
-            show(base, work, entry.file.getName() + " (" + id + ")");
+            show(base, work, entry.file.getName() + " (" + id + ")", mode);
         });
     }
 
-    private static void show(StreamSource base, StreamSource work, String title) {
+    private static void show(StreamSource base, StreamSource work, String title, String mode) {
         SwingUtilities.invokeLater(() -> {
             try {
                 DiffController controller = DiffController.createEnhanced(base, work);
@@ -77,7 +80,7 @@ public final class ScmOpen {
                 tc.setLayout(new BorderLayout());
                 tc.add(controller.getJComponent(), BorderLayout.CENTER);
                 tc.setDisplayName(title);
-                Mode editor = WindowManager.getDefault().findMode("editor");
+                Mode editor = WindowManager.getDefault().findMode(mode);
                 if (editor != null) {
                     editor.dockInto(tc);
                 }

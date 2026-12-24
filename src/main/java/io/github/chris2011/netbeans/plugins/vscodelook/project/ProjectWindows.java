@@ -291,6 +291,7 @@ public final class ProjectWindows {
         boolean files = Arrays.stream(open).anyMatch(tc -> !(tc instanceof EmptyEditor));
         for (TopComponent tc : open) {
             if (tc instanceof EmptyEditor && files) {
+                tc.putClientProperty("inCloseAll", Boolean.TRUE); // NetBeans' mark: else it activates a tab of the main window
                 tc.close();
             }
         }
@@ -340,6 +341,21 @@ public final class ProjectWindows {
         int x = Math.min(main.x + 60 * (1 + WINDOWS.size()), screen.x + screen.width - w);
         int y = Math.min(main.y + 40 * (1 + WINDOWS.size()), screen.y + screen.height - h);
         return new Rectangle(Math.max(screen.x, x), Math.max(screen.y, y), w, h);
+    }
+
+    /** The editor area {@code file} opens in, null: NetBeans' choice {@code preselected}. */
+    static Mode modeForOpen(FileObject file, Mode preselected) {
+        Mode target = windowOf(file);
+        if (target == null) { // of no project
+            target = WindowManager.getDefault().findMode(activeEditorMode());
+        }
+        return isProjectMode(target) || isProjectMode(preselected) ? target : null; // any editor area of the main window
+    }
+
+    /** The editor area of the window the user is in: a project window's, else the main window's. Call on the EDT. */
+    public static String activeEditorMode() {
+        ProjectFrame f = ProjectFrame.of(java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow());
+        return f == null ? "editor" : f.mode.getName();
     }
 
     static boolean isProjectMode(Mode mode) {
