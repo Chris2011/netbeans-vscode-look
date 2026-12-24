@@ -84,7 +84,9 @@ final class StatusSteps extends E2ESupport {
             }
             Thread.sleep(1000);
             snapshot(window, "status-project.png");
+            bad.append(changes(window, main, mode, a));
         } finally {
+            waitFor(() -> ProjectScope.of(ViewModeSteps.window(mode)).host() != null); // after its last file: made anew
             onEdt(() -> {
                 ProjectScope.of(ViewModeSteps.window(mode)).host().terminal().killAll();
                 return null;
@@ -161,6 +163,144 @@ final class StatusSteps extends E2ESupport {
         TopComponent netbeans = onEdt(() -> WindowManager.getDefault().findTopComponent("TerminalContainerTopComponent"));
         boolean elsewhere = onEdt(() -> netbeans != null && netbeans.isOpened()) || mains.sessions().size() != mainBefore;
         return opened && !elsewhere ? "" : text + ": " + pressed + " in the window " + opened + ", in the main window " + elsewhere + "; ";
+    }
+
+    /** A double click on a change opens its diff once, in this window; "Open File" there, too. The main window stays behind. */
+    private static String changes(JFrame window, JFrame main, String mode, File project) throws Exception {
+        File file = new File(project, "e2e-changed.txt");
+        java.nio.file.Files.writeString(file.toPath(), "new\n");
+        FileUtil.refreshFor(file);
+        List<String> activated = new java.util.concurrent.CopyOnWriteArrayList<>();
+        String[] phase = {"double click"};
+        java.awt.event.AWTEventListener listener = e -> {
+            if (e.getID() == java.awt.event.WindowEvent.WINDOW_ACTIVATED && e.getSource() == main) {
+                activated.add("main window in front after " + phase[0] + ", before: " + ((java.awt.event.WindowEvent) e).getOppositeWindow());
+            }
+        };
+        try {
+            activate(main); // its editor area is the one used last
+            activate(window);
+            onEdt(() -> {
+                ProjectScope.of(window).host().show("scm");
+                return null;
+            });
+            if (!waitFor(() -> changeRow(window, file) != null)) {
+                return "changes: the new file is not shown; ";
+            }
+            List<TopComponent> before = onEdt(() -> List.of(TopComponent.getRegistry().getOpened().toArray(new TopComponent[0])));
+            java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(listener, java.awt.AWTEvent.WINDOW_EVENT_MASK);
+            onEdt(() -> {
+                javax.swing.JTree tree = changeTree(window, file);
+                java.awt.Rectangle row = changeRow(window, file);
+                for (int count = 1; count <= 2; count++) {
+                    tree.dispatchEvent(new MouseEvent(tree, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0,
+                            row.x + 5, row.y + 5, count, false, MouseEvent.BUTTON1));
+                }
+                return null;
+            });
+            waitFor(() -> !opened(before).isEmpty());
+            Thread.sleep(2000); // a second one
+            String diff = onEdt(() -> opened(before));
+            snapshot(window, "changes-project.png");
+            onEdt(() -> {
+                phase[0] = "Open File";
+                io.github.chris2011.netbeans.plugins.vscodelook.scm.ScmOpen.openFile(file);
+                return null;
+            });
+            waitFor(() -> !opened(before).equals(diff));
+            Thread.sleep(1000);
+            String both = onEdt(() -> opened(before));
+            String wanted = "e2e-changed.txt (Working Tree)@" + mode;
+            return button(window, file, "Stage Changes", "staged") + button(window, file, "Unstage Changes", "unstaged")
+                    + (diff.equals(wanted) ? "" : "double click opened [" + diff + "]; ")
+                    + (both.equals(wanted + ", e2e-changed.txt@" + mode) ? "" : "with Open File [" + both + "]; ")
+                    + (activated.isEmpty() ? "" : activated + "; ");
+        } finally {
+            java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(listener);
+            onEdt(() -> {
+                for (TopComponent tc : TopComponent.getRegistry().getOpened()) {
+                    if (String.valueOf(tc.getDisplayName()).startsWith(file.getName())) {
+                        tc.close();
+                    }
+                }
+                return null;
+            });
+            java.nio.file.Files.deleteIfExists(file.toPath());
+            FileUtil.refreshFor(file.getParentFile());
+        }
+    }
+
+    /** The button at the right of the file's row does what its tool tip says; a picture with the mouse over it. */
+    private static String button(JFrame window, File file, String text, String name) throws Exception {
+        Point at = onEdt(() -> {
+            javax.swing.JTree tree = changeTree(window, file);
+            java.awt.Rectangle row = changeRow(window, file);
+            for (int x = 0; x < tree.getWidth(); x++) {
+                MouseEvent over = new MouseEvent(tree, MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0, x + 5, row.y + 5, 0, false);
+                if (text.equals(tree.getToolTipText(over))) {
+                    tree.dispatchEvent(over);
+                    return over.getPoint();
+                }
+            }
+            return null;
+        });
+        if (at == null) {
+            return text + ": no button; ";
+        }
+        snapshot(window, "changes-" + name + ".png");
+        onEdt(() -> {
+            javax.swing.JTree tree = changeTree(window, file);
+            tree.dispatchEvent(new MouseEvent(tree, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, at.x, at.y, 1, false,
+                    MouseEvent.BUTTON1));
+            return null;
+        });
+        String then = "staged".equals(name) ? "Staged Changes" : "Changes";
+        boolean done = waitFor(() -> {
+            java.awt.Rectangle row = changeRow(window, file);
+            return row != null && changeTree(window, file).getPathForLocation(row.x + 5, row.y + 5).getPathComponent(1).toString().startsWith(then);
+        });
+        return done ? "" : text + ": not done; ";
+    }
+
+    /** Tabs with files opened since, as "name@mode". */
+    private static String opened(List<TopComponent> before) {
+        return TopComponent.getRegistry().getOpened().stream()
+                .filter(tc -> !before.contains(tc) && String.valueOf(tc.getDisplayName()).startsWith("e2e-"))
+                .map(tc -> tc.getDisplayName() + "@" + WindowManager.getDefault().findMode(tc).getName())
+                .sorted().collect(java.util.stream.Collectors.joining(", "));
+    }
+
+    private static java.awt.Rectangle changeRow(Container in, File file) {
+        javax.swing.JTree tree = changeTree(in, file);
+        for (int i = 0; tree != null && i < tree.getRowCount(); i++) {
+            if (isChange(tree.getPathForRow(i).getLastPathComponent(), file)) {
+                return tree.getRowBounds(i);
+            }
+        }
+        return null;
+    }
+
+    private static javax.swing.JTree changeTree(Container in, File file) {
+        for (Component c : in.getComponents()) {
+            if (c instanceof javax.swing.JTree && c.isShowing()) {
+                javax.swing.JTree tree = (javax.swing.JTree) c;
+                for (int i = 0; i < tree.getRowCount(); i++) {
+                    if (isChange(tree.getPathForRow(i).getLastPathComponent(), file)) {
+                        return tree;
+                    }
+                }
+            }
+            javax.swing.JTree found = c instanceof Container ? changeTree((Container) c, file) : null;
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isChange(Object node, File file) {
+        Object o = node instanceof javax.swing.tree.DefaultMutableTreeNode ? ((javax.swing.tree.DefaultMutableTreeNode) node).getUserObject() : null;
+        return o instanceof GitChanges.Entry && ((GitChanges.Entry) o).path.endsWith(file.getName());
     }
 
     /** The mouse can drag the edge of the side bar where the edge is seen: from the side bar's card to the editors'. */

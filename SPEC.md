@@ -987,6 +987,19 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   der Datei, allen Dateien ihrer Endung und ihrem Ordner. Auf einem Ordner mit solchen Dateien direkt der Ordner. Die Zeile
   kommt ans Ende der `.gitignore` im Repository (`GitChanges.ignore`), der Rest der Datei bleibt unverändert.
 
+## 2ze. Runde: Änderungsliste wie in VS Code
+
+- [x] **Rechte Seite der Zeilen** (`ChangeRows`): Buchstabe der Datei in seiner Farbe, am Ordner ein Punkt in der Farbe der
+  wichtigsten Änderung darin (Konflikt, geändert, neu, gelöscht), an der Gruppe die Anzahl. Die Namen haben die Textfarbe.
+  Lange Namen enden mit „...“, der ganze Pfad steht im Tooltip.
+- [x] **Aktionen unter der Maus**: Datei öffnen, verwerfen und vormerken, bei vorgemerkten zurücknehmen; an Ordnern und
+  Gruppen für alle Dateien darin. Verwerfen fragt wie im Menü nach.
+- [x] **Diff im richtigen Fenster**: Er öffnet in dem Fenster, in dem geklickt wurde (`ProjectWindows.activeEditorMode`), nicht
+  erst im Hauptfenster. Ein Doppelklick öffnet ihn einmal.
+- [x] **Dateien im richtigen Fenster**: Sie öffnen gleich im Fenster ihres Projekts, ohne Projekt in dem, das benutzt wird
+  (`DocumentWindow`, NetBeans' `ModeSelector`). Vorher öffneten sie im Hauptfenster und wurden danach verschoben.
+  Auch bei der ersten Datei eines leeren Projekt-Fensters bleibt das Hauptfenster dahinter.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.
