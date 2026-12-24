@@ -1,6 +1,5 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.terminal;
 
-import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import java.awt.event.ActionEvent;
 import java.io.File;
 import javax.swing.AbstractAction;
@@ -15,8 +14,8 @@ import org.openide.util.Utilities;
 
 /**
  * NetBeans' "Open in Terminal" (menu of a project, Tools menu of a file, Alt+Shift+K); the layer puts it in the place of
- * the original. NetBeans' terminal window exists once, at the main window: in a project window the terminal of that
- * window opens instead. In the main window the original does its work.
+ * the original: the terminal of the window the user is in opens instead of NetBeans' own. Only folders that are not on
+ * this computer (remote projects) go to the original.
  */
 public final class NetBeansTerminalAction extends AbstractAction implements ContextAwareAction {
 
@@ -50,7 +49,7 @@ public final class NetBeansTerminalAction extends AbstractAction implements Cont
 
     @Override
     public void actionPerformed(ActionEvent e) {
-        File dir = ProjectScope.active().host() == null ? null : folder();
+        File dir = folder();
         if (dir != null) {
             TerminalPanel.openIn(dir);
         } else {
