@@ -19,7 +19,9 @@ public class LightContrastTest {
         {"MenuItem.selectionBackground", "MenuItem.selectionForeground"}, {"MenuItem.background", "MenuItem.acceleratorForeground"},
         {"Tree.selectionBackground", "Tree.selectionForeground"}, {"Tree.selectionInactiveBackground", "Tree.selectionInactiveForeground"},
         {"EditorTab.background", "EditorTab.foreground"}, {"ActivityBar.badgeBackground", "ActivityBar.badgeForeground"},
-        {"@background", "VSCodeLook.descriptionForeground"}, {"@background", "nb.versioning.textannotation.color"}};
+        {"@background", "VSCodeLook.descriptionForeground"}, {"@background", "nb.versioning.textannotation.color"},
+        {"nb.diff.added.color", "@foreground"}, {"nb.diff.changed.color", "@foreground"}, {"nb.diff.deleted.color", "@foreground"},
+        {"nb.diff.applied.color", "@foreground"}, {"nb.diff.notapplied.color", "@foreground"}, {"nb.diff.unresolved.color", "@foreground"}};
 
     @Test
     public void textIsReadable() throws Exception {

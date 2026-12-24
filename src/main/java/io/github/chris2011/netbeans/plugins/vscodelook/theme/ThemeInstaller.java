@@ -24,7 +24,7 @@ import org.openide.util.NbPreferences;
 public final class ThemeInstaller {
 
     /** Bump when a file under theme/ changes, so existing installs get it. */
-    static final String VERSION = "14"; // 2: light theme and FlatLaf Light editor colors, 3: font 14, rounded panes, 4: no tab row line, 5: roomier menus, 6: terminal colors, 7: default scroll bar size, 8: no scroll bar styling, 9: scroll bar width against the font scaling, 10: smaller tree indent, 11: menus 1 px tighter, gray branch label, 12: light colors of VS Code Light 2026, 13: tree indent 2 px less, 14: tree indent 3 px less
+    static final String VERSION = "15"; // 2: light theme and FlatLaf Light editor colors, 3: font 14, rounded panes, 4: no tab row line, 5: roomier menus, 6: terminal colors, 7: default scroll bar size, 8: no scroll bar styling, 9: scroll bar width against the font scaling, 10: smaller tree indent, 11: menus 1 px tighter, gray branch label, 12: light colors of VS Code Light 2026, 13: tree indent 2 px less, 14: tree indent 3 px less, 15: stronger diff colors
 
     private static final String EDITOR = "org-netbeans-modules-editor-settings-CustomFontsColors-";
     private static final String COLORING_TYPE = "nbeditor-settings-ColoringType";
