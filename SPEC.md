@@ -976,7 +976,7 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   Datei, die im Fenster zuletzt bearbeitet wurde, sonst vom Projekt des Fensters. Folgt `HEAD`. Ein Klick öffnet NetBeans'
   Dialog zum Wechseln (`SwitchBranchAction`) über diesem Fenster. Außerhalb eines Repositorys ist nichts zu sehen.
 - [x] **Open in Terminal** von NetBeans (Projektmenü, Tools-Menü einer Datei, `Alt+Shift+K`) öffnet in einem Projekt-Fenster
-  dessen eigenes Terminal (`NetBeansTerminalAction`, über den Layer). Im Hauptfenster bleibt es NetBeans' Aktion.
+  dessen eigenes Terminal (`NetBeansTerminalAction`, über den Layer). Im Hauptfenster seit 2zf das integrierte Terminal.
 - [x] **Ziehkanten** liegen auf der sichtbaren Linie: zwischen zwei Abschnitten 4 px darüber und darunter
   (`Section.edge`), in Projekt-Fenstern zwischen Seitenleiste und Editoren statt innerhalb der Seitenleiste.
 - [x] **Handcursor** auch über den klickbaren Teilen der Statusleiste (Branch, Zeilenende, Cursorposition, Benachrichtigungen).
@@ -999,6 +999,25 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 - [x] **Dateien im richtigen Fenster**: Sie öffnen gleich im Fenster ihres Projekts, ohne Projekt in dem, das benutzt wird
   (`DocumentWindow`, NetBeans' `ModeSelector`). Vorher öffneten sie im Hauptfenster und wurden danach verschoben.
   Auch bei der ersten Datei eines leeren Projekt-Fensters bleibt das Hauptfenster dahinter.
+
+## 2zf. Runde: Terminals über einen Neustart, Sticky Scroll ab dem ersten Pixel und im Editor
+
+- [x] **Terminals kommen nach einem Neustart wieder** (`TerminalStore`), im Hauptfenster und in jedem Projekt-Fenster: Gruppen,
+  Namen, Shell, Startordner, das gewählte Terminal und die letzten 100 Zeilen Ausgabe (ohne Farben) über dem Bildschirm, darunter
+  „History restored“. Die Shells selbst enden mit der IDE und starten neu; was in ihnen lief, läuft nicht weiter. Gespeichert
+  bei jeder Änderung und beim Beenden in `var/vscodelook/terminals.json` im Benutzerverzeichnis, als Klartext. Option „Restore
+  Terminals“ (an); aus: nichts wird behalten, die Datei wird gelöscht.
+- [x] **Zeilen über dem Bildschirm** bleiben unter Windows beim Vergrößern dort, solange der Bildschirm nicht voll ist. JediTerm
+  holte sie herunter, ConPTY schrieb darüber.
+- [x] **Open in Terminal** von NetBeans öffnet auch im Hauptfenster das integrierte Terminal. NetBeans' eigenes bleibt nur für
+  Ordner, die nicht auf diesem Rechner liegen.
+- [x] **Sticky Scroll in Bäumen ab dem ersten Pixel**: ein offener Ordner bleibt sofort stehen. Vorher erst, wenn seine ganze
+  Zeile weg war.
+- [x] **Sticky Scroll im Editor** (`EditorSticky`): die ersten Zeilen der Blöcke, in denen der obere Rand steht (Klasse, Methode,
+  `if`, Tag …), bleiben oben, höchstens fünf und höchstens der halbe Editor, vom Editor selbst gemalt, rechts ihre Zeilennummer.
+  Das Ende eines Blocks schiebt seine Zeile hinaus. Ein Klick setzt den Cursor auf die Zeile. Ein Cursor, der unter die Zeilen
+  gerät, wird freigescrollt. Die Blöcke kommen aus der Einrückung (`BlockLines`), also in jeder Sprache gleich; Kommentare zählen
+  nicht. Option „Sticky Scroll in Editors“ (an), auch unter View › Appearance › Sticky Scroll.
 
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 

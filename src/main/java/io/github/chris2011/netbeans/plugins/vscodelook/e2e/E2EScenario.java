@@ -120,6 +120,7 @@ public final class E2EScenario {
         step("activity bar in main window", themeSteps::barInstalled);
         step("theme files installed", themeSteps::themeInstalled);
         if (second) {
+            step("terminal: sessions of the last start, in the main and a project window", terminalSteps::fromLastStart);
             step("theme: a theme of FlatLaf for the next start, there from its beginning", themeSteps::themeFromTheStart);
             step("explorer: Favorites lists NetBeans' favorites", sideBarSteps::favoritesShown);
             step("compact mode: from the start", viewModeSteps::compactStart);
@@ -224,6 +225,7 @@ public final class E2EScenario {
             step("language mode: a Markdown file as HTML without reopening it", new LanguageSteps()::languageMode);
             step("undo delete: a notification gives a deleted file back", new UndoSteps()::undoDelete);
             step("sticky scroll: the parents of the first row stay at the top of every tree", new StickySteps()::sticky);
+            step("sticky scroll: class and method stay at the top of an editor, a click goes there", new StickySteps()::editor);
             step("source control: header ... menu holds NetBeans' Git actions for the repository", viewSteps::gitHeaderMenu);
             step("plugins view: installed list and search", viewSteps::pluginsView);
             step("plugins: NetBeans' Plugins action opens the view in the side bar", viewSteps::pluginsRedirected);
@@ -245,9 +247,11 @@ public final class E2EScenario {
             step("terminal: split, rename, hide and show keep the shells", terminalSteps::terminalSplit);
             step("terminal: text cursor, cells on the panel color, icons in the tool bar", terminalSteps::terminalLook);
             step("terminal: open the repository in the integrated terminal, context actions registered", terminalSteps::terminalOpenIn);
+            step("terminal: NetBeans' Open in Terminal uses ours in the main window", terminalSteps::netBeansAction);
             step("contrast: everything readable after dark and light (WCAG AA), nothing in the old theme", new ContrastSteps()::audit);
             step("compact mode: on for the next start", viewModeSteps::compactForNextStart);
             step("theme: a theme of FlatLaf for the next start", themeSteps::themeForNextStart);
+            step("terminal: sessions for the next start", terminalSteps::forNextStart);
             if (System.getProperty(PROP + ".only", "").contains("perf")) {
                 step("perf: times of everyday actions", new PerfSteps()::run);
             }

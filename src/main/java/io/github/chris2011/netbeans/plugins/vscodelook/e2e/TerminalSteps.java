@@ -1,8 +1,11 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.e2e;
 
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
+import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectWindows;
 import io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalPanel;
 import io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalProfiles;
 import io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalSession;
+import io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalWindow;
 import java.io.File;
 import org.openide.filesystems.FileUtil;
 
@@ -197,6 +200,132 @@ public final class TerminalSteps extends E2ESupport {
             throw new AssertionError("opened=" + opened + " actions=" + actions);
         }
         return true;
+    }
+
+    /** NetBeans' "Open in Terminal" in the main window: our terminal, not NetBeans' window. */
+    public Boolean netBeansAction() throws Exception {
+        File b = projectB();
+        if (b == null) {
+            return null;
+        }
+        TerminalPanel panel = onEdt(TerminalPanel::get);
+        int before = onEdt(() -> panel.sessions().size());
+        boolean enabled = onEdt(() -> {
+            org.openide.nodes.Node node = org.openide.loaders.DataObject.find(FileUtil.toFileObject(new File(b, "pom.xml"))).getNodeDelegate();
+            javax.swing.Action a = ((org.openide.util.ContextAwareAction) FileUtil.getConfigObject(
+                    "Actions/Window/org-netbeans-modules-dlight-terminal-action-OpenInTerminalAction.instance", javax.swing.Action.class))
+                    .createContextAwareInstance(org.openide.util.lookup.Lookups.singleton(node));
+            a.actionPerformed(new java.awt.event.ActionEvent(node, 0, ""));
+            return a.isEnabled();
+        });
+        boolean opened = waitFor(() -> panel.sessions().size() == before + 1
+                && b.equals(panel.sessions().get(before).cwd) && panel.isOpened());
+        boolean netbeans = onEdt(() -> {
+            org.openide.windows.TopComponent tc = org.openide.windows.WindowManager.getDefault().findTopComponent("TerminalContainerTopComponent");
+            return tc != null && tc.isOpened();
+        });
+        onEdt(() -> {
+            panel.killAll();
+            panel.close();
+            return null;
+        });
+        if (!enabled || !opened || netbeans) {
+            throw new AssertionError("enabled " + enabled + ", ours " + opened + ", NetBeans' window " + netbeans);
+        }
+        return true;
+    }
+
+    /** Two terminals side by side in the main window, one in a window of its own; the next start has to show them. */
+    public Boolean forNextStart() throws Exception {
+        File b = projectB();
+        if (b == null) {
+            return null;
+        }
+        TerminalPanel panel = onEdt(TerminalPanel::get);
+        onEdt(() -> {
+            panel.newTerminal(TerminalProfiles.preferred(), b);
+            return null;
+        });
+        waitFor(() -> panel.sessions().size() == 1);
+        onEdt(() -> {
+            panel.split();
+            return null;
+        });
+        waitFor(() -> panel.sessions().size() == 2);
+        TerminalSession first = onEdt(() -> panel.sessions().get(0));
+        waitFor(() -> first.screenText().contains(b.getName()));
+        onEdt(() -> {
+            panel.rename(panel.sessions().get(1), "server");
+            first.send("echo kept-over-" + "restart" + (TerminalProfiles.isWindows() ? "\r" : "\n"));
+            return null;
+        });
+        boolean printed = waitFor(() -> first.screenText().lines().anyMatch(l -> l.trim().equals("kept-over-restart")));
+
+        TerminalPanel other = onEdt(() -> panelOfWindow(null));
+        onEdt(() -> {
+            ProjectWindows.openEmpty();
+            return null;
+        });
+        waitFor(() -> panelOfWindow(other) != null);
+        TerminalPanel own = onEdt(() -> panelOfWindow(other));
+        onEdt(() -> {
+            own.newTerminal(TerminalProfiles.preferred(), b);
+            return null;
+        });
+        return printed && waitFor(() -> own.sessions().size() == 1) && onEdt(() -> panel.sessions().size() == 2);
+    }
+
+    /** The terminals of a project window, not {@code but}; null while there is none. */
+    private static TerminalPanel panelOfWindow(TerminalPanel but) {
+        for (java.awt.Window w : java.awt.Window.getWindows()) {
+            ProjectScope scope = w.isShowing() ? ProjectScope.of(w) : null;
+            if (scope != null && scope.host() != null && scope.host().terminal() != but) {
+                return scope.host().terminal();
+            }
+        }
+        return null;
+    }
+
+    public Boolean fromLastStart() throws Exception {
+        File b = projectB();
+        TerminalPanel panel = onEdt(() -> ((TerminalWindow) org.openide.windows.WindowManager.getDefault() // the project window may be in front
+                .findTopComponent(TerminalWindow.ID)).panel);
+        waitFor(() -> panel.sessions().size() == 2 && panel.isOpened());
+        waitFor(() -> panelOfWindow(null) != null && panelOfWindow(null).sessions().size() == 1);
+        TerminalPanel own = onEdt(() -> panelOfWindow(null));
+        String report = onEdt(() -> panel.labels() + " groups " + panel.groups.size() + (panel.listWidth() > 220 ? " wide list" : "") + " shown " + panel.isOpened()
+                + (panel.sessions().stream().allMatch(s -> b.equals(s.cwd)) ? "" : " other folders")
+                + (own == null ? " none in the project window" : " project window " + own.sessions().size()));
+        TerminalSession first = onEdt(() -> panel.sessions().isEmpty() ? null : panel.sessions().get(0));
+        // the output of the last session above the prompt of a shell that works
+        boolean alive = first != null && waitFor(() -> first.screenText().contains(b.getName()));
+        String text = first == null ? "" : history(first);
+        onEdt(() -> {
+            if (first != null) {
+                ((com.jediterm.terminal.ui.JediTermWidget) first.component).getTerminalPanel().getVerticalScrollModel().setValue(-8);
+            }
+            return null;
+        });
+        Thread.sleep(500);
+        snapshot("terminal-restored.png");
+        onEdt(() -> {
+            panel.killAll();
+            panel.close();
+            ProjectWindows.windows().keySet().forEach(ProjectWindows::closeWindow);
+            return null;
+        });
+        if (!report.startsWith("[b 1 (") || !report.contains(", server (") || !report.endsWith("groups 1 shown true project window 1")
+                || !alive || !text.lines().anyMatch(l -> l.trim().equals("kept-over-restart"))) {
+            throw new AssertionError(report + ", shell " + alive + ", above the screen:\n" + text);
+        }
+        return true;
+    }
+
+    private static String history(TerminalSession s) {
+        StringBuilder out = new StringBuilder();
+        ((com.jediterm.terminal.ui.JediTermWidget) s.component).getTerminalTextBuffer().getHistoryLinesStorage()
+                .forEach(l -> out.append(l.getText()).append('\n'));
+        return out.toString();
     }
 
     /** Terminal look: text cursor over the terminal, cells on the panel's color, icons in the tool bar. */

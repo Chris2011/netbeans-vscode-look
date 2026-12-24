@@ -1,6 +1,7 @@
 package io.github.chris2011.netbeans.plugins.vscodelook.e2e;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.common.StickyScroll;
+import io.github.chris2011.netbeans.plugins.vscodelook.focus.EditorSticky;
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
 import java.awt.Component;
 import java.awt.Container;
@@ -29,6 +30,49 @@ final class StickySteps extends E2ESupport {
             }
         }
         return null;
+    }
+
+    /** In a real editor: class and method at the top in its colors, a click goes there, the menu item switches it off. */
+    public Boolean editor() throws Exception {
+        ViewModeSteps.open(ViewModeSteps.longJava());
+        waitFor(() -> { // on the EDT
+            javax.swing.text.JTextComponent e = org.netbeans.api.editor.EditorRegistry.lastFocusedComponent();
+            return e != null && e.getDocument().getLength() > 10_000;
+        });
+        javax.swing.text.JTextComponent editor = onEdt(() -> org.netbeans.api.editor.EditorRegistry.lastFocusedComponent());
+        String line = "counter += value * 200;";
+        String shown = waitForValue(() -> onEdt(() -> {
+            int at = editor.getDocument().getText(0, editor.getDocument().getLength()).indexOf(line);
+            java.awt.Rectangle r = editor.modelToView2D(at).getBounds();
+            JViewport port = (JViewport) javax.swing.SwingUtilities.getAncestorOfClass(JViewport.class, editor);
+            port.setViewPosition(new Point(0, r.y - 2 * r.height + 1)); // right below the two lines
+            return EditorSticky.shown(editor).toString();
+        }), s -> s.contains("method200("));
+        Thread.sleep(800);
+        snapshot(ViewModeSteps.main(), "sticky-editor.png");
+        String clicked = onEdt(() -> {
+            Component sticky = ToastSteps.named(editor, "editorSticky");
+            int row = (sticky.getHeight() - 4) / 2;
+            sticky.dispatchEvent(new MouseEvent(sticky, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(),
+                    MouseEvent.BUTTON1_DOWN_MASK, 80, row + 3, 1, false, MouseEvent.BUTTON1));
+            return editor.getDocument().getText(editor.getCaretPosition(), 24);
+        });
+        javax.swing.Action toggle = org.openide.filesystems.FileUtil.getConfigObject(
+                "Actions/View/io-github-chris2011-netbeans-plugins-vscodelook-view-stickyScroll.instance", javax.swing.Action.class);
+        onEdt(() -> {
+            toggle.actionPerformed(new java.awt.event.ActionEvent(editor, 0, ""));
+            return null;
+        });
+        String off = waitForValue(() -> onEdt(() -> EditorSticky.shown(editor).toString()), "[]"::equals);
+        onEdt(() -> {
+            Settings.prefs().remove(EditorSticky.KEY);
+            return null;
+        });
+        ViewModeSteps.open(ViewModeSteps.java());
+        if (!shown.matches("\\[.*class .*, public String method200\\(.*") || !clicked.startsWith("public String method200(") || !"[]".equals(off)) {
+            throw new AssertionError("shown " + shown + ", clicked [" + clicked + "], off " + off);
+        }
+        return true;
     }
 
     public Boolean sticky() throws Exception {

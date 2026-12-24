@@ -76,7 +76,11 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
   syntax colors and code completion follow at once, other files keep their own.
 - **Terminal card**: over a terminal's name, its process ID, command line and shell integration, with its environment and
   details.
-- **Sticky scroll** in every tree: the parents of the first row stay at the top while scrolling.
+- **Sticky scroll** in every tree and editor: the parents of the first row, or the first lines of the class, method and blocks
+  at the top of the editor, stay there while scrolling; a click goes to one. *View › Appearance › Sticky Scroll* switches it for
+  editors.
+- **Terminals come back** after a restart: names, shells, folders, splits and the last 100 lines of output. The shells start anew.
+  The output is kept as plain text in the user directory; *Restore Terminals* in the options switches that off.
 - **Git branch** at the left of the status bar of every window; a click switches to another one.
 - **Hand cursor** over everything clickable: buttons, drop-downs, tabs, list and tree rows, the status bar.
 - **Undo delete**: a file deleted in the side bar comes back from a notification within 30 seconds (adjustable).

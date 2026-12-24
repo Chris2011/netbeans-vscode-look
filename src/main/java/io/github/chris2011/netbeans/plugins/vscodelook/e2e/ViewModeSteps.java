@@ -40,7 +40,7 @@ public final class ViewModeSteps extends E2ESupport {
         return null;
     }
 
-    private static Window main() {
+    static Window main() {
         return WindowManager.getDefault().getMainWindow();
     }
 
