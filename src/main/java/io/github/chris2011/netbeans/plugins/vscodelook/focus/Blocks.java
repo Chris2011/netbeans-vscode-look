@@ -102,17 +102,17 @@ final class Blocks {
         return n >= 0 && lines.get(n)[2] > depth;
     }
 
-    private static boolean isOpening(String text, int[] line) {
+    static boolean isOpening(String text, int[] line) {
         String s = text.substring(line[0], line[1]).strip();
         return s.equals("{") || s.equals("(") || s.equals("[") || s.equals("begin");
     }
 
-    private static boolean closes(String text, int[] line) {
+    static boolean closes(String text, int[] line) {
         String s = text.substring(line[0], line[1]).strip();
-        return s.startsWith("}") || s.startsWith(")") || s.startsWith("]") || s.startsWith("</") || s.matches("(?i)end\\b.*");
+        return s.startsWith("}") || s.startsWith(")") || s.startsWith("]") || s.startsWith("</") || s.matches("(?i)end([;,.)]*|\\s+\\w.*)");
     }
 
-    private static int depth(String text, int start, int end) {
+    static int depth(String text, int start, int end) {
         int d = 0;
         for (int i = start; i < end; i++) {
             char c = text.charAt(i);

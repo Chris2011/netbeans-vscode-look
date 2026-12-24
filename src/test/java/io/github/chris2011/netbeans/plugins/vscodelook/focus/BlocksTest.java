@@ -45,6 +45,7 @@ public class BlocksTest {
         String py = "import os\n\ndef a(x):\n    if x:\n        go()\n    return x\n\ndef b():\n    pass\n";
         assertEquals("def a(x):\n    if x:\n        go()\n    return x\n", at(py, "return"));
         assertEquals("def b():\n    pass\n", at(py, "pass"));
+        assertEquals("a call named end closes nothing", "def c():\n    go()\n    end()\n", at("def c():\n    go()\n    end()\n", "end"));
         assertEquals("def a\n  b\nend\n", at("x = 1\ndef a\n  b\nend\ny = 2\n", "b\n"));
     }
 }
