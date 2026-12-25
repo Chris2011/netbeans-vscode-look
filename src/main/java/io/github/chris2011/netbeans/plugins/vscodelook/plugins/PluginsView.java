@@ -53,6 +53,8 @@ public final class PluginsView extends JPanel {
     /** Plugins change only through this view or NetBeans' plugin manager: not read again with every look at the view. */
     private static final long FRESH = 60_000_000_000L;
     private long loaded = -FRESH;
+    /** The page opened last. */
+    public PluginPage page;
     /** The groups shown last, for tests. */
     public volatile PluginModel.Groups shown = new PluginModel.Groups();
 
@@ -175,6 +177,9 @@ public final class PluginsView extends JPanel {
             SwingUtilities.invokeLater(() -> {
                 entries = all;
                 render();
+                if (page != null) {
+                    all.stream().filter(p -> p.codeName.equals(page.shown.codeName)).findFirst().ifPresent(page::show);
+                }
                 if (note != null) {
                     status.setText(note);
                 }
@@ -264,9 +269,8 @@ public final class PluginsView extends JPanel {
                     return;
                 }
                 JLabel action = PluginCell.actionAt(list, e.getPoint());
-                if (action == null && e.getClickCount() == 2) {
-                    PluginModel.Entry plugin = model.get(row);
-                    act(!plugin.primaryAction().isEmpty() || plugin.enabled ? plugin.primaryAction() : plugin.switchAction(), plugin);
+                if (action == null && e.getClickCount() == 1) {
+                    openPage(model.get(row));
                 } else if (action != null && action.isEnabled() && e.getClickCount() == 1) {
                     act(action.getName(), model.get(row));
                 }
@@ -289,6 +293,15 @@ public final class PluginsView extends JPanel {
                 }
             }
         });
+        list.getInputMap().put(javax.swing.KeyStroke.getKeyStroke("ENTER"), "page");
+        list.getActionMap().put("page", new javax.swing.AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                if (list.getSelectedValue() != null) {
+                    openPage(list.getSelectedValue());
+                }
+            }
+        });
         JScrollPane scroll = new JScrollPane(list);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         return scroll;
@@ -304,6 +317,20 @@ public final class PluginsView extends JPanel {
             }
         }
         return menu;
+    }
+
+    /** The page of a plugin in the editor area of this view's window; one for all plugins. */
+    public void openPage(PluginModel.Entry e) {
+        if (page == null || !page.isOpened()) {
+            page = new PluginPage(this);
+            org.openide.windows.Mode editors = scope.editors();
+            if (editors != null) {
+                editors.dockInto(page);
+            }
+        }
+        page.show(e);
+        page.open();
+        page.requestVisible(); // the focus stays in the list
     }
 
     void act(String action, PluginModel.Entry e) {
