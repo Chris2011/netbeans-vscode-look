@@ -2,6 +2,7 @@ package io.github.chris2011.netbeans.plugins.vscodelook.common;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
 import java.awt.Point;
@@ -58,6 +59,8 @@ public class StickyScrollTest {
             JTree tree = tree();
             assertEquals(44, tree.getRowCount());
             StickyScroll.attach(tree);
+            tree.setScrollsOnExpand(true); // as NetBeans does in some trees
+            assertFalse("an opened node stays where it is", tree.getScrollsOnExpand());
             at(tree, 0);
             assertEquals("at the top nothing", List.of(), StickyScroll.shown(tree));
             at(tree, 1); // from the first pixel on: A and A1 stay where they are

@@ -43,7 +43,7 @@ import javax.swing.tree.TreePath;
  * Sticky scroll of trees, like VS Code's (SPEC.md 2z): while a tree scrolls, the parents of its first row stay at the
  * top, the parent first, then its child and so on; a parent whose last child scrolls away is pushed out by the next
  * node. A click on one shows it in the tree. For every tree in a scroll pane, NetBeans' own too: a tree gets it when it
- * is shown. Option "Sticky Scroll in Trees".
+ * is shown. Option "Sticky Scroll in Trees". Whatever the option: a branch opens where it is, only the user scrolls.
  */
 public final class StickyScroll extends JComponent {
 
@@ -70,6 +70,7 @@ public final class StickyScroll extends JComponent {
     private final JTree tree;
     private final JViewport viewport;
     private final int scrollMode;
+    private final boolean scrollsOnExpand;
     private final CellRendererPane renderers = new CellRendererPane();
     /** Shown parents, the outermost first, with their top (in this component) and height. */
     private final List<TreePath> paths = new ArrayList<>();
@@ -121,10 +122,18 @@ public final class StickyScroll extends JComponent {
         later();
     };
 
+    /** NetBeans switches it on again in some of its trees (Gradle tasks, test results). */
+    private final PropertyChangeListener scrolls = e -> {
+        if (Boolean.TRUE.equals(e.getNewValue())) {
+            ((JTree) e.getSource()).setScrollsOnExpand(false);
+        }
+    };
+
     private StickyScroll(JTree tree, JViewport viewport) {
         this.tree = tree;
         this.viewport = viewport;
         this.scrollMode = viewport.getScrollMode();
+        this.scrollsOnExpand = tree.getScrollsOnExpand();
         setName("stickyScroll");
         add(renderers);
         setVisible(false);
@@ -204,8 +213,10 @@ public final class StickyScroll extends JComponent {
         StickyScroll s = new StickyScroll(tree, (JViewport) tree.getParent());
         tree.putClientProperty(INSTALLED, s);
         tree.add(s);
+        tree.setScrollsOnExpand(false); // else the opened node jumps to the top, for all its children to be seen
         s.viewport.addChangeListener(s.scrolled);
         tree.addTreeExpansionListener(s.expanded);
+        tree.addPropertyChangeListener(JTree.SCROLLS_ON_EXPAND_PROPERTY, s.scrolls);
         tree.addPropertyChangeListener(JTree.TREE_MODEL_PROPERTY, s.model);
         if (tree.getModel() != null) {
             tree.getModel().addTreeModelListener(s.changed);
@@ -218,6 +229,8 @@ public final class StickyScroll extends JComponent {
     private void detach() {
         viewport.removeChangeListener(scrolled);
         viewport.setScrollMode(scrollMode);
+        tree.removePropertyChangeListener(JTree.SCROLLS_ON_EXPAND_PROPERTY, scrolls);
+        tree.setScrollsOnExpand(scrollsOnExpand);
         tree.removeTreeExpansionListener(expanded);
         tree.removePropertyChangeListener(JTree.TREE_MODEL_PROPERTY, model);
         if (tree.getModel() != null) {

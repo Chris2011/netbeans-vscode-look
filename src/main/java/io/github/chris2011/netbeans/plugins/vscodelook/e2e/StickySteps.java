@@ -87,11 +87,14 @@ final class StickySteps extends E2ESupport {
     }
 
     public Boolean sticky() throws Exception {
-        // the explorer's tree has it
-        click(item("explorer"));
+        // the explorer's tree has it; a click would hide an Explorer that is open
+        onEdt(() -> {
+            io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar.show("explorer", false);
+            return null;
+        });
         boolean explorer = waitFor(() -> {
             JTree t = inside(((JFrame) WindowManager.getDefault().getMainWindow()).getContentPane());
-            return t != null && StickyScroll.installed(t);
+            return t != null && StickyScroll.installed(t) && !t.getScrollsOnExpand();
         });
         // a tree of any window, shown now
         JFrame frame = onEdt(() -> {
