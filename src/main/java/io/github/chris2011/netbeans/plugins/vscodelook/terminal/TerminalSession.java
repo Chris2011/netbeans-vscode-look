@@ -4,6 +4,7 @@ import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
 
 import com.jediterm.core.util.TermSize;
 import com.jediterm.terminal.DefaultTerminalCopyPasteHandler;
+import com.jediterm.terminal.HyperlinkStyle;
 import com.jediterm.terminal.ProcessTtyConnector;
 import com.jediterm.terminal.TerminalCopyPasteHandler;
 import com.jediterm.terminal.TerminalColor;
@@ -13,6 +14,7 @@ import com.jediterm.terminal.model.JediTerminal;
 import com.jediterm.terminal.model.LinesStorage;
 import com.jediterm.terminal.model.TerminalLine;
 import com.jediterm.terminal.model.TerminalTextBuffer;
+import com.jediterm.terminal.model.hyperlinks.LinkInfo;
 import com.jediterm.terminal.ui.JediTermWidget;
 import com.jediterm.terminal.ui.TerminalAction;
 import com.jediterm.terminal.ui.TerminalActionPresentation;
@@ -23,6 +25,7 @@ import com.pty4j.PtyProcessBuilder;
 import com.pty4j.WinSize;
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.Point;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.io.File;
@@ -38,6 +41,7 @@ import javax.swing.text.StyleConstants;
 import org.netbeans.api.editor.mimelookup.MimeLookup;
 import org.netbeans.api.editor.mimelookup.MimePath;
 import org.netbeans.api.editor.settings.FontColorSettings;
+import org.openide.util.Utilities;
 
 /**
  * One terminal: a shell in a pseudo terminal (pty4j) shown by JediTerm (SPEC.md 2c).
@@ -211,6 +215,12 @@ public final class TerminalSession {
         protected JediTerminal createTerminal(com.jediterm.terminal.TerminalDisplay display, TerminalTextBuffer buffer,
                 com.jediterm.terminal.model.StyleState style) {
             return new JediTerminal(display, buffer, style) {
+                /** A text with an address behind it (OSC 8): its cells know the address. */
+                @Override
+                public void setLinkUriStarted(String uri) {
+                    style.setCurrent(new HyperlinkStyle(style.getCurrent(), new Address(uri)));
+                }
+
                 /**
                  * JediTerm fills a screen with room left from the lines above it, ConPTY does not and goes on writing where
                  * it was: over them. So they stay above.
@@ -243,8 +253,131 @@ public final class TerminalSession {
             ((Cells) getTerminalPanel()).font();
         }
 
-        private static final class Cells extends com.jediterm.terminal.ui.TerminalPanel {
+        /** Opened by {@link Cells} with Ctrl, not by JediTerm with every click. */
+        private static final class Address extends LinkInfo {
+            final String uri;
+
+            Address(String uri) {
+                super(() -> { });
+                this.uri = uri;
+            }
+        }
+
+        static final class Cells extends com.jediterm.terminal.ui.TerminalPanel {
             private float size = 13f;
+            private final TerminalTextBuffer text;
+            /** The folder relative files are in when no prompt tells. */
+            java.util.function.Supplier<File> folder = () -> null;
+            /** Under the mouse: the link, the row its line starts in, and what it was found for. */
+            private TerminalLinks.Link link;
+            private int linkRow;
+            private List<Object> linkKey;
+            private Point mouse;
+            private boolean pressed;
+
+            /** The link at {@code mouse}; what was found is kept as long as text and place are the same. */
+            private void findLink() {
+                TerminalLinks.Link before = link;
+                int row = mouse == null ? 0 : mouse.y / myCharSize.height + myClientScrollOrigin;
+                int column = mouse == null ? -1 : (mouse.x - getInsetX()) / myCharSize.width;
+                StringBuilder line = new StringBuilder();
+                Address address = null;
+                List<File> folders = new java.util.ArrayList<>();
+                text.lock();
+                try {
+                    int top = -text.getHistoryLinesCount();
+                    if (column < 0 || column >= text.getWidth() || row < top || row >= text.getHeight()) {
+                        link = null;
+                        linkKey = null;
+                    } else {
+                        TextStyle style = text.getLine(row).getStyleAt(column);
+                        address = style instanceof HyperlinkStyle h && h.getLinkInfo() instanceof Address a ? a : null;
+                        int first = row;
+                        while (address == null && first > top && text.getLine(first - 1).isWrapped()) {
+                            first--;
+                        }
+                        for (int r = first; r < text.getHeight(); r++) {
+                            TerminalLine cells = text.getLine(r);
+                            line.append(cells.getText().replace('\u0000', ' '));
+                            if (address != null || !cells.isWrapped()) {
+                                break;
+                            }
+                            line.append(" ".repeat(Math.max(0, (r - first + 1) * text.getWidth() - line.length())));
+                        }
+                        int at = (row - first) * text.getWidth() + column;
+                        List<Object> key = List.of(line.toString(), at, first);
+                        if (address != null) {
+                            int from = column;
+                            int to = column + 1;
+                            while (from > 0 && text.getLine(row).getStyleAt(from - 1) == style) {
+                                from--;
+                            }
+                            while (to < text.getWidth() && text.getLine(row).getStyleAt(to) == style) {
+                                to++;
+                            }
+                            link = TerminalLinks.uri(address.uri, from, to);
+                        } else if (!key.equals(linkKey)) {
+                            for (int r = first; r >= top && folders.isEmpty(); r--) {
+                                File prompt = TerminalLinks.promptFolder(text.getLine(r).getText().replace('\u0000', ' '));
+                                if (prompt != null) {
+                                    folders.add(prompt);
+                                }
+                            }
+                            if (folder.get() != null) {
+                                folders.add(folder.get());
+                            }
+                            link = at >= line.length() ? null : TerminalLinks.at(line.toString(), at, folders);
+                        }
+                        linkKey = key;
+                        linkRow = first;
+                    }
+                } finally {
+                    text.unlock();
+                }
+                if (!java.util.Objects.equals(before, link)) {
+                    setToolTipText(link == null ? null : (Utilities.isMac() ? "Cmd" : "Ctrl") + "+Click: " + link.target());
+                    repaint();
+                }
+            }
+
+            TerminalLinks.Link link() {
+                return link;
+            }
+
+            private static boolean follows(java.awt.event.InputEvent e) {
+                return (e.getModifiersEx() & (Utilities.isMac() ? KeyEvent.META_DOWN_MASK : KeyEvent.CTRL_DOWN_MASK)) != 0;
+            }
+
+            /** After JediTerm, which has cursors of its own for the addresses programs give. */
+            private void cursor(boolean follow) {
+                setCursor(java.awt.Cursor.getPredefinedCursor(follow && link != null ? java.awt.Cursor.HAND_CURSOR : java.awt.Cursor.TEXT_CURSOR));
+            }
+
+            @Override
+            protected void processMouseMotionEvent(MouseEvent e) {
+                super.processMouseMotionEvent(e);
+                mouse = e.getID() == MouseEvent.MOUSE_MOVED ? e.getPoint() : null; // not while selecting
+                findLink();
+                cursor(follows(e));
+            }
+
+            /** The line under the link, over the cells it is in. */
+            @Override
+            public void paintComponent(java.awt.Graphics g) {
+                super.paintComponent(g);
+                if (link == null) {
+                    return;
+                }
+                findLink(); // new output may have moved it away
+                for (int i = link == null ? 0 : link.start(); link != null && i < link.end(); ) {
+                    int to = Math.min(link.end(), (i / text.getWidth() + 1) * text.getWidth());
+                    int y = (linkRow + i / text.getWidth() - myClientScrollOrigin + 1) * myCharSize.height - 1;
+                    g.setColor(getForeground());
+                    g.drawLine(getInsetX() + i % text.getWidth() * myCharSize.width, y,
+                            getInsetX() + (to - 1) % text.getWidth() * myCharSize.width + myCharSize.width - 1, y);
+                    i = to;
+                }
+            }
 
             @Override
             protected TerminalCopyPasteHandler createCopyPasteHandler() {
@@ -254,6 +387,23 @@ public final class TerminalSession {
             /** The right button copies the selection, or pastes without one, as in VS Code; with Shift JediTerm's menu. */
             @Override
             protected void processMouseEvent(MouseEvent e) {
+                if (e.getID() == MouseEvent.MOUSE_EXITED) {
+                    mouse = null;
+                    findLink();
+                }
+                if (e.getButton() == MouseEvent.BUTTON1 && (pressed || e.getID() == MouseEvent.MOUSE_PRESSED && follows(e) && link != null)) {
+                    if (e.getID() == MouseEvent.MOUSE_PRESSED) {
+                        pressed = true;
+                    } else if (e.getID() == MouseEvent.MOUSE_RELEASED) {
+                        pressed = false;
+                        mouse = e.getPoint();
+                        findLink();
+                        if (link != null) {
+                            link.open();
+                        }
+                    }
+                    return; // not for the program in the terminal, and no selection
+                }
                 if (e.getButton() != MouseEvent.BUTTON3 || e.isShiftDown() || isRemoteMouseAction(e)) {
                     super.processMouseEvent(e);
                 } else if (e.getID() == MouseEvent.MOUSE_RELEASED) {
@@ -268,6 +418,12 @@ public final class TerminalSession {
                 }
             }
 
+            @Override
+            public void processKeyEvent(KeyEvent e) {
+                cursor(follows(e)); // Ctrl while the mouse rests on a link
+                super.processKeyEvent(e);
+            }
+
             private void act(String name, KeyEvent key) {
                 for (TerminalAction a : getActions()) {
                     if (name.equals(a.getName())) {
@@ -279,6 +435,7 @@ public final class TerminalSession {
             Cells(com.jediterm.terminal.ui.settings.SettingsProvider settings, com.jediterm.terminal.model.TerminalTextBuffer text,
                     com.jediterm.terminal.model.StyleState style) {
                 super(settings, text, style);
+                this.text = text;
             }
 
             void font() {
@@ -312,6 +469,7 @@ public final class TerminalSession {
         io.github.chris2011.netbeans.plugins.vscodelook.theme.LookRefresh.with(widget, widget::look);
         // the text cursor over the terminal
         widget.getTerminalPanel().setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.TEXT_CURSOR));
+        ((Screen.Cells) widget.getTerminalPanel()).folder = () -> folder(process.pid(), dir);
         widget.setTtyConnector(connector);
         widget.start();
         TerminalSession session = new TerminalSession(profile, dir, widget, () -> {
@@ -340,6 +498,15 @@ public final class TerminalSession {
             }
         };
         return session;
+    }
+
+    /** The folder the shell is in where the system tells (Linux), else the one it started in. */
+    private static File folder(long pid, File started) {
+        try {
+            return java.nio.file.Files.readSymbolicLink(java.nio.file.Path.of("/proc/" + pid + "/cwd")).toFile();
+        } catch (IOException | RuntimeException ex) {
+            return started;
+        }
     }
 
     /** Lines kept over a restart, as many as VS Code. */

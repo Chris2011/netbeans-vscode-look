@@ -1095,6 +1095,17 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 - [x] Beschreibungen kommen aus dem Netz: Übrig bleiben Text, einfache Formatierung und http(s)-Links. Swings HTML-Ansicht
   würde sonst Klassen aus `<object>` erzeugen und fremde Bilder laden.
 
+## 2zm. Runde: Links im Terminal
+
+- [x] **Webadressen und Dateien sind Links** (`TerminalLinks`): Unterstrich unter der Maus, mit Strg (macOS: Cmd) die Hand,
+  Strg+Klick öffnet. Adressen gehen in den Browser, Dateien in den Editor, mit Zeile und Spalte (`x:12:5`, `x(12,5)`,
+  Pythons `"x.py", line 3`). Auch umbrochene Zeilen, volle Pfade mit Leerzeichen, `a/` und `b/` von git diff und Texte, denen
+  ein Programm eine Adresse mitgibt (OSC 8; der Tooltip zeigt das echte Ziel).
+- [x] Eine Datei ist ein Link, wenn es sie gibt. Relative Pfade gelten ab dem Ordner, den der Prompt darüber zeigt (cmd,
+  PowerShell, Git Bash), sonst ab dem Ordner der Shell (Linux) oder dem, in dem das Terminal startete.
+- [x] Pfade auf anderen Rechnern (`\\server\…`) werden nicht geprüft: Schon die Maus darüber würde Windows dort anmelden.
+- [x] Eigene Lösung statt der Link-Filter von JediTerm: Die überschreiben die Farben der Programme und folgen jedem Klick.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.

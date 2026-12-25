@@ -79,6 +79,7 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 - **Sticky scroll** in every tree and editor: the parents of the first row, or the first lines of the class, method and blocks
   at the top of the editor, stay there while scrolling; a click goes to one. *View › Appearance › Sticky Scroll* switches it for
   editors.
+- **Links in the terminal**: Ctrl+Click opens web addresses in the browser and files in the editor, at the line a compiler names.
 - **Terminals come back** after a restart: names, shells, folders, splits and the last 100 lines of output. The shells start anew.
   The output is kept as plain text in the user directory; *Restore Terminals* in the options switches that off.
 - **Git branch** at the left of the status bar of every window; a click switches to another one.
