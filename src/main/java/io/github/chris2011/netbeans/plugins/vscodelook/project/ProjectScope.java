@@ -96,6 +96,11 @@ public final class ProjectScope {
         return file != null && file.toPath().startsWith(dir.toPath());
     }
 
+    /** The editor area of this window, null when it is closed. Call on the EDT. */
+    public org.openide.windows.Mode editors() {
+        return org.openide.windows.WindowManager.getDefault().findMode(mode == null ? "editor" : mode);
+    }
+
     /** The project window itself; null for the main window. Call on the EDT. */
     public ActivityHost host() {
         for (ProjectFrame f : ProjectFrame.all()) {

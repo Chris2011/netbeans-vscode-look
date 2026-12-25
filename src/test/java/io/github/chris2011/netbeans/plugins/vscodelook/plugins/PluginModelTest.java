@@ -41,6 +41,16 @@ public class PluginModelTest {
         assertTrue(PluginModel.group(ALL, "nothing like this").installed.isEmpty());
     }
 
+    /** Swing's HTML view must not make objects or load images a catalog names. */
+    @Test
+    public void descriptions() {
+        assertEquals("a<br>b", PluginModel.safeHtml("a\nb"));
+        assertEquals("<p>x <b>y</b> &lt; 3</p>", PluginModel.safeHtml("<P style=\"background: url(http://x)\">x <b>y</b> < 3</P><!-- <b> -->"));
+        assertEquals("<a href=\"https://x.org/?a=1\">l</a><a>m</a>", PluginModel.safeHtml("<a title='t' href='https://x.org/?a=1'>l</a><a href=\"file:///c\">m</a>"));
+        assertEquals("t", PluginModel.safeHtml("<object classid=\"javax.swing.JButton\"><img src='http://x'>t</object><script>a<b</script>"));
+        assertEquals("&lt;object classid=x", PluginModel.safeHtml("<object classid=x"));
+    }
+
     @Test
     public void sorted() {
         PluginModel.Entry a = new PluginModel.Entry("a", "A", "", "", "1.0", null, false, null);

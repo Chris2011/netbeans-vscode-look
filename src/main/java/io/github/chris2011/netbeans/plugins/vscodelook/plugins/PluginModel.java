@@ -4,6 +4,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.openide.modules.SpecificationVersion;
 
 /** The rows of the Plugins view and how they are grouped and filtered (SPEC.md 2.5b), free of the autoupdate runtime. */
@@ -90,6 +93,28 @@ public final class PluginModel {
     /** 257196 as "257K". */
     static String shortCount(int n) {
         return n < 1000 ? String.valueOf(n) : n < 1_000_000 ? n / 1000 + "K" : n / 100_000 / 10.0 + "M";
+    }
+
+    private static final Pattern TAG = Pattern.compile("<(/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>|<");
+    private static final Pattern LINK = Pattern.compile("\\bhref\\s*=\\s*[\"']?(https?://[^\"'\\s<>]+)", Pattern.CASE_INSENSITIVE);
+    private static final Set<String> SAFE = Set.of("p", "br", "b", "strong", "i", "em", "u", "tt", "code", "kbd", "pre", "ul", "ol", "li", "dl", "dt",
+            "dd", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "blockquote", "table", "tr", "td", "th", "div", "span", "a");
+
+    /**
+     * A description from a catalog for Swing's HTML view: text, its format and links to the web. Without the rest,
+     * as Swing makes objects of the classes an "object" tag names and loads images from anywhere.
+     */
+    static String safeHtml(String html) {
+        String text = html.replaceAll("(?is)<!--.*?-->|<(script|style|title)\\b.*?</\\1\\s*>", "").trim();
+        if (text.indexOf('<') < 0) {
+            return text.replace("\n", "<br>");
+        }
+        return TAG.matcher(text).replaceAll(m -> {
+            String tag = m.group(2) == null ? "" : m.group(2).toLowerCase(Locale.ROOT);
+            Matcher link = LINK.matcher(m.group(3) == null ? "" : m.group(3));
+            return Matcher.quoteReplacement(m.group(2) == null ? "&lt;" : !SAFE.contains(tag) ? ""
+                    : "a".equals(tag) && m.group(1).isEmpty() && link.find() ? "<a href=\"" + link.group(1) + "\">" : "<" + m.group(1) + tag + ">");
+        });
     }
 
     static boolean newer(String candidate, String current) {
