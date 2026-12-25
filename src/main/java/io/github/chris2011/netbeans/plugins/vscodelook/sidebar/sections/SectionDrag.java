@@ -6,6 +6,7 @@ import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityTab;
 import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.SideBar;
+import io.github.chris2011.netbeans.plugins.vscodelook.theme.WorkspaceColors;
 
 import java.awt.Component;
 import java.awt.Graphics;
@@ -31,8 +32,8 @@ import javax.swing.Timer;
 
 /**
  * Dragging a section header (SPEC.md 2.3b): drop it higher or lower in its view, into another open view, or hover
- * over an activity bar icon to open that view and drop it there (dropping on the icon appends it). Between two icons
- * (on the edge of one) or below them it becomes a view of its own at that place.
+ * over an activity bar icon to open that view and drop it there (dropping on the icon, framed, appends it). Between two
+ * icons (on the edge of one, a line) or below them it becomes a view of its own at that place.
  * While dragging, a transparent drop layer lies over the main window as its glass pane, so trees with their own
  * drag and drop do not swallow the drop; the previous glass pane comes back when the drag ends.
  */
@@ -140,9 +141,12 @@ public final class SectionDrag {
                     return new Target(null, bar.top.getComponentCount(), null, bar);
                 }
                 int y = SwingUtilities.convertPoint(root, p, x).y;
-                int edge = into ? x.getHeight() / 4 : x.getHeight() / 2; // the icons touch each other
+                int edge = x.getHeight() / 6; // the icons touch each other: the gap between two is what no picture covers
                 if (y < edge || y >= x.getHeight() - edge) {
                     return new Target(null, y < edge ? slot : slot + 1, null, bar);
+                }
+                if (!into) { // a window of NetBeans takes no sections
+                    return null;
                 }
                 Target t = new Target(null, Integer.MAX_VALUE, view);
                 t.icon = x;
@@ -228,7 +232,7 @@ public final class SectionDrag {
     }
 
     /** The glass pane during a drag: finds the target, shows the insertion line, opens a view on icon hover. */
-    private static final class Layer extends JComponent {
+    static final class Layer extends JComponent {
         private final JRootPane root;
         private final String key;
         /** The locally ordered stack the section comes from, or null. */
@@ -236,6 +240,8 @@ public final class SectionDrag {
         /** The insertion line, or the icon the section goes into. */
         private Rectangle line;
         private boolean frame;
+        /** The mark is on the activity bar. */
+        private boolean onBar;
         private String hoverView;
         private final Timer hover;
 
@@ -257,9 +263,7 @@ public final class SectionDrag {
                         e.rejectDrag();
                         return;
                     }
-                    Target t = targetAt(root, e.getLocation(), local);
-                    show(t);
-                    if (t == null) {
+                    if (over(e.getLocation()) == null) {
                         e.rejectDrag();
                     } else {
                         e.acceptDrag(DnDConstants.ACTION_MOVE);
@@ -286,6 +290,13 @@ public final class SectionDrag {
             }, true));
         }
 
+        /** The mouse is here: marks where the section goes. */
+        Target over(Point p) {
+            Target t = targetAt(root, p, local);
+            show(t);
+            return t;
+        }
+
         private void show(Target t) {
             String view = t == null ? null : t.barView;
             if (view == null || !view.equals(hoverView)) {
@@ -297,6 +308,7 @@ public final class SectionDrag {
             }
             Rectangle next = null;
             frame = t != null && t.icon != null;
+            onBar = frame || t != null && t.newView;
             if (frame) {
                 next = SwingUtilities.convertRectangle(t.icon.getParent(), t.icon.getBounds(), this);
             } else if (t != null && t.newView) { // where its icon will be
@@ -323,7 +335,9 @@ public final class SectionDrag {
         @Override
         protected void paintComponent(Graphics g) {
             if (line != null) {
-                g.setColor(Colors.color("VSCodeLook.dropLine", "#0078D4", "#0069CC"));
+                g.setColor(onBar && WorkspaceColors.of(this) != null // blue may be the bar's own color
+                        ? Colors.color("ActivityBar.foreground", "#D7D7D7", "#202020")
+                        : Colors.color("VSCodeLook.dropLine", "#0078D4", "#0069CC"));
                 if (frame) {
                     g.drawRect(line.x + 3, line.y + 3, line.width - 7, line.height - 7);
                     g.drawRect(line.x + 4, line.y + 4, line.width - 9, line.height - 9);

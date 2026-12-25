@@ -120,8 +120,10 @@ Elemente
 ### 2.3b Abschnitte verschieben (wie VS Code Views)
 - [x] Kopfzeile eines Abschnitts per Drag & Drop **hoch oder runter** im Bereich ziehen; blaue Einfügelinie zeigt die Stelle.
 - [x] In einen **anderen Bereich** ziehen: über dem Icon in der Activity Bar kurz halten (600 ms) öffnet den Bereich,
-  dann an die gewünschte Stelle fallen lassen. Fallen lassen direkt auf dem Icon (Rahmen) hängt ihn dort ans Ende.
-- [x] **Zwischen zwei Icons**, vor das erste oder ans Ende (oberes oder unteres Viertel eines Icons, Einfügelinie): er wird dort
+  dann an die gewünschte Stelle fallen lassen. Fallen lassen direkt auf dem Icon (blauer Rahmen) hängt ihn dort ans Ende.
+  Icons von NetBeans-Fenstern (Debugging, Test Results) nehmen keine Abschnitte auf: dort kein Rahmen.
+- [x] **Zwischen zwei Icons**, vor das erste oder ans Ende (oberes oder unteres Sechstel eines Icons, blaue Einfügelinie; bei
+  farbiger Leiste sind Rahmen und Linie in der Farbe der Icons): er wird dort
   ein eigener Bereich. Ist er schon allein in einem, wandert dessen Icon. Ein Abschnitt allein behält seine Kopfzeile, sonst
   gäbe es nichts zum Ziehen; einklappen lässt er sich dann nicht. Die Reihenfolge steht nach Schlüssel in `itemOrder` (früher
   nach Icon, das sich mehrere teilen können).
