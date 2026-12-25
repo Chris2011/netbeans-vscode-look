@@ -252,6 +252,7 @@ public final class E2EScenario {
             step("terminal: split, rename, hide and show keep the shells", terminalSteps::terminalSplit);
             step("terminal: text cursor, cells on the panel color, icons in the tool bar", terminalSteps::terminalLook);
             step("terminal: open the repository in the integrated terminal, context actions registered", terminalSteps::terminalOpenIn);
+            step("quick editor: its option sets it up, and it gives a file to the running IDE", new QuickEditorSteps()::opensInTheRunningIde);
             step("terminal: Ctrl+Click opens web addresses and files, a hand shows it", new TerminalLinkSteps()::links);
             step("terminal: NetBeans' Open in Terminal uses ours in the main window", terminalSteps::netBeansAction);
             step("git: commands in the terminal are noticed", new GitSteps()::gitInTheTerminal);

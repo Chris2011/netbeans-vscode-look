@@ -1110,6 +1110,23 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   gehaltener Taste. Ohne Markierung bricht Strg+C ab wie immer.
 - [x] Eigene Lösung statt der Link-Filter von JediTerm: Die überschreiben die Farben der Programme und folgen jedem Klick.
 
+## 2zn. Runde: Schnell-Editor ohne IDE
+
+- [x] **Eigenes kleines Programm** (`quick.QuickEditor`, nur Swing, FlatLaf und Tree-sitter mit JNA): öffnet eine Datei in etwa
+  einer Sekunde, während NetBeans zu ist. Plugins laufen erst in der geladenen IDE, darum ein eigener Start.
+- [x] **Option „Quick Editor for Windows“** (Kategorie View, Vorgabe aus): `QuickEditorSetup` kopiert die nötigen Jars nach
+  `<userdir>/vscodelook-quick` (offene Jars hielten sonst den Updater auf) und trägt ihn mit `reg import` unter
+  `HKCU\Software\Classes` ein: „Öffnen mit“ je Dateityp und ein Eintrag im Kontextmenü jeder Datei. Kein Administrator nötig.
+  Option aus oder Plugin deinstalliert: beides ist wieder weg. Als Standard für einen Dateityp wählt ihn der Nutzer selbst.
+- [x] **Läuft NetBeans**, geht die Datei gleich dorthin (`--open`). Erkannt an der Sperre auf `<userdir>/lock`.
+- [x] **„Open in NetBeans“** startet die IDE mit Datei und Zeile. Das Fenster bleibt, bis die IDE da ist (`ready`).
+- [x] **Syntaxfarben** (`structure.SyntaxColors`) für alle Sprachen mit Grammatik aus einem Satz Regeln, in einem eigenen Thread.
+  Bis 2 MB, Zeilen bis 20.000 Zeichen.
+- [x] Speichern erhält Kodierung, BOM und Zeilenenden; Rückfrage, wenn ein anderes Programm die Datei geändert hat oder die
+  Kodierung ein Zeichen nicht kennt. Dateien mit Null-Zeichen sind nur lesbar.
+- [x] Aussehen wie die IDE: hell oder dunkel, `FlatLaf.properties`, Schrift der Editoren.
+- [ ] Nicht enthalten: Suchen, Zeilennummern, mehrere Dateien in einem Fenster, Linux und macOS.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.

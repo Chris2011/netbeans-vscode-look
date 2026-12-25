@@ -514,7 +514,8 @@ public class FormProbe extends javax.swing.JPanel {
                        "-J-Djava.io.tmpdir=${tmp}", // NetBeans' Git does not follow repositories in the temp folder
                        "-J-Dvscodelook.e2e=${result}", "-J-Dvscodelook.e2e.projects=${projects}",
                        "-J-Dvscodelook.e2e.secondStart=${run == 2}", "-J-Dvscodelook.e2e.lightStart=${run == 3}",
-                       "-J-Dvscodelook.e2e.nbm=${packageNbm.archiveFile.get().asFile}", "-J-Dvscodelook.e2e.only=${only}"]
+                       "-J-Dvscodelook.e2e.nbm=${packageNbm.archiveFile.get().asFile}", "-J-Dvscodelook.e2e.only=${only}",
+                       "-J-Dvscodelook.quick.classes=HKEY_CURRENT_USER\\Software\\VSCodeLookTest"] // not the user's "Open with"
             if (only.contains('perf')) { // profile next to the times (PerfSteps): jfr view hot-methods perf.jfr
                 cmd << "-J-XX:StartFlightRecording=settings=profile,dumponexit=true,filename=${new File(root, 'perf.jfr')}"
             }
