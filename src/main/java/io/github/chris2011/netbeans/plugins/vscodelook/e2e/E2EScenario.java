@@ -222,6 +222,7 @@ public final class E2EScenario {
             step("notifications: an exception in a project window stays in that window", new ToastSteps()::exceptionInProjectWindow);
             step("status bar: branch at the left of both windows, a click asks for another; terminals and changes open in their window",
                     new StatusSteps()::branchAndTerminal);
+            step("selected project: the branch and the build key follow it, in both kinds of windows", new SelectionSteps()::selectedProjectCounts);
             step("notifications: toasts at the bottom right, at most three, until closed", new ToastSteps()::toasts);
             step("notifications: an exception is a toast", new TabSteps()::exceptionToast);
             step("language mode: a Markdown file as HTML without reopening it", new LanguageSteps()::languageMode);
