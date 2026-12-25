@@ -205,9 +205,6 @@ public final class ProjectWindows {
         if (only && !others.isEmpty()) {
             OpenProjects.getDefault().close(others.toArray(new Project[0]));
             boolean mainClosed = in == ProjectScope.MAIN && others.contains(main);
-            if (mainClosed) {
-                OpenProjects.getDefault().setMainProject(projects[0]);
-            }
             offerRestore(in, others, added, mainClosed ? main : null);
         }
     }

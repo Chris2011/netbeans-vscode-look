@@ -178,7 +178,7 @@ public final class OpenProjectAction implements ActionListener {
 
     /**
      * Opens {@code project} in the window of {@code scope} (out of any other window), with {@code replace} instead of
-     * the projects there, which close (those of other windows stay); in the main window then as the main project.
+     * the projects there, which close (those of other windows stay).
      */
     static void into(ProjectScope scope, Project project, boolean replace) {
         java.util.List<Project> before = new java.util.ArrayList<>(java.util.Arrays.asList(scope.projects()));
@@ -186,9 +186,6 @@ public final class OpenProjectAction implements ActionListener {
         ProjectWindows.moveInto(scope, project);
         if (replace) {
             OpenProjects.getDefault().close(before.toArray(new Project[0]));
-            if (scope == ProjectScope.MAIN) {
-                OpenProjects.getDefault().setMainProject(project);
-            }
         }
     }
 
