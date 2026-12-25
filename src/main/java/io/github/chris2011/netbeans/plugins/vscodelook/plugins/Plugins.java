@@ -18,7 +18,7 @@ import org.netbeans.modules.autoupdate.ui.api.PluginManager;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 
-/** Reads plugins from the autoupdate API and runs install/update/enable/disable/uninstall (SPEC.md 2.5b). */
+/** Reads plugins from the autoupdate API and runs install/update/enable/disable/delete (SPEC.md 2.5b). */
 public final class Plugins {
 
     private Plugins() {
@@ -34,6 +34,9 @@ public final class Plugins {
 
     static List<PluginModel.Entry> entries(List<UpdateUnit> units) {
         List<PluginModel.Entry> rows = new ArrayList<>();
+        OperationContainer<OperationSupport> enable = OperationContainer.createForEnable();
+        OperationContainer<OperationSupport> disable = OperationContainer.createForDisable();
+        OperationContainer<OperationSupport> delete = OperationContainer.createForUninstall();
         for (UpdateUnit u : units) {
             UpdateElement installed = u.getInstalled();
             UpdateElement newest = u.getAvailableUpdates().isEmpty() ? null : u.getAvailableUpdates().get(0);
@@ -41,10 +44,16 @@ public final class Plugins {
             if (shown == null) {
                 continue;
             }
-            rows.add(new PluginModel.Entry(u.getCodeName(), shown.getDisplayName(), shown.getDescription(),
+            PluginModel.Entry row = new PluginModel.Entry(u.getCodeName(), shown.getDisplayName(), shown.getDescription(),
                     shown.getCategory(), installed == null ? null : installed.getSpecificationVersion(),
                     newest == null ? null : newest.getSpecificationVersion(),
-                    installed != null && installed.isEnabled(), u));
+                    installed != null && installed.isEnabled(), u);
+            row.pending = u.isPending();
+            if (installed != null && !row.pending) {
+                row.canSwitch = (row.enabled ? disable : enable).canBeAdded(u, installed);
+                row.canDelete = delete.canBeAdded(u, installed);
+            }
+            rows.add(row);
         }
         return rows;
     }
@@ -106,23 +115,33 @@ public final class Plugins {
         }
     }
 
-    public enum Direct { ENABLE, DISABLE, UNINSTALL }
+    public enum Direct { ENABLE, DISABLE, DELETE }
 
-    /** Enable, disable or uninstall right away; asks for a restart when NetBeans needs one. Not on the EDT. */
-    static void run(Direct op, UpdateUnit unit) throws OperationException {
+    /** What {@code op} changes: the plugin and the modules that cannot do without it (or it without them). Not on the EDT. */
+    static OperationContainer<OperationSupport> prepare(Direct op, UpdateUnit unit) {
         OperationContainer<OperationSupport> c = op == Direct.ENABLE ? OperationContainer.createForEnable()
                 : op == Direct.DISABLE ? OperationContainer.createForDisable() : OperationContainer.createForUninstall();
         UpdateElement installed = unit.getInstalled();
-        if (installed == null || !c.canBeAdded(unit, installed)) {
-            throw new IllegalStateException(op.name().toLowerCase() + " is not possible for " + unit.getCodeName());
+        if (installed == null || unit.isPending() || !c.canBeAdded(unit, installed)) {
+            throw new IllegalStateException("NetBeans does not allow it for " + unit.getCodeName());
         }
-        c.add(unit, installed);
+        for (UpdateElement needed : c.add(unit, installed).getRequiredElements()) {
+            UpdateUnit u = needed.getUpdateUnit();
+            if (!u.isPending() && c.canBeAdded(u, needed)) {
+                c.add(u, needed);
+            }
+        }
+        return c;
+    }
+
+    /** Runs what {@link #prepare} collected; asks for a restart when NetBeans needs one. Not on the EDT. */
+    static void run(Direct op, String name, OperationContainer<OperationSupport> c) throws OperationException {
         OperationSupport support = c.getSupport();
         OperationSupport.Restarter restarter = support.doOperation(null);
         if (restarter != null) {
-            support.doRestartLater(restarter);
-            ThemeInstaller.askForRestart("Restart NetBeans to finish: " + op.name().toLowerCase() + " "
-                    + installed.getDisplayName(), "Click to restart now.");
+            support.doRestartLater(restarter); // done by the restart, see PendingPlugins
+            ThemeInstaller.askForRestart("Restart NetBeans to finish: " + op.name().toLowerCase() + " " + name,
+                    "Click to restart now.");
         }
     }
 }

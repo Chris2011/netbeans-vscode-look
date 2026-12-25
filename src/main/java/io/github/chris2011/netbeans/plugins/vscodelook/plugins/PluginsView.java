@@ -3,6 +3,7 @@ package io.github.chris2011.netbeans.plugins.vscodelook.plugins;
 import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionLayout;
+import io.github.chris2011.netbeans.plugins.vscodelook.theme.ThemeInstaller;
 
 import java.awt.BorderLayout;
 import java.awt.Cursor;
@@ -27,6 +28,8 @@ import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
+import org.netbeans.api.autoupdate.OperationContainer;
+import org.netbeans.api.autoupdate.OperationSupport;
 import org.netbeans.api.autoupdate.UpdateUnit;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
@@ -38,7 +41,6 @@ import org.openide.windows.WindowManager;
 public final class PluginsView extends JPanel {
 
     private static final RequestProcessor RP = new RequestProcessor(PluginsView.class.getName(), 1);
-    static final int ACTION_WIDTH = 72;
     private static volatile int updateCount;
 
     private final Timer debounce = new Timer(200, e -> render());
@@ -223,8 +225,12 @@ public final class PluginsView extends JPanel {
         list.addMouseMotionListener(new MouseAdapter() {
             @Override
             public void mouseMoved(MouseEvent e) {
-                list.setCursor(Cursor.getPredefinedCursor(PluginCell.actionRow(list, e.getPoint()) < 0
+                JLabel action = PluginCell.actionAt(list, e.getPoint());
+                list.setCursor(Cursor.getPredefinedCursor(action == null || !action.isEnabled()
                         ? Cursor.DEFAULT_CURSOR : Cursor.HAND_CURSOR));
+                list.setToolTipText(action == null || action.isEnabled() ? null : "Delete".equals(action.getText())
+                        ? "Comes with NetBeans or is in a folder without write access: cannot be deleted"
+                        : "NetBeans needs this plugin");
             }
         });
         list.addMouseListener(new MouseAdapter() {
@@ -234,8 +240,12 @@ public final class PluginsView extends JPanel {
                 if (row < 0 || !SwingUtilities.isLeftMouseButton(e) || !list.getCellBounds(row, row).contains(e.getPoint())) {
                     return;
                 }
-                if (PluginCell.actionRow(list, e.getPoint()) >= 0 || e.getClickCount() == 2) {
-                    primary(model.get(row));
+                JLabel action = PluginCell.actionAt(list, e.getPoint());
+                if (action == null && e.getClickCount() == 2) {
+                    PluginModel.Entry plugin = model.get(row);
+                    act(!plugin.primaryAction().isEmpty() || plugin.enabled ? plugin.primaryAction() : plugin.switchAction(), plugin);
+                } else if (action != null && action.isEnabled() && e.getClickCount() == 1) {
+                    act(action.getText(), model.get(row));
                 }
             }
 
@@ -263,40 +273,45 @@ public final class PluginsView extends JPanel {
 
     private JPopupMenu menu(PluginModel.Entry e) {
         JPopupMenu menu = new JPopupMenu();
-        UpdateUnit unit = (UpdateUnit) e.unit;
-        if (!e.installed()) {
-            menu.add(item("Install", () -> Plugins.installOrUpdate(List.of(unit))));
-        } else {
-            if (e.hasUpdate()) {
-                menu.add(item("Update to " + e.availableVersion, () -> Plugins.installOrUpdate(List.of(unit))));
+        for (String action : List.of(e.primaryAction(), e.switchAction(), e.deleteAction())) {
+            if (!action.isEmpty()) {
+                JMenuItem item = item("Update".equals(action) ? "Update to " + e.availableVersion : action, () -> act(action, e));
+                item.setEnabled("Delete".equals(action) ? e.canDelete : !action.equals(e.switchAction()) || e.canSwitch);
+                menu.add(item);
             }
-            menu.add(e.enabled ? item("Disable", () -> direct(Plugins.Direct.DISABLE, e))
-                    : item("Enable", () -> direct(Plugins.Direct.ENABLE, e)));
-            menu.add(item("Uninstall", () -> direct(Plugins.Direct.UNINSTALL, e)));
         }
         return menu;
     }
 
-    private void primary(PluginModel.Entry e) {
-        UpdateUnit unit = (UpdateUnit) e.unit;
-        if (e.hasUpdate() || !e.installed()) {
-            Plugins.installOrUpdate(List.of(unit));
-            reload(false);
-        } else if (!e.enabled) {
-            direct(Plugins.Direct.ENABLE, e);
+    private void act(String action, PluginModel.Entry e) {
+        switch (action) {
+            case "Install", "Update" -> {
+                Plugins.installOrUpdate(List.of((UpdateUnit) e.unit));
+                reload(false);
+            }
+            case "Restart" -> ThemeInstaller.restart();
+            case "Enable", "Disable", "Delete" -> direct(Plugins.Direct.valueOf(action.toUpperCase(java.util.Locale.ROOT)), e);
+            default -> { }
         }
     }
 
     private void direct(Plugins.Direct op, PluginModel.Entry e) {
-        String verb = op.name().toLowerCase();
-        NotifyDescriptor.Confirmation ask = new NotifyDescriptor.Confirmation(
-                "Do you want to " + verb + " " + e.name + "?", "Plugins", NotifyDescriptor.OK_CANCEL_OPTION);
-        if (DialogDisplayer.getDefault().notify(ask) != NotifyDescriptor.OK_OPTION) {
-            return;
-        }
+        String verb = op.name().toLowerCase(java.util.Locale.ROOT);
         RP.post(() -> {
             try {
-                Plugins.run(op, (UpdateUnit) e.unit);
+                OperationContainer<OperationSupport> changes = Plugins.prepare(op, (UpdateUnit) e.unit);
+                List<String> others = changes.listAll().stream().filter(i -> i.getUpdateUnit() != e.unit)
+                        .map(i -> i.getUpdateElement().getDisplayName()).sorted().toList();
+                String text = "Do you want to " + verb + " " + e.name + "?";
+                if (!others.isEmpty()) {
+                    text += "\n\nThis also " + verb + "s:\n" + String.join("\n", others.subList(0, Math.min(10, others.size())))
+                            + (others.size() > 10 ? "\nand " + (others.size() - 10) + " more" : "");
+                }
+                if (DialogDisplayer.getDefault().notify(new NotifyDescriptor.Confirmation(text, "Plugins",
+                        NotifyDescriptor.OK_CANCEL_OPTION)) != NotifyDescriptor.OK_OPTION) {
+                    return;
+                }
+                Plugins.run(op, e.name, changes);
             } catch (Exception ex) {
                 DialogDisplayer.getDefault().notifyLater(new NotifyDescriptor.Message(
                         "Could not " + verb + " " + e.name + ": " + ex.getMessage(), NotifyDescriptor.ERROR_MESSAGE));

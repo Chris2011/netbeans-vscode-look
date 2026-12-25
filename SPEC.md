@@ -161,10 +161,10 @@ Elemente
 - [x] Suchfeld (filtert Name, Code-Name, Kategorie, Beschreibung). Buttons: Aktualisieren (lädt die Kataloge der Update Center neu)
   und „…“ mit **Install from File (.nbm)…** und **Open Plugins Dialog**.
 - [x] Abschnitte **Installed** (n), **Updates** (n, nur wenn vorhanden) und **Available** (n), einklappbar.
-  Pro Zeile: Name, Version, eine Zeile Beschreibung, rechts die Hauptaktion (Install, Update, Disabled).
-  Klick auf die Hauptaktion führt sie aus, Rechtsklick zeigt alle Aktionen (Install, Update, Enable, Disable, Uninstall).
+  Pro Zeile: Name, Version, eine Zeile Beschreibung, rechts die Aktionen: Install, Update oder Restart, bei installierten
+  darunter Disable/Enable und Delete (2zk). Rechtsklick zeigt dieselben Aktionen.
 - [~] Install und Update laufen über den Standard-Wizard von NetBeans (`PluginManager.openInstallWizard`: Lizenz,
-  Download, Neustart). Enable, Disable und Uninstall laufen direkt über `OperationSupport`, mit Rückfrage und
+  Download, Neustart). Enable, Disable und Delete laufen direkt über `OperationSupport`, mit Rückfrage und
   „Neustart nötig“, falls NetBeans ihn verlangt.
 - [x] **Lokal installieren**: `.nbm`-Dateien wählen → `UpdateUnitProviderFactory.create(name, File...)` → Wizard.
 - [~] Badge am Plugins-Icon zeigt die Anzahl der verfügbaren Updates.
@@ -1065,6 +1065,18 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 - [x] **Der leere Editor lässt sich nicht schließen** (`PROP_CLOSING_DISABLED`); Close im leeren Fenster schloss sonst das Fenster.
 - [x] **Muss NetBeans das Fenster neu bauen** (der letzte Tab wird herausgezogen, „Dock Window“), kommt es wieder, mit
   seiner Farbe. NetBeans meldet dabei nichts; vorher blieb es weg, bis irgendwo ein Tab schloss.
+
+## 2zk. Runde: Plugins deaktivieren und löschen
+
+- [x] **Disable/Enable und Delete hinter jedem installierten Plugin** (`PluginCell`). Was NetBeans nicht erlaubt, ist
+  ausgegraut und sagt im Tooltip warum: Mitgeliefertes ohne Schreibrecht im Programmordner lässt sich nicht löschen.
+- [x] **Ein Neustart führt es aus** (`PendingPlugins`). NetBeans legt solche Änderungen mit einer Marke „später“ ab
+  (`update/deactivate/deactivate_later.txt`, bei Installationen `update/download/install_later.xml`). Sein Launcher übergeht
+  sie, wenn die IDE sich selbst neu startet; sie kamen erst nach Beenden und neuem Start. Beim Beenden für einen Neustart
+  (`var/restart`, von `LifecycleManager.markForRestart`) entfernt das Plugin die Marken, egal wer den Neustart auslöst.
+- [x] **Bis dahin steht „Restart“ in der Zeile**; ein Klick startet neu.
+- [x] **Abhängige Module gehen mit**, wie im Dialog von NetBeans; die Rückfrage nennt sie vorher.
+- [x] IDE-E2E mit echtem Neustart, nur einzeln: `-Pe2eOnly="plugins: a disabled and a deleted one stay so after a restart"`.
 
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 

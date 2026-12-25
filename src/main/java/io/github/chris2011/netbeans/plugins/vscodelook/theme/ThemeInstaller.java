@@ -167,9 +167,11 @@ public final class ThemeInstaller {
     }
 
     public static void askForRestart(String title, String details) {
-        NotificationDisplayer.getDefault().notify(title, ActivityIcons.get("settings", 16), details, e -> {
-            LifecycleManager.getDefault().markForRestart();
-            LifecycleManager.getDefault().exit();
-        });
+        NotificationDisplayer.getDefault().notify(title, ActivityIcons.get("settings", 16), details, e -> restart());
+    }
+
+    public static void restart() {
+        LifecycleManager.getDefault().markForRestart();
+        LifecycleManager.getDefault().exit();
     }
 }

@@ -4,11 +4,13 @@ import io.github.chris2011.netbeans.plugins.vscodelook.common.Colors;
 import io.github.chris2011.netbeans.plugins.vscodelook.search.SearchView;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Dimension;
+import java.awt.Point;
+import java.awt.Rectangle;
+import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.ListCellRenderer;
 
-/** One plugin in the Plugins view (Matisse form): name and version, description, the main action on the right. */
+/** One plugin in the Plugins view (Matisse form): name and version, description, its actions on the right. */
 public final class PluginCell extends javax.swing.JPanel implements ListCellRenderer<PluginModel.Entry> {
 
     /** How much is left of the text colors of a disabled plugin. */
@@ -16,8 +18,6 @@ public final class PluginCell extends javax.swing.JPanel implements ListCellRend
 
     public PluginCell() {
         initComponents();
-        actionLabel.setPreferredSize(new Dimension(PluginsView.ACTION_WIDTH, actionLabel.getPreferredSize().height));
-        actionLabel.setHorizontalAlignment(javax.swing.SwingConstants.RIGHT);
     }
 
     @Override
@@ -33,18 +33,37 @@ public final class PluginCell extends javax.swing.JPanel implements ListCellRend
         nameLabel.clear(null).add(e.name, null, true).add("  " + version, muted, false);
         descriptionLabel.setForeground(muted);
         descriptionLabel.setText(e.summary);
-        actionLabel.setForeground(Colors.color("Component.linkColor", "#4DAAFC", "#0069CC"));
+        Color link = Colors.color("Component.linkColor", "#4DAAFC", "#0069CC");
+        for (JLabel l : new JLabel[] {actionLabel, switchLabel, deleteLabel}) {
+            l.setForeground(link);
+        }
         actionLabel.setText(e.primaryAction());
+        switchLabel.setText(e.switchAction());
+        switchLabel.setEnabled(e.canSwitch);
+        deleteLabel.setText(e.deleteAction());
+        deleteLabel.setEnabled(e.canDelete);
         return this;
     }
 
-    /** The row whose action ("Update", "Install", "Disabled") is at {@code p}, or -1. */
-    static int actionRow(JList<PluginModel.Entry> list, java.awt.Point p) {
+    /** The action ("Update", "Disable", "Delete" ...) at {@code p}, disabled when it is not possible; null beside them. */
+    public static JLabel actionAt(JList<PluginModel.Entry> list, Point p) {
         int row = list.locationToIndex(p);
-        if (row < 0 || !list.getCellBounds(row, row).contains(p) || p.x <= list.getWidth() - PluginsView.ACTION_WIDTH) {
-            return -1;
+        Rectangle r = row < 0 ? null : list.getCellBounds(row, row);
+        if (r == null || !r.contains(p)) {
+            return null;
         }
-        return list.getModel().getElementAt(row).primaryAction().isEmpty() ? -1 : row;
+        PluginCell cell = (PluginCell) list.getCellRenderer().getListCellRendererComponent(list,
+                list.getModel().getElementAt(row), row, false, false);
+        cell.setBounds(r);
+        cell.doLayout();
+        for (JLabel l : new JLabel[] {cell.actionLabel, cell.switchLabel, cell.deleteLabel}) {
+            Rectangle at = l.getBounds();
+            at.grow(4, 2);
+            if (!l.getText().isEmpty() && at.contains(p.x - r.x, p.y - r.y)) {
+                return l;
+            }
+        }
+        return null;
     }
 
     /** This method is called from within the constructor to initialize the form.
@@ -58,6 +77,8 @@ public final class PluginCell extends javax.swing.JPanel implements ListCellRend
         nameLabel = new io.github.chris2011.netbeans.plugins.vscodelook.common.StyledText();
         descriptionLabel = new javax.swing.JLabel();
         actionLabel = new javax.swing.JLabel();
+        switchLabel = new javax.swing.JLabel();
+        deleteLabel = new javax.swing.JLabel();
 
         setLayout(new java.awt.GridBagLayout());
 
@@ -84,15 +105,33 @@ public final class PluginCell extends javax.swing.JPanel implements ListCellRend
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 1;
         gridBagConstraints.gridy = 0;
-        gridBagConstraints.gridheight = 2;
+        gridBagConstraints.gridwidth = 2;
         gridBagConstraints.anchor = 13;
-        gridBagConstraints.insets = new java.awt.Insets(0, 6, 0, 6);
+        gridBagConstraints.insets = new java.awt.Insets(3, 6, 0, 6);
         add(actionLabel, gridBagConstraints);
+
+        switchLabel.setText("Disable");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.anchor = 13;
+        gridBagConstraints.insets = new java.awt.Insets(0, 6, 3, 6);
+        add(switchLabel, gridBagConstraints);
+
+        deleteLabel.setText("Delete");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.anchor = 13;
+        gridBagConstraints.insets = new java.awt.Insets(0, 6, 3, 6);
+        add(deleteLabel, gridBagConstraints);
     }// </editor-fold>//GEN-END:initComponents
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     io.github.chris2011.netbeans.plugins.vscodelook.common.StyledText nameLabel;
     javax.swing.JLabel descriptionLabel;
     javax.swing.JLabel actionLabel;
+    javax.swing.JLabel switchLabel;
+    javax.swing.JLabel deleteLabel;
     // End of variables declaration//GEN-END:variables
 }

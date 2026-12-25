@@ -22,6 +22,11 @@ public final class PluginModel {
         final boolean enabled;
         /** The autoupdate unit behind it; null in tests. */
         final Object unit;
+        /** NetBeans lets it be disabled or enabled; deleted. */
+        boolean canSwitch = true;
+        boolean canDelete = true;
+        /** Already changed, the restart is still to come. */
+        boolean pending;
 
         Entry(String codeName, String name, String description, String category, String installedVersion,
                 String availableVersion, boolean enabled, Object unit) {
@@ -48,13 +53,21 @@ public final class PluginModel {
 
         /** Label of the main action on the right of the row. */
         String primaryAction() {
+            if (pending) {
+                return "Restart";
+            }
             if (hasUpdate()) {
                 return "Update";
             }
-            if (!installed()) {
-                return "Install";
-            }
-            return enabled ? "" : "Disabled";
+            return installed() ? "" : "Install";
+        }
+
+        String switchAction() {
+            return !installed() || pending ? "" : enabled ? "Disable" : "Enable";
+        }
+
+        String deleteAction() {
+            return !installed() || pending ? "" : "Delete";
         }
     }
 

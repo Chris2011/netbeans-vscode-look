@@ -45,8 +45,12 @@ public class PluginModelTest {
     public void primaryActionAndVersions() {
         assertEquals("Update", ALL.get(0).primaryAction());
         assertEquals("", ALL.get(1).primaryAction());
-        assertEquals("Disabled", ALL.get(2).primaryAction());
+        assertEquals("", ALL.get(2).primaryAction());
         assertEquals("Install", ALL.get(3).primaryAction());
+        assertEquals("Disable", ALL.get(0).switchAction());
+        assertEquals("Enable", ALL.get(2).switchAction());
+        assertEquals("Delete", ALL.get(2).deleteAction());
+        assertEquals("", ALL.get(3).switchAction() + ALL.get(3).deleteAction());
         assertTrue(PluginModel.newer("1.10", "1.9"));
         assertFalse(PluginModel.newer("1.0", "1.0"));
         assertFalse("broken versions are no update", PluginModel.newer("x", "1.0"));
