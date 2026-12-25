@@ -49,7 +49,7 @@ public final class GroupsMenu extends AbstractAction implements ContextAwareActi
         Set<File> out = new LinkedHashSet<>();
         for (Node n : context.lookupAll(Node.class)) {
             Project p = n.getLookup().lookup(Project.class);
-            File d = n instanceof GroupNodes.ClosedNode ? ((GroupNodes.ClosedNode) n).dir : p == null ? null : GroupNodes.dir(p);
+            File d = n instanceof GroupNodes.ProjectNode ? ((GroupNodes.ProjectNode) n).dir : p == null ? null : GroupNodes.dir(p);
             if (d != null) {
                 out.add(d);
             }

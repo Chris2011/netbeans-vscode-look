@@ -1048,6 +1048,14 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   nicht, wird kein anderes gebaut. Ein von Hand gesetztes Hauptprojekt („Set as Main Project“) hat im Hauptfenster weiter
   Vorrang, wie in NetBeans.
 
+## 2zi. Runde: Leichte Projektgruppen, Bäume springen nicht
+
+- [x] **Projekte in Projektgruppen** sind nur Name und Icon, nicht aufklappbar; vom Inhalt wird nichts geladen. Geschlossene
+  Projekte werden dafür nicht geladen, ihr Icon kommt aus der Projekterkennung. Das Menü eines offenen Projekts bleibt das
+  des Abschnitts Projects.
+- [x] **Ein Zweig geht dort auf, wo er steht**, in jedem Baum, auch in denen von NetBeans, das ihn sonst nach oben scrollt.
+  Unabhängig von der Option „Sticky Scroll in Trees“; feste Zeilen gibt es nur durch Scrollen.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.

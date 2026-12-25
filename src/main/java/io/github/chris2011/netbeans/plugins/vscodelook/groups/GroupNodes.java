@@ -23,25 +23,31 @@ import java.util.prefs.PreferenceChangeEvent;
 import java.util.prefs.PreferenceChangeListener;
 import java.util.stream.Collectors;
 import javax.swing.Action;
+import javax.swing.Icon;
 import javax.swing.SwingUtilities;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import org.netbeans.api.project.Project;
+import org.netbeans.api.project.ProjectInformation;
+import org.netbeans.api.project.ProjectManager;
+import org.netbeans.api.project.ProjectUtils;
 import org.netbeans.api.project.ui.OpenProjects;
+import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.nodes.AbstractNode;
 import org.openide.nodes.ChildFactory;
 import org.openide.nodes.Children;
 import org.openide.nodes.Node;
 import org.openide.util.ImageUtilities;
+import org.openide.util.Lookup;
 import org.openide.util.WeakListeners;
 import org.openide.util.lookup.Lookups;
 import org.openide.xml.XMLUtil;
 
 /**
- * The section "Project Groups" of the Explorer: every group with its projects, open ones as in the section Projects, closed
- * ones dim (a double click opens one), and last the workspace: all open projects of the window, in a group or not. It is
- * always there and cannot be deleted.
+ * The section "Project Groups" of the Explorer: every group with its projects, closed ones dim (a double click opens one),
+ * and last the workspace: all open projects of the window, in a group or not. It is always there and cannot be deleted. A
+ * project is only its name and icon here: nothing in it is loaded, and a closed project is not loaded at all.
  */
 public final class GroupNodes {
 
@@ -203,10 +209,20 @@ public final class GroupNodes {
     private static final class Item {
         final File dir;
         final Project open;
+        final Icon icon;
 
         Item(File dir, Project open) {
             this.dir = dir;
             this.open = open;
+            this.icon = open != null ? ProjectUtils.getInformation(open).getIcon() : closedIcon(dir);
+        }
+
+        /** Of the kind of project, without loading it. */
+        private static Icon closedIcon(File dir) {
+            FileObject fo = FileUtil.toFileObject(dir);
+            ProjectManager.Result kind = fo == null || !fo.isFolder() ? null : ProjectManager.getDefault().isProject2(fo);
+            return kind != null && kind.getIcon() != null ? kind.getIcon()
+                    : io.github.chris2011.netbeans.plugins.vscodelook.common.ActivityIcons.text("projects", 16);
         }
 
         @Override
@@ -246,31 +262,49 @@ public final class GroupNodes {
 
         @Override
         protected Node createNodeForKey(Item i) {
-            return i.open != null ? ExplorerViews.projectNode(i.open) : new ClosedNode(i.dir, scope);
+            return new ProjectNode(i, scope);
         }
     }
 
-    /** A project of a group that is not open. */
-    static final class ClosedNode extends AbstractNode {
+    /** A project of a group, without anything below it. */
+    static final class ProjectNode extends AbstractNode {
         final File dir;
+        /** Null while it is closed. */
+        private final Project open;
+        private final Icon icon;
         private final ProjectScope scope;
+        /** Held here, the project knows it weakly. */
+        private final PropertyChangeListener renamed = e -> name();
 
-        ClosedNode(File dir, ProjectScope scope) {
-            super(Children.LEAF);
-            this.dir = dir;
+        private ProjectNode(Item item, ProjectScope scope) {
+            super(Children.LEAF, item.open == null ? Lookup.EMPTY : Lookups.singleton(item.open));
+            this.dir = item.dir;
+            this.open = item.open;
+            this.icon = item.icon;
             this.scope = scope;
             setName(dir.getPath());
-            setDisplayName(dir.getName());
-            setShortDescription(dir.getPath() + " (closed)");
+            setShortDescription(dir.getPath() + (open == null ? " (closed)" : ""));
+            if (open != null) {
+                ProjectInformation info = ProjectUtils.getInformation(open);
+                info.addPropertyChangeListener(WeakListeners.propertyChange(renamed, info));
+            }
+            name();
+        }
+
+        private void name() {
+            setDisplayName(open == null ? dir.getName() : ProjectUtils.getInformation(open).getDisplayName());
         }
 
         @Override
         public Image getIcon(int type) {
-            return ImageUtilities.icon2Image(io.github.chris2011.netbeans.plugins.vscodelook.common.ActivityIcons.text("projects", 16));
+            return ImageUtilities.icon2Image(icon);
         }
 
         @Override
         public String getHtmlDisplayName() {
+            if (open != null) {
+                return null;
+            }
             try {
                 return "<font color='" + Colors.hex("VSCodeLook.descriptionForeground", "#9D9D9D", "#606060") + "'>"
                         + XMLUtil.toElementContent(getDisplayName()) + "</font>";
@@ -281,12 +315,15 @@ public final class GroupNodes {
 
         @Override
         public Action getPreferredAction() {
-            return HeaderActions.action("Open Project", null, () -> ProjectWindows.openAll(scope, List.of(dir), false));
+            return open != null ? null
+                    : HeaderActions.action("Open Project", null, () -> ProjectWindows.openAll(scope, List.of(dir), false));
         }
 
+        /** Of an open project those of the section Projects, asked for when the menu opens. */
         @Override
         public Action[] getActions(boolean context) {
-            return new Action[] {getPreferredAction(), GroupsMenu.INSTANCE};
+            return open != null ? ExplorerViews.projectNode(open).getActions(context)
+                    : new Action[] {getPreferredAction(), GroupsMenu.INSTANCE};
         }
     }
 }

@@ -54,6 +54,7 @@ final class GroupSteps extends E2ESupport {
             out.append(g.getDisplayName().replaceAll("  \\d+$", "")).append(':');
             for (Node p : g.getChildren().getNodes(true)) {
                 Project open = p.getLookup().lookup(Project.class);
+                out.append(p.isLeaf() ? "" : " can be opened:");
                 out.append(' ').append(open != null ? open.getProjectDirectory().getNameExt() : "(" + p.getDisplayName() + ")");
             }
             out.append("; ");
@@ -181,6 +182,14 @@ final class GroupSteps extends E2ESupport {
                 bad.append("the workspace, and only it, cannot be deleted | ");
             }
             check(bad, "two groups", "All of it: a b; Both: a; Workspace: a b; ", shown("All of it: a b; Both: a; Workspace: a b; "));
+            onEdt(() -> {
+                javax.swing.JTree t = find(tree("explorer.groups"), javax.swing.JTree.class);
+                for (int r = 0; r < t.getRowCount(); r++) {
+                    t.expandRow(r);
+                }
+                return null;
+            });
+            Thread.sleep(500);
             snapshotRaw("groups-section.png");
             onEdt(() -> {
                 ProjectGroups.delete("All of it");
