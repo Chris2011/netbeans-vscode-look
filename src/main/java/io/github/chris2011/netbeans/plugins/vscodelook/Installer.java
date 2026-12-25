@@ -52,6 +52,7 @@ public final class Installer extends ModuleInstall {
             setUp("UI ready", false);
             WindowManager.getDefault().removeWindowSystemListener(EARLY);
             step("terminals", TerminalStore::restoreMain, new StringBuilder());
+            step("quick editor", io.github.chris2011.netbeans.plugins.vscodelook.quick.QuickEditorSetup::install, new StringBuilder());
             // build the palette indexes in the background, so the first Ctrl+P / Shift Shift is fast
             org.openide.util.RequestProcessor.getDefault().post(() -> {
                 CommandIndex.warmUp();
@@ -170,6 +171,7 @@ public final class Installer extends ModuleInstall {
             SideBarWindows.restoreModes();
             NbWindows.restore();
         });
+        io.github.chris2011.netbeans.plugins.vscodelook.quick.QuickEditorSetup.uninstall();
         ThemeInstaller.restoreOriginal();
     }
 }
