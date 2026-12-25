@@ -4,8 +4,8 @@ import org.openide.windows.TopComponent;
 
 /**
  * Keeps a project window open while no file is: NetBeans removes a window without tabs. Not seen itself, the window
- * shows {@link EditorBackground} then ({@link ProjectLayout}); it goes when a file opens and comes back when the last
- * closes.
+ * shows {@link EditorBackground} then ({@link ProjectLayout}); it goes when a file opens and comes back just before the
+ * last one closes.
  */
 final class EmptyEditor extends TopComponent {
 
@@ -16,6 +16,7 @@ final class EmptyEditor extends TopComponent {
         this.mode = mode;
         setName(title);
         putClientProperty(PROP_MAXIMIZATION_DISABLED, Boolean.TRUE);
+        putClientProperty(PROP_CLOSING_DISABLED, Boolean.TRUE); // Close and Close All would take the window along
     }
 
     @Override

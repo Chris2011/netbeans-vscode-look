@@ -142,6 +142,8 @@ final class ProjectFrame implements ActivityHost {
             FRAMES.remove(w);
         } else if (layout == null) {
             io.github.chris2011.netbeans.plugins.vscodelook.terminal.TerminalStore.attach(mode.getName(), frame.layout.terminal);
+        } else {
+            ProjectScope.changed(); // the window made again gets its color, too
         }
     }
 
@@ -233,8 +235,10 @@ final class ProjectFrame implements ActivityHost {
 
             @Override
             public void windowClosed(java.awt.event.WindowEvent e) {
-                if (closing) { // else the last file closed: NetBeans shows the window again for the empty editor
+                if (closing) {
                     dispose();
+                } else { // its last tab was dragged out: NetBeans shows the window again for the empty editor
+                    SwingUtilities.invokeLater(ProjectWindows::updateEmptyEditors);
                 }
             }
         });

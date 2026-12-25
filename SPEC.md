@@ -1056,6 +1056,16 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 - [x] **Ein Zweig geht dort auf, wo er steht**, in jedem Baum, auch in denen von NetBeans, das ihn sonst nach oben scrollt.
   Unabhängig von der Option „Sticky Scroll in Trees“; feste Zeilen gibt es nur durch Scrollen.
 
+## 2zj. Runde: Ein Projekt-Fenster bleibt ohne Dateien
+
+- [x] **Dasselbe Fenster, dieselbe Farbe**, wenn die letzte Datei schließt, einzeln oder mit „Close All Documents“. NetBeans
+  entsorgt ein Fenster zusammen mit seinem letzten Tab und meldet das erst danach; das Plugin öffnete ein neues, ohne Farbe.
+  Jetzt öffnet der leere Editor unmittelbar vor dem Schließen: NetBeans nimmt dem Tab dann seine Marke `inCloseAll` ab, und
+  die einzige Datei eines Fensters trägt sie (`ProjectWindows.markLast`).
+- [x] **Der leere Editor lässt sich nicht schließen** (`PROP_CLOSING_DISABLED`); Close im leeren Fenster schloss sonst das Fenster.
+- [x] **Muss NetBeans das Fenster neu bauen** (der letzte Tab wird herausgezogen, „Dock Window“), kommt es wieder, mit
+  seiner Farbe. NetBeans meldet dabei nichts; vorher blieb es weg, bis irgendwo ein Tab schloss.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.

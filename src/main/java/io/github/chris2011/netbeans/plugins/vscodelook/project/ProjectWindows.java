@@ -288,7 +288,7 @@ public final class ProjectWindows {
         boolean files = Arrays.stream(open).anyMatch(tc -> !(tc instanceof EmptyEditor));
         for (TopComponent tc : open) {
             if (tc instanceof EmptyEditor && files) {
-                tc.putClientProperty("inCloseAll", Boolean.TRUE); // NetBeans' mark: else it activates a tab of the main window
+                tc.putClientProperty(IN_CLOSE_ALL, Boolean.TRUE); // else NetBeans activates a tab of the main window
                 tc.close();
             }
         }
@@ -298,6 +298,58 @@ public final class ProjectWindows {
         }
         if (frame != null) {
             frame.layout.showFiles(files);
+        }
+    }
+
+    /** NetBeans' mark of a tab it closes with others; it takes the mark off right before it closes the tab. */
+    private static final String IN_CLOSE_ALL = "inCloseAll";
+    /** The files that are the only one in their window, with that mark. EDT only. */
+    private static final Set<TopComponent> LAST = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    private static final PropertyChangeListener CLOSING = e -> {
+        TopComponent tc = (TopComponent) e.getSource();
+        if (e.getNewValue() == null && LAST.contains(tc)) {
+            unmark(tc);
+            keepOpen(WindowManager.getDefault().findMode(tc));
+        }
+    };
+
+    /** NetBeans disposes a window with its last tab before it tells anybody: the last file is watched for its closing. */
+    private static void markLast() {
+        Set<TopComponent> last = new HashSet<>();
+        for (String name : WINDOWS.keySet()) {
+            Mode mode = WindowManager.getDefault().findMode(name);
+            TopComponent[] open = mode == null ? new TopComponent[0] : WindowManager.getDefault().getOpenedTopComponents(mode);
+            if (open.length == 1 && !(open[0] instanceof EmptyEditor)) {
+                last.add(open[0]);
+            }
+        }
+        for (TopComponent tc : new ArrayList<>(LAST)) {
+            if (!last.contains(tc)) {
+                unmark(tc);
+                tc.putClientProperty(IN_CLOSE_ALL, null);
+            }
+        }
+        for (TopComponent tc : last) {
+            if (LAST.add(tc)) {
+                tc.putClientProperty(IN_CLOSE_ALL, Boolean.TRUE);
+                tc.addPropertyChangeListener(IN_CLOSE_ALL, CLOSING);
+            }
+        }
+    }
+
+    private static void unmark(TopComponent tc) {
+        LAST.remove(tc);
+        tc.removePropertyChangeListener(IN_CLOSE_ALL, CLOSING);
+    }
+
+    /** The only file of a window is about to leave it: the empty editor first, so that the window stays. */
+    private static void keepOpen(Mode mode) {
+        if (mode == null || !WINDOWS.containsKey(mode.getName())) {
+            return;
+        }
+        ProjectFrame frame = ProjectFrame.ofMode(mode);
+        if (frame != null && !frame.closing && WindowManager.getDefault().getOpenedTopComponents(mode).length == 1) {
+            emptyEditor(mode).open();
         }
     }
 
@@ -416,6 +468,7 @@ public final class ProjectWindows {
         if (target == null || target == now) {
             return false;
         }
+        keepOpen(now);
         target.dockInto(tc);
         tc.open();
         return true;
@@ -587,18 +640,22 @@ public final class ProjectWindows {
 
     private static final PropertyChangeListener CLOSED = e -> {
         if (TopComponent.Registry.PROP_TC_CLOSED.equals(e.getPropertyName())) {
-            SwingUtilities.invokeLater(() -> {
-                for (String name : new ArrayList<>(WINDOWS.keySet())) {
-                    Mode mode = WindowManager.getDefault().findMode(name);
-                    if (mode != null) {
-                        updateEmptyEditor(mode);
-                    } else {
-                        reopen(name);
-                    }
-                }
-            });
+            markLast(); // at once: the next one may close right after
+            SwingUtilities.invokeLater(ProjectWindows::updateEmptyEditors);
         }
     };
+
+    /** Every window without a file shows the empty editor, also one that went with its last tab. */
+    static void updateEmptyEditors() {
+        for (String name : new ArrayList<>(WINDOWS.keySet())) {
+            Mode mode = WindowManager.getDefault().findMode(name);
+            if (mode != null) {
+                updateEmptyEditor(mode);
+            } else {
+                reopen(name);
+            }
+        }
+    }
 
     /** The window went although nobody closed it: again, where it was. */
     private static void reopen(String name) {
@@ -641,6 +698,7 @@ public final class ProjectWindows {
                     }
                     ProjectFrame.decorate(tc, mode); // windows restored at startup get their frame parts
                 }
+                markLast();
             });
         }
     };

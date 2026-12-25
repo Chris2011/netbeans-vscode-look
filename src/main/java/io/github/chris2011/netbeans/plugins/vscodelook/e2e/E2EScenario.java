@@ -161,6 +161,7 @@ public final class E2EScenario {
             step("open project: NetBeans' own actions are replaced", lifecycleSteps::openActionsReplaced);
             step("open project: asks this window, add or new window", lifecycleSteps::asksWhereToOpen);
             step("open project in a new window of the same instance: own window, its documents go there", lifecycleSteps::openInProjectWindow);
+            step("project window: stays with its color when its files close", new WindowStaysSteps()::stays);
             step("open project: added to this window", lifecycleSteps::addToThisWindow);
             step("new window (Ctrl+Shift+Alt+N): empty editor as in the main window, projects open there", lifecycleSteps::newEmptyWindow);
             step("window commands: Ctrl+1, 2, 3, 5, 7 open our sections with room", sideBarSteps::windowShortcuts);
