@@ -596,11 +596,16 @@ public final class SearchView extends JPanel {
     }
 
     public static void open(FileObject file, TextSearch.Match match) {
+        open(file, match.line, match.column);
+    }
+
+    /** Opens a file at a line (from 1) and column (from 0). */
+    public static void open(FileObject file, int line, int column) {
         try {
             LineCookie lines = DataObject.find(file).getLookup().lookup(LineCookie.class);
             if (lines != null) {
-                lines.getLineSet().getOriginal(match.line - 1)
-                        .show(Line.ShowOpenType.OPEN, Line.ShowVisibilityType.FOCUS, match.column);
+                lines.getLineSet().getOriginal(line - 1)
+                        .show(Line.ShowOpenType.OPEN, Line.ShowVisibilityType.FOCUS, column);
             }
         } catch (IOException | IndexOutOfBoundsException ex) {
             // file gone or changed since the search: nothing to show
