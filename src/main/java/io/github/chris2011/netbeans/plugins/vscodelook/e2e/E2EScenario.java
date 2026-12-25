@@ -261,6 +261,13 @@ public final class E2EScenario {
             if (System.getProperty(PROP + ".only", "").contains("perf")) {
                 step("perf: times of everyday actions", new PerfSteps()::run);
             }
+            if (System.getProperty(PROP + ".only", "").contains("after a restart")) {
+                PluginRestartSteps plugins = new PluginRestartSteps();
+                step("plugins: a disabled and a deleted one stay so after a restart", plugins::stay);
+                if (plugins.restarting) {
+                    return;
+                }
+            }
         }
         write("DONE");
         LifecycleManager.getDefault().exit();

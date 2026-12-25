@@ -528,6 +528,11 @@ public class FormProbe extends javax.swing.JPanel {
                 proc.destroyForcibly()
                 failures << "start ${run}: timeout"
             }
+            if (only.contains('after a restart')) { // the IDE started itself again, in a process of its own
+                for (int i = 0; i < 300 && !(result.exists() && result.readLines().contains('DONE')); i++) {
+                    sleep(1000)
+                }
+            }
             def lines = result.exists() ? result.readLines() : []
             lines.each { println "  ${it}" }
             if (!lines.contains('DONE')) {
