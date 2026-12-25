@@ -53,10 +53,13 @@ public final class NodeTree extends JPanel implements ExplorerManager.Provider, 
                 activate();
             }
         });
-        view.addFocusListener(new FocusAdapter() {
+        // the tree itself has the focus, not the scroll pane; a click selects before the focus comes
+        view.getViewport().getView().addFocusListener(new FocusAdapter() {
             @Override
             public void focusGained(FocusEvent e) {
-                activate();
+                if (manager.getSelectedNodes().length > 0) {
+                    activate();
+                }
             }
         });
     }
@@ -108,6 +111,15 @@ public final class NodeTree extends JPanel implements ExplorerManager.Provider, 
                 SideBar.activate(manager.getSelectedNodes());
             }
         }
+    }
+
+    /** In a project window Build, Run, ... take the project selected here, not the one of the open file. */
+    @Override
+    protected boolean processKeyBinding(javax.swing.KeyStroke key, java.awt.event.KeyEvent e, int condition, boolean pressed) {
+        return super.processKeyBinding(key, e, condition, pressed)
+                || pressed && condition == WHEN_ANCESTOR_OF_FOCUSED_COMPONENT
+                && io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope.of(this).host() != null
+                && io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectCommands.perform(key, manager.getSelectedNodes());
     }
 
     private boolean hasFocusInside() {

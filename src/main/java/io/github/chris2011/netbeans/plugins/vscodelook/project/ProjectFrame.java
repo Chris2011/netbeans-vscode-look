@@ -158,7 +158,7 @@ final class ProjectFrame implements ActivityHost {
         io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings.prefs().addPreferenceChangeListener(burgerOption);
         rpc.getRootPane().setJMenuBar(menuBar);
         rpc.getRootPane().putClientProperty("JRootPane.titleBarShowTitle", false); // as in the main window
-        tools = ProjectToolBar.create(scope);
+        tools = ProjectToolBar.create(scope, status.branch::selectedProject);
         if (tools != null && ((BorderLayout) content.getLayout()).getLayoutComponent(BorderLayout.NORTH) == null) {
             content.add(tools, BorderLayout.NORTH);
         }
@@ -255,7 +255,10 @@ final class ProjectFrame implements ActivityHost {
 
     private void buildMenuBar() {
         menuBar.removeAll();
-        ProjectToolBar.fillMenuBar(menuBar, def -> ProjectWindows.ownOpenAction(def, mode));
+        ProjectToolBar.fillMenuBar(menuBar, def -> {
+            javax.swing.Action open = ProjectWindows.ownOpenAction(def, mode);
+            return open != null ? open : ProjectCommands.menuAction(def, status.branch.selectedProject());
+        });
         menuBar.add(new LayoutButtons(view));
         layout.changed = ViewModes::fireChange;
         layout.leaveEditorOnly = this::leaveEditorOnly;
@@ -562,9 +565,13 @@ final class ProjectFrame implements ActivityHost {
         views.searchIn(include);
     }
 
-    /** With no file open the empty editor takes the nodes, so menus and shortcuts work on them; a file keeps its own. */
+    /**
+     * The branch and the project commands follow the nodes. With no file open the empty editor takes them, too, so all
+     * menus and shortcuts work on them; a file keeps its own.
+     */
     @Override
     public void select(org.openide.nodes.Node[] nodes) {
+        status.branch.select(nodes);
         TopComponent tc = mode.getSelectedTopComponent();
         if (tc instanceof EmptyEditor) {
             tc.setActivatedNodes(nodes);

@@ -977,8 +977,9 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 
 ## 2zc. Runde: Statusleiste, Terminal und Ziehkanten in jedem Fenster
 
-- [x] **Branch links in der Statusleiste** (`BranchLabel`) im Hauptfenster und in jedem Projekt-Fenster: vom Repository der
-  Datei, die im Fenster zuletzt bearbeitet wurde, sonst vom Projekt des Fensters. Folgt `HEAD`. Ein Klick öffnet NetBeans'
+- [x] **Branch links in der Statusleiste** (`BranchLabel`) im Hauptfenster und in jedem Projekt-Fenster: vom Repository
+  dessen, was im Fenster zuletzt benutzt wurde (selektiertes Projekt oder Datei im Editor, siehe 2zh), sonst vom Projekt des
+  Fensters. Folgt `HEAD`. Ein Klick öffnet NetBeans'
   Dialog zum Wechseln (`SwitchBranchAction`) über diesem Fenster. Außerhalb eines Repositorys ist nichts zu sehen.
 - [x] **Open in Terminal** von NetBeans (Projektmenü, Tools-Menü einer Datei, `Alt+Shift+K`) öffnet in einem Projekt-Fenster
   dessen eigenes Terminal (`NetBeansTerminalAction`, über den Layer). Im Hauptfenster seit 2zf das integrierte Terminal.
@@ -1036,6 +1037,17 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   `HEAD` oder die Datei geändert haben.
 - [x] **Kräftigere Diff-Farben**: nach denen von NetBeans, Text bleibt lesbar (`LightContrastTest`). Theme-Version 15.
 
+## 2zh. Runde: Das selektierte Projekt zählt
+
+- [x] **Zuletzt benutzt gewinnt**: Ein Klick auf ein Projekt (oder etwas darin) im Baum macht es zum aktuellen Projekt, die
+  Arbeit im Editor danach das Projekt der Datei. Vorher blieb es beim ersten Klick das der Datei, weil der Baum seine Auswahl
+  meldete, bevor er den Fokus hatte.
+- [x] **Branch in der Statusleiste** folgt dem in jedem Fenster. Projekt ohne Repository: kein Branch.
+- [x] **Build, Clean and Build, Run, Debug, Test** nehmen dieses Projekt. In Projekt-Fenstern sieht NetBeans nur den offenen
+  Tab; dort übernimmt `ProjectCommands` die Tasten im Baum, das Menü und die Werkzeugleiste. Kann das Projekt den Befehl
+  nicht, wird kein anderes gebaut. Ein von Hand gesetztes Hauptprojekt („Set as Main Project“) hat im Hauptfenster weiter
+  Vorrang, wie in NetBeans.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.
@@ -1046,7 +1058,8 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
   - Text: „Open the project in this window, or in a new window?“
   - Checkbox „Remember my choice“.
   - Buttons: **This Window** (Standard), **New Window**, **Cancel**.
-- [x] **This Window**: alle offenen Projekte schließen (`OpenProjects.close`), das neue öffnen und als Hauptprojekt setzen.
+- [x] **This Window**: alle offenen Projekte schließen (`OpenProjects.close`), das neue öffnen. Kein Hauptprojekt mehr
+  setzen: Es hätte beim Bauen Vorrang vor dem selektierten Projekt.
 - [x] **New Window** in derselben Instanz (`ProjectWindows`): das Projekt öffnet zusätzlich (die anderen bleiben offen)
   und bekommt ein eigenes Fenster – ein getrennter Editor-Modus von NetBeans' Fenstersystem
   (`WindowManager.createModeFromXml`, öffentlich). Erster Tab ist der Projektbaum (`ProjectTreeWindow`, Auswahl steuert

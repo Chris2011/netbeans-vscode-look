@@ -17,8 +17,11 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.beans.PropertyChangeListener;
 import java.io.File;
-import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 import javax.swing.Action;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
@@ -27,6 +30,7 @@ import javax.swing.event.ChangeListener;
 import javax.swing.text.Document;
 import javax.swing.text.JTextComponent;
 import org.netbeans.api.editor.EditorRegistry;
+import org.netbeans.api.project.FileOwnerQuery;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ui.OpenProjects;
 import org.openide.filesystems.FileChangeAdapter;
@@ -34,12 +38,16 @@ import org.openide.filesystems.FileEvent;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.loaders.DataObject;
+import org.openide.nodes.Node;
 import org.openide.util.RequestProcessor;
+import org.openide.util.Utilities;
+import org.openide.windows.TopComponent;
 import org.openide.windows.WindowManager;
 
 /**
- * The Git branch at the left of a window's status bar, as in VS Code: of the repository with the file in use in this
- * window, else of the window's project. A click opens NetBeans' dialog to switch to another branch.
+ * The Git branch at the left of a window's status bar, as in VS Code: of the repository with what was used last in this
+ * window, a selected project (folder, file) or the file in the editor, else of the window's project. A click opens
+ * NetBeans' dialog to switch to another branch.
  */
 public final class BranchLabel extends JLabel {
 
@@ -49,9 +57,10 @@ public final class BranchLabel extends JLabel {
 
     private final ProjectScope scope;
     private Window window;
-    /** The editor last in use in this window, and its file. */
-    private WeakReference<JTextComponent> editor = new WeakReference<>(null);
+    /** What was used last in this window: the file in the editor, or the file or folder of the selected node. */
     private volatile File file;
+    /** The selection while it was used last, null after an editor. */
+    private Node[] selected;
     /** The repository shown. */
     private File root;
     /** Its HEAD, for a checkout from anywhere; only used on {@link #RP}. */
@@ -67,8 +76,26 @@ public final class BranchLabel extends JLabel {
             refresh();
         }
     };
-    private final PropertyChangeListener editors = e -> SwingUtilities.invokeLater(this::follow);
-    private final PropertyChangeListener projects = e -> refresh();
+    private final PropertyChangeListener editors = e -> {
+        if (EditorRegistry.FOCUS_GAINED_PROPERTY.equals(e.getPropertyName())) {
+            follow(); // at once, in the order of the focus changes
+        }
+    };
+    private final PropertyChangeListener nodes = e -> {
+        TopComponent tc = TopComponent.getRegistry().getActivated();
+        if (TopComponent.Registry.PROP_ACTIVATED_NODES.equals(e.getPropertyName()) && tc != null
+                && SwingUtilities.getWindowAncestor(tc) == window) {
+            select(TopComponent.getRegistry().getActivatedNodes());
+        }
+    };
+    private final PropertyChangeListener projects = e -> {
+        if (e.getOldValue() instanceof Project[] && e.getNewValue() instanceof Project[]) {
+            List<Project> closed = new ArrayList<>(Arrays.asList((Project[]) e.getOldValue()));
+            closed.removeAll(Arrays.asList((Project[]) e.getNewValue()));
+            RP.post(() -> forget(closed));
+        }
+        refresh();
+    };
     private final ChangeListener windows = e -> refresh();
     private final WindowAdapter activated = new WindowAdapter() {
         @Override
@@ -137,9 +164,10 @@ public final class BranchLabel extends JLabel {
         window = SwingUtilities.getWindowAncestor(this);
         window.addWindowListener(activated);
         EditorRegistry.addPropertyChangeListener(editors);
+        TopComponent.getRegistry().addPropertyChangeListener(nodes);
         OpenProjects.getDefault().addPropertyChangeListener(projects);
         ProjectScope.addChangeListener(windows);
-        file = file();
+        follow();
         refresh();
     }
 
@@ -147,40 +175,67 @@ public final class BranchLabel extends JLabel {
     public void removeNotify() {
         window.removeWindowListener(activated);
         EditorRegistry.removePropertyChangeListener(editors);
+        TopComponent.getRegistry().removePropertyChangeListener(nodes);
         OpenProjects.getDefault().removePropertyChangeListener(projects);
         ProjectScope.removeChangeListener(windows);
         RP.post(() -> listen(null));
         super.removeNotify();
     }
 
+    /** The editor in use, if it is in this window. */
     private void follow() {
-        File now = file();
-        if (!Objects.equals(now, file)) {
-            file = now;
-            refresh();
+        JTextComponent c = EditorRegistry.lastFocusedComponent();
+        if (c == null || SwingUtilities.getWindowAncestor(c) != window) {
+            return;
         }
-    }
-
-    private File file() {
-        JTextComponent last = EditorRegistry.lastFocusedComponent();
-        if (last != null && SwingUtilities.getWindowAncestor(last) == window) {
-            editor = new WeakReference<>(last);
-        }
-        JTextComponent c = editor.get();
-        if (c == null || SwingUtilities.getWindowAncestor(c) != window) { // closed
-            return null;
-        }
+        selected = null;
         Object source = c.getDocument().getProperty(Document.StreamDescriptionProperty);
         FileObject fo = source instanceof DataObject ? ((DataObject) source).getPrimaryFile()
                 : source instanceof FileObject ? (FileObject) source : null;
-        return fo == null ? null : FileUtil.toFile(fo);
+        use(() -> fo == null ? null : FileUtil.toFile(fo));
+    }
+
+    /** Nodes were selected in this window. Call on the EDT. */
+    void select(Node[] nodes) {
+        if (nodes.length > 0) {
+            selected = nodes;
+            use(() -> ProjectCommands.fileOf(nodes));
+        }
+    }
+
+    /** The project of the selection, null when an editor was used after it. Call on the EDT. */
+    Project selectedProject() {
+        return selected == null ? null : ProjectCommands.projectOf(selected);
+    }
+
+    private void use(Supplier<File> what) {
+        RP.post(() -> {
+            File now = what.get();
+            if (now != null && !now.equals(file)) {
+                file = now;
+                refresh();
+            }
+        });
+    }
+
+    /** Nothing of a closed project is in use anymore. */
+    private void forget(List<Project> closed) {
+        for (Project p : closed) {
+            File dir = FileUtil.toFile(p.getProjectDirectory());
+            if (dir != null && ProjectScope.under(dir, file)) {
+                file = null;
+                SwingUtilities.invokeLater(() -> selected = null);
+            }
+        }
+        refresh();
     }
 
     /** Reads the branch in the background; any thread. */
     void refresh() {
         RP.post(() -> {
-            File in = GitChanges.repositoryRoot(file);
-            if (in == null) {
+            File used = file != null && scope.contains(file) ? file : null; // its project may have moved to another window
+            File in = GitChanges.repositoryRoot(used);
+            if (in == null && (used == null || FileOwnerQuery.getOwner(Utilities.toURI(used)) == null)) {
                 Project p = scope.mainProject();
                 in = p == null ? null : GitChanges.repositoryRoot(FileUtil.toFile(p.getProjectDirectory()));
             }

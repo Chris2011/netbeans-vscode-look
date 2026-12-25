@@ -7,8 +7,10 @@ import java.awt.FlowLayout;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import javax.swing.AbstractButton;
 import javax.swing.Action;
 import javax.swing.Box;
 import javax.swing.JButton;
@@ -17,6 +19,7 @@ import javax.swing.JMenuBar;
 import javax.swing.JPanel;
 import javax.swing.JSeparator;
 import javax.swing.JToolBar;
+import org.netbeans.api.project.Project;
 import org.openide.awt.Actions;
 import org.openide.awt.Toolbar;
 import org.openide.awt.ToolbarPool;
@@ -41,11 +44,11 @@ final class ProjectToolBar {
     }
 
     /** Null when the main window shows no tool bar. */
-    static JComponent create(ProjectScope scope) {
+    static JComponent create(ProjectScope scope, Supplier<Project> selected) {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
         for (Toolbar main : ToolbarPool.getDefault().getToolbars()) {
             FileObject folder = main.isShowing() ? FileUtil.getConfigFile("Toolbars/" + main.getName()) : null;
-            JToolBar bar = folder == null ? null : copy(folder, scope);
+            JToolBar bar = folder == null ? null : copy(folder, scope, selected);
             if (bar != null && bar.getComponentCount() > 0) {
                 row.add(bar);
             }
@@ -53,7 +56,7 @@ final class ProjectToolBar {
         return row.getComponentCount() == 0 ? null : row;
     }
 
-    private static JToolBar copy(FileObject folder, ProjectScope scope) {
+    private static JToolBar copy(FileObject folder, ProjectScope scope, Supplier<Project> selected) {
         JToolBar bar = new JToolBar();
         bar.setFloatable(false);
         boolean shared = false;
@@ -63,7 +66,8 @@ final class ProjectToolBar {
                 continue;
             }
             try {
-                InstanceCookie ic = fo.isFolder() ? null : DataObject.find(fo).getLookup().lookup(InstanceCookie.class);
+                DataObject d = DataObject.find(fo);
+                InstanceCookie ic = fo.isFolder() ? null : d.getLookup().lookup(InstanceCookie.class);
                 Class<?> type = ic == null ? null : ic.instanceClass();
                 if (type == null) {
                     continue;
@@ -73,6 +77,10 @@ final class ProjectToolBar {
                 } else if (Action.class.isAssignableFrom(type)) {
                     Component c = button((Action) ic.instanceCreate());
                     if (c != null) {
+                        if (c instanceof AbstractButton) {
+                            ProjectCommands.follow((AbstractButton) c, d instanceof DataShadow
+                                    ? ((DataShadow) d).getOriginal().getPrimaryFile() : fo, selected);
+                        }
                         bar.add(c);
                     } else {
                         shared = true;
