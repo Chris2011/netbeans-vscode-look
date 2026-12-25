@@ -232,6 +232,7 @@ public final class E2EScenario {
             step("sticky scroll: class and method stay at the top of an editor, a click goes there", new StickySteps()::editor);
             step("source control: header ... menu holds NetBeans' Git actions for the repository", viewSteps::gitHeaderMenu);
             step("plugins view: installed list and search", viewSteps::pluginsView);
+            step("plugins: a click opens the page of a plugin, with its downloads, in the window of the view", new PluginPageSteps()::page);
             step("plugins: NetBeans' Plugins action opens the view in the side bar", viewSteps::pluginsRedirected);
             step("plugins: Update All opens one wizard for all updates", viewSteps::updateAllPlugins);
             step("plugins: a local .nbm is read for installing", viewSteps::localNbm);

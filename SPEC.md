@@ -161,8 +161,9 @@ Elemente
 - [x] Suchfeld (filtert Name, Code-Name, Kategorie, Beschreibung). Buttons: Aktualisieren (lädt die Kataloge der Update Center neu)
   und „…“ mit **Install from File (.nbm)…** und **Open Plugins Dialog**.
 - [x] Abschnitte **Installed** (n), **Updates** (n, nur wenn vorhanden) und **Available** (n), einklappbar.
-  Pro Zeile: Name, Version, eine Zeile Beschreibung, rechts die Aktionen: Install, Update oder Restart, bei installierten
-  darunter Disable/Enable und Delete (2zk). Rechtsklick zeigt dieselben Aktionen.
+  Pro Zeile: Name, Version, eine Zeile Beschreibung, rechts die Downloads (2zl), darunter die Aktionen: Install, Update oder
+  Restart, bei installierten Disable/Enable und Delete als Icons (2zk). Rechtsklick zeigt dieselben Aktionen, ein Klick
+  öffnet die Seite des Plugins (2zl).
 - [~] Install und Update laufen über den Standard-Wizard von NetBeans (`PluginManager.openInstallWizard`: Lizenz,
   Download, Neustart). Enable, Disable und Delete laufen direkt über `OperationSupport`, mit Rückfrage und
   „Neustart nötig“, falls NetBeans ihn verlangt.
@@ -1077,6 +1078,22 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 - [x] **Bis dahin steht „Restart“ in der Zeile**; ein Klick startet neu.
 - [x] **Abhängige Module gehen mit**, wie im Dialog von NetBeans; die Rückfrage nennt sie vorher.
 - [x] IDE-E2E mit echtem Neustart, nur einzeln: `-Pe2eOnly="plugins: a disabled and a deleted one stay so after a restart"`.
+
+## 2zl. Runde: Downloads, Reihenfolge und Seite eines Plugins
+
+- [x] **Icons statt Text** für Disable (Verbotszeichen), Enable (Haken) und Delete (Mülleimer), der Name steht im Tooltip.
+- [x] **Downloads** (`PluginPortal`): Weder die API noch der Katalog kennen sie. Gelesen werden die Listenseiten des Apache
+  NetBeans Plugin Portals, im Hintergrund, nur wenn der Plugins-Bereich zu sehen ist und höchstens einmal am Tag; das Ergebnis
+  liegt im Cache-Ordner. Zuordnung über den Dateinamen im Katalog (Artefakt des Portals), sonst über den Namen. Plugins, die
+  das Portal nicht führt, haben keine Zahl. Ohne Netz oder bei geändertem Aufbau der Seiten fehlen nur die Zahlen.
+- [x] **Sort By** im „…“-Menü und in den Einstellungen (`plugins.sort`): Name, Downloads, Recently Added, Enabled First,
+  Disabled First. „Recently Added“ ist bei installierten die Zeit der Installation (`update_tracking`), sonst die laufende
+  Nummer des Portals.
+- [x] **Seite eines Plugins** (`PluginPage`) im Editorbereich des Fensters, zu dem der Bereich gehört; ein Tab für alle. Kopf
+  mit Name, Version, Autor, Kategorie, Zustand, Downloads und Install oder Update, Disable/Enable, Delete; darunter
+  Beschreibung und Details mit Links. Enter in der Liste öffnet sie auch. Der Fokus bleibt in der Liste.
+- [x] Beschreibungen kommen aus dem Netz: Übrig bleiben Text, einfache Formatierung und http(s)-Links. Swings HTML-Ansicht
+  würde sonst Klassen aus `<object>` erzeugen und fremde Bilder laden.
 
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 

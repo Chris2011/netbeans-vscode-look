@@ -82,6 +82,8 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 - **Terminals come back** after a restart: names, shells, folders, splits and the last 100 lines of output. The shells start anew.
   The output is kept as plain text in the user directory; *Restore Terminals* in the options switches that off.
 - **Git branch** at the left of the status bar of every window; a click switches to another one.
+- **Plugins** with their downloads, sorted by name, downloads, age or state; a click opens the page of a plugin, where it can be
+  installed, updated, disabled and deleted. The numbers come from the Apache NetBeans Plugin Portal, read at most once a day.
 - **Hand cursor** over everything clickable: buttons, drop-downs, tabs, list and tree rows, the status bar.
 - **Undo delete**: a file deleted in the side bar comes back from a notification within 30 seconds (adjustable).
 - **Find in Projects** (Ctrl+Shift+F) opens the side bar search, with NetBeans' scopes (open, main, current project, selection, folders).
