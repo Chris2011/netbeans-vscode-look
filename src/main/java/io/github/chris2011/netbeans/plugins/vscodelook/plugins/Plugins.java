@@ -4,8 +4,12 @@ import io.github.chris2011.netbeans.plugins.vscodelook.theme.ThemeInstaller;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URL;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.netbeans.api.autoupdate.InstallSupport;
 import org.netbeans.api.autoupdate.OperationContainer;
 import org.netbeans.api.autoupdate.OperationException;
@@ -13,10 +17,12 @@ import org.netbeans.api.autoupdate.OperationSupport;
 import org.netbeans.api.autoupdate.UpdateElement;
 import org.netbeans.api.autoupdate.UpdateManager;
 import org.netbeans.api.autoupdate.UpdateUnit;
+import org.netbeans.api.autoupdate.UpdateUnitProvider;
 import org.netbeans.api.autoupdate.UpdateUnitProviderFactory;
 import org.netbeans.modules.autoupdate.ui.api.PluginManager;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
+import org.openide.modules.InstalledFileLocator;
 
 /** Reads plugins from the autoupdate API and runs install/update/enable/disable/delete (SPEC.md 2.5b). */
 public final class Plugins {
@@ -49,6 +55,10 @@ public final class Plugins {
                     newest == null ? null : newest.getSpecificationVersion(),
                     installed != null && installed.isEnabled(), u);
             row.pending = u.isPending();
+            PluginPortal.Plugin listed = PluginPortal.known.find(row.codeName, row.name);
+            row.downloads = listed == null ? -1 : listed.downloads;
+            row.portalId = listed == null ? 0 : listed.id;
+            row.added = installed != null ? installTime(row.codeName) : listed == null ? 0 : listed.id;
             if (installed != null && !row.pending) {
                 row.canSwitch = (row.enabled ? disable : enable).canBeAdded(u, installed);
                 row.canDelete = delete.canBeAdded(u, installed);
@@ -56,6 +66,33 @@ public final class Plugins {
             rows.add(row);
         }
         return rows;
+    }
+
+    /** When this version was installed (NetBeans' own note), 0: not known. */
+    private static long installTime(String codeName) {
+        File f = InstalledFileLocator.getDefault().locate("update_tracking/" + codeName.replace('.', '-') + ".xml", null, false);
+        try {
+            Matcher m = Pattern.compile("<module_version\\s[^>]*>").matcher(f == null ? "" : Files.readString(f.toPath()));
+            while (m.find()) {
+                String time = PluginPortal.attribute(m.group(), "install_time");
+                if ("true".equals(PluginPortal.attribute(m.group(), "last")) && !time.isEmpty()) {
+                    return Long.parseLong(time);
+                }
+            }
+        } catch (IOException | NumberFormatException ex) {
+            // not known
+        }
+        return 0;
+    }
+
+    /** The catalog of the Apache NetBeans Plugin Portal, null without it. */
+    static URL portalCatalog() {
+        for (UpdateUnitProvider p : UpdateUnitProviderFactory.getDefault().getUpdateUnitProviders(true)) {
+            if (p.getName().contains("pluginportal") && p.getProviderURL() != null) {
+                return p.getProviderURL();
+            }
+        }
+        return null;
     }
 
     /** Reloads the catalogs of all update centers (network); afterwards {@link #entries()} sees new versions. */

@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * Header actions of the Plugins sections (SPEC.md 2j), after VS Code's extensions view: Updates checks the update
- * centers again, Installed and Available refresh; "..." installs from a file or opens NetBeans' plugin manager.
+ * centers again, Installed and Available refresh; "..." sorts, installs from a file or opens NetBeans' plugin manager.
  */
 public final class PluginsHeaderActions {
 
@@ -24,6 +24,7 @@ public final class PluginsHeaderActions {
 
     private static HeaderActions actions(ProjectScope scope, javax.swing.Action refresh) {
         return new HeaderActions(List.of(refresh), () -> List.of(
+                PluginsView.sortBy(), HeaderActions.SEPARATOR,
                 HeaderActions.action("Install from File...", null, () -> PluginsView.of(scope).installFromFile()),
                 HeaderActions.action("Plugin Manager...", null, PluginsView::openPluginsDialog)));
     }

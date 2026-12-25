@@ -54,6 +54,8 @@ public final class SettingsRegistry {
                 "name", "Name", "touched", "Last Touched", "type", "Project Type", "path", "Path", "open", "Open Order");
         choice("sourceControl", "sortRepositories", "scm.repositories.sort", "discovery", "Sort Repositories By",
                 "Order of the repositories.", "discovery", "Discovery Time", "name", "Name", "path", "Path");
+        choice("sideBar", "sortPlugins", "plugins.sort", "name", "Sort Plugins By", "Order of the lists in the Plugins view.",
+                "name", "Name", "downloads", "Downloads", "added", "Recently Added", "enabled", "Enabled First", "disabled", "Disabled First");
         add(new SettingDef("sourceControl", "viewAsTree", "scm.changes.viewAsTree", SettingDef.Type.BOOLEAN, "true", "Changes as Tree",
                 "Changed files in their folders; off: in one list.", null));
         add(new SettingDef("view", "stickyScroll", io.github.chris2011.netbeans.plugins.vscodelook.common.StickyScroll.KEY,

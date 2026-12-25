@@ -29,6 +29,10 @@ public final class PluginModel {
         boolean pending;
         /** On the Plugin Portal, -1: not known there. */
         int downloads = -1;
+        /** Its number there, 0: not known there. */
+        int portalId;
+        /** For "Recently Added": when it was installed; for others the number the portal gave it. */
+        long added;
 
         Entry(String codeName, String name, String description, String category, String installedVersion,
                 String availableVersion, boolean enabled, Object unit) {
@@ -104,8 +108,12 @@ public final class PluginModel {
         return (e.name + "\n" + e.codeName + "\n" + e.category + "\n" + e.description).toLowerCase(Locale.ROOT).contains(q);
     }
 
-    /** Installed plugins, those of them with an update, and plugins not installed yet; each sorted by name. */
     static Groups group(List<Entry> entries, String query) {
+        return group(entries, query, "name");
+    }
+
+    /** Installed plugins, those of them with an update, and plugins not installed yet; each in the order {@code sort}. */
+    static Groups group(List<Entry> entries, String query, String sort) {
         Groups g = new Groups();
         for (Entry e : entries) {
             if (!matches(e, query)) {
@@ -121,9 +129,16 @@ public final class PluginModel {
             }
         }
         Comparator<Entry> byName = Comparator.comparing(e -> e.name, String.CASE_INSENSITIVE_ORDER);
-        g.installed.sort(byName);
-        g.updates.sort(byName);
-        g.available.sort(byName);
+        Comparator<Entry> order = switch (sort) {
+            case "downloads" -> Comparator.comparingInt((Entry e) -> -e.downloads).thenComparing(byName);
+            case "added" -> Comparator.comparingLong((Entry e) -> -e.added).thenComparing(byName);
+            case "enabled" -> Comparator.comparing((Entry e) -> e.installed() && !e.enabled).thenComparing(byName);
+            case "disabled" -> Comparator.comparing((Entry e) -> e.enabled).thenComparing(byName);
+            default -> byName;
+        };
+        g.installed.sort(order);
+        g.updates.sort(order);
+        g.available.sort(order);
         return g;
     }
 }

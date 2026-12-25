@@ -2,6 +2,8 @@ package io.github.chris2011.netbeans.plugins.vscodelook.plugins;
 
 import io.github.chris2011.netbeans.plugins.vscodelook.activitybar.ActivityBar;
 import io.github.chris2011.netbeans.plugins.vscodelook.project.ProjectScope;
+import io.github.chris2011.netbeans.plugins.vscodelook.settings.Settings;
+import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.HeaderActions;
 import io.github.chris2011.netbeans.plugins.vscodelook.sidebar.sections.SectionLayout;
 import io.github.chris2011.netbeans.plugins.vscodelook.theme.ThemeInstaller;
 
@@ -41,6 +43,7 @@ import org.openide.windows.WindowManager;
 public final class PluginsView extends JPanel {
 
     private static final RequestProcessor RP = new RequestProcessor(PluginsView.class.getName(), 1);
+    static final String SORT = "plugins.sort";
     static final String NOT_DELETABLE = "Comes with NetBeans or is in a folder without write access: cannot be deleted";
     static final String NEEDED = "NetBeans needs this plugin";
     private static volatile int updateCount;
@@ -117,6 +120,8 @@ public final class PluginsView extends JPanel {
         refreshButton.addActionListener(e -> reload(true));
         moreButton.addActionListener(e -> {
             JPopupMenu menu = new JPopupMenu();
+            menu.add(sortBy());
+            menu.addSeparator();
             menu.add(item("Install from File (.nbm)…", this::installFromFile));
             menu.add(item("Open Plugins Dialog", PluginsView::openPluginsDialog));
             menu.show(moreButton, 0, moreButton.getHeight());
@@ -137,6 +142,19 @@ public final class PluginsView extends JPanel {
         JMenuItem item = new JMenuItem(text);
         item.addActionListener(e -> r.run());
         return item;
+    }
+
+    /** "Sort By", for the three lists of every window. */
+    static javax.swing.JMenu sortBy() {
+        return HeaderActions.sortBy(sort(), new String[] {"name", "downloads", "added", "enabled", "disabled"},
+                new String[] {"Name", "Downloads", "Recently Added", "Enabled First", "Disabled First"}, v -> {
+                    Settings.prefs().put(SORT, v);
+                    INSTANCES.values().forEach(PluginsView::render);
+                });
+    }
+
+    static String sort() {
+        return Settings.prefs().get(SORT, "name");
     }
 
     /** Reads the plugins in the background; with {@code catalogs} the update centers are asked first (network). */
@@ -160,13 +178,16 @@ public final class PluginsView extends JPanel {
                 if (note != null) {
                     status.setText(note);
                 }
+                if (isShowing()) {
+                    RP.post(() -> PluginPortal.refresh(Plugins.portalCatalog(), () -> SwingUtilities.invokeLater(() -> reload(false))));
+                }
             });
         });
     }
 
     /** Rebuilds the sections for the current search text. */
     public void render() {
-        PluginModel.Groups g = PluginModel.group(entries, search.getText());
+        PluginModel.Groups g = PluginModel.group(entries, search.getText(), sort());
         shown = g;
         updateCount = PluginModel.group(entries, "").updates.size();
         ActivityBar.refresh();

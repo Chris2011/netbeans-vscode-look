@@ -42,6 +42,24 @@ public class PluginModelTest {
     }
 
     @Test
+    public void sorted() {
+        PluginModel.Entry a = new PluginModel.Entry("a", "A", "", "", "1.0", null, false, null);
+        PluginModel.Entry b = new PluginModel.Entry("b", "B", "", "", "1.0", null, true, null);
+        PluginModel.Entry c = new PluginModel.Entry("c", "C", "", "", "1.0", null, true, null);
+        b.downloads = 5;
+        c.downloads = 257196;
+        a.added = 3;
+        b.added = 9;
+        String[][] expected = {{"name", "ABC"}, {"downloads", "CBA"}, {"added", "BAC"}, {"enabled", "BCA"}, {"disabled", "ABC"}};
+        for (String[] e : expected) {
+            StringBuilder order = new StringBuilder();
+            PluginModel.group(java.util.List.of(c, a, b), "", e[0]).installed.forEach(p -> order.append(p.name));
+            assertEquals(e[0], e[1], order.toString());
+        }
+        assertEquals("999 257K 1.2M", PluginModel.shortCount(999) + " " + PluginModel.shortCount(257196) + " " + PluginModel.shortCount(1_250_000));
+    }
+
+    @Test
     public void primaryActionAndVersions() {
         assertEquals("Update", ALL.get(0).primaryAction());
         assertEquals("", ALL.get(1).primaryAction());
