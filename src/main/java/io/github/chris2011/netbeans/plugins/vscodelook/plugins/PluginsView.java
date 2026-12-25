@@ -306,7 +306,7 @@ public final class PluginsView extends JPanel {
         return menu;
     }
 
-    private void act(String action, PluginModel.Entry e) {
+    void act(String action, PluginModel.Entry e) {
         switch (action) {
             case "Install", "Update" -> {
                 Plugins.installOrUpdate(List.of((UpdateUnit) e.unit));
