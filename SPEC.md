@@ -1104,6 +1104,8 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 - [x] Eine Datei ist ein Link, wenn es sie gibt. Relative Pfade gelten ab dem Ordner, den der Prompt darüber zeigt (cmd,
   PowerShell, Git Bash), sonst ab dem Ordner der Shell (Linux) oder dem, in dem das Terminal startete.
 - [x] Pfade auf anderen Rechnern (`\\server\…`) werden nicht geprüft: Schon die Maus darüber würde Windows dort anmelden.
+- [x] **Strg+C und Enter mit Markierung** kopieren sie und heben sie auf; die Shell bekommt beides nicht, auch nicht bei
+  gehaltener Taste. Ohne Markierung bricht Strg+C ab wie immer.
 - [x] Eigene Lösung statt der Link-Filter von JediTerm: Die überschreiben die Farben der Programme und folgen jedem Klick.
 
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)

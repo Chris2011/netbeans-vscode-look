@@ -408,20 +408,44 @@ public final class TerminalSession {
                     super.processMouseEvent(e);
                 } else if (e.getID() == MouseEvent.MOUSE_RELEASED) {
                     requestFocusInWindow();
-                    ThemeSettings names = new ThemeSettings();
                     if (getSelection() == null) {
-                        act(names.getPasteActionPresentation().getName(), null);
-                    } else { // with this key JediTerm takes the selection away afterwards
-                        act(names.getCopyActionPresentation().getName(), new KeyEvent(this, KeyEvent.KEY_PRESSED, e.getWhen(),
-                                KeyEvent.CTRL_DOWN_MASK, KeyEvent.VK_C, KeyEvent.CHAR_UNDEFINED));
+                        act(new ThemeSettings().getPasteActionPresentation().getName(), null);
+                    } else {
+                        copySelection();
                     }
                 }
             }
 
+            /** The key that copied, until it is released: held down it must not reach the shell either. */
+            private int copied;
+
+            /** With a selection, Ctrl+C and Enter copy it and take it away, and the shell gets neither. */
             @Override
             public void processKeyEvent(KeyEvent e) {
                 cursor(follows(e)); // Ctrl while the mouse rests on a link
-                super.processKeyEvent(e);
+                if (e.getID() == KeyEvent.KEY_PRESSED && e.getKeyCode() != copied) {
+                    int held = e.getModifiersEx();
+                    boolean copy = getSelection() != null && (e.getKeyCode() == KeyEvent.VK_C && held == KeyEvent.CTRL_DOWN_MASK
+                            || e.getKeyCode() == KeyEvent.VK_ENTER && held == 0);
+                    copied = copy ? e.getKeyCode() : 0;
+                    if (copy) {
+                        copySelection();
+                    }
+                }
+                if (copied == 0) {
+                    super.processKeyEvent(e);
+                    return;
+                }
+                if (e.getID() == KeyEvent.KEY_RELEASED && e.getKeyCode() == copied) {
+                    copied = 0;
+                }
+                e.consume();
+            }
+
+            /** With this key JediTerm takes the selection away afterwards. */
+            private void copySelection() {
+                act(new ThemeSettings().getCopyActionPresentation().getName(), new KeyEvent(this, KeyEvent.KEY_PRESSED, 0,
+                        KeyEvent.CTRL_DOWN_MASK, KeyEvent.VK_C, KeyEvent.CHAR_UNDEFINED));
             }
 
             private void act(String name, KeyEvent key) {

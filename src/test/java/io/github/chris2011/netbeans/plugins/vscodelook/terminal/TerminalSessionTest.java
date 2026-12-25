@@ -122,6 +122,35 @@ public class TerminalSessionTest {
             });
             assertTrue("selected, then not any more", selected);
             assertTrue("copied: " + clipboard[0], !clipboard[0].equals("by-mouse") && screenLine(s, clipboard[0]));
+
+            // with a selection Ctrl+C and Enter copy it, also when held down: the text typed so far stays as it is
+            String before = s.screenText();
+            for (int key : new int[] {java.awt.event.KeyEvent.VK_C, java.awt.event.KeyEvent.VK_ENTER}) {
+                clipboard[0] = "";
+                boolean gone = edt(() -> {
+                    mouse(cells, java.awt.event.MouseEvent.MOUSE_PRESSED, 2, 5, java.awt.event.MouseEvent.BUTTON1);
+                    mouse(cells, java.awt.event.MouseEvent.MOUSE_DRAGGED, 120, 5, java.awt.event.MouseEvent.BUTTON1);
+                    mouse(cells, java.awt.event.MouseEvent.MOUSE_RELEASED, 120, 5, java.awt.event.MouseEvent.BUTTON1);
+                    boolean some = cells.getSelection() != null;
+                    key(cells, key, java.awt.event.KeyEvent.KEY_PRESSED, java.awt.event.KeyEvent.KEY_TYPED,
+                            java.awt.event.KeyEvent.KEY_PRESSED, java.awt.event.KeyEvent.KEY_TYPED, java.awt.event.KeyEvent.KEY_RELEASED);
+                    return some && cells.getSelection() == null;
+                });
+                Thread.sleep(700);
+                assertTrue("selected, then not any more", gone);
+                assertTrue("copied: " + clipboard[0], screenLine(s, clipboard[0]));
+                assertTrue("screen:\n" + s.screenText(), s.screenText().equals(before));
+            }
+            edt(() -> { // without one Ctrl+C is the shell's again
+                key(cells, java.awt.event.KeyEvent.VK_C, java.awt.event.KeyEvent.KEY_PRESSED, java.awt.event.KeyEvent.KEY_TYPED,
+                        java.awt.event.KeyEvent.KEY_RELEASED);
+                return null;
+            });
+            end = System.currentTimeMillis() + 10_000;
+            while (System.currentTimeMillis() < end && s.screenText().equals(before)) {
+                Thread.sleep(50);
+            }
+            assertTrue("screen:\n" + s.screenText(), !s.screenText().equals(before));
         } finally {
             TerminalSession.clipboard = com.jediterm.terminal.DefaultTerminalCopyPasteHandler::new;
             s.close();
@@ -136,6 +165,15 @@ public class TerminalSessionTest {
     private static void mouse(java.awt.Component c, int id, int x, int y, int button) {
         c.dispatchEvent(new java.awt.event.MouseEvent(c, id, System.currentTimeMillis(),
                 java.awt.event.InputEvent.getMaskForButton(button), x, y, 1, false, button));
+    }
+
+    /** Ctrl+C or Enter, as the events of a real key. */
+    private static void key(com.jediterm.terminal.ui.TerminalPanel c, int key, int... ids) {
+        boolean enter = key == java.awt.event.KeyEvent.VK_ENTER;
+        for (int id : ids) {
+            c.processKeyEvent(new java.awt.event.KeyEvent(c, id, 0, enter ? 0 : java.awt.event.InputEvent.CTRL_DOWN_MASK,
+                    id == java.awt.event.KeyEvent.KEY_TYPED ? java.awt.event.KeyEvent.VK_UNDEFINED : key, enter ? '\n' : '\u0003'));
+        }
     }
 
     private static <T> T edt(java.util.concurrent.Callable<T> c) throws Exception {
