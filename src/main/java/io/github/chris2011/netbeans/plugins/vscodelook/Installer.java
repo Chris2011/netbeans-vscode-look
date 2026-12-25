@@ -126,6 +126,8 @@ public final class Installer extends ModuleInstall {
     public void close() { // IDE exit: keep the terminals for the next start, end their shells
         TerminalStore.end();
         io.github.chris2011.netbeans.plugins.vscodelook.settings.JsonPreferences.get().flush();
+        io.github.chris2011.netbeans.plugins.vscodelook.plugins.PendingPlugins.applyOnRestart(
+                org.openide.modules.Places.getUserDirectory());
     }
 
     @Override
