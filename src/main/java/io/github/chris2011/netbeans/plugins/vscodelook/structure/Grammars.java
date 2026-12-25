@@ -23,7 +23,11 @@ import org.openide.modules.Places;
  * The tree-sitter grammars of the plugin (built from the official repositories, see grammars/grammars.txt) and what is
  * looked for in each language (queries/*.scm). A new language needs a library, a query and its file names here.
  */
-final class Grammars {
+public final class Grammars {
+
+    /** System property of the Quick Editor: its folder. */
+    public static final String QUICK_DIR = "vscodelook.quick.dir";
+
 
     private static final Logger LOG = Logger.getLogger(Grammars.class.getName());
 
@@ -80,11 +84,16 @@ final class Grammars {
         private final NativeLibrary library;
         final Language language;
         final Query query;
+        /** Other languages lie in its files: a script in HTML. */
+        final boolean injects;
+        /** What {@link SyntaxColors} knows about each symbol of the language, 0: not asked yet. */
+        final byte[] colors = new byte[1 << 16];
 
-        Grammar(NativeLibrary library, Language language, Query query) {
+        Grammar(NativeLibrary library, Language language, String query) {
             this.library = library;
             this.language = language;
-            this.query = query;
+            this.query = new Query(language, query);
+            this.injects = query.contains("@inject.");
         }
     }
 
@@ -93,6 +102,13 @@ final class Grammars {
         String n = fileName.toLowerCase(Locale.ROOT);
         String grammar = FILES.get(n.substring(n.lastIndexOf('.') + 1));
         return grammar != null && Grammars.class.getResource(library(grammar)) != null ? grammar : null;
+    }
+
+    /** The file extensions there is a grammar for. */
+    public static java.util.Set<String> extensions() {
+        java.util.Set<String> all = new java.util.TreeSet<>(FILES.keySet());
+        all.removeIf(n -> n.endsWith("file")); // whole names: makefile
+        return all;
     }
 
     static Iterable<String> all() {
@@ -119,7 +135,7 @@ final class Grammars {
                 NativeLibrary library = NativeLibrary.getInstance(unpack(grammar).getPath());
                 Pointer p = library.getFunction("tree_sitter_" + grammar).invokePointer(new Object[0]);
                 Language language = new Language(Pointer.nativeValue(p));
-                g = new Grammar(library, language, new Query(language, query(grammar)));
+                g = new Grammar(library, language, query(grammar));
             } catch (IOException | RuntimeException | LinkageError ex) {
                 LOG.log(Level.WARNING, "Grammar " + grammar + " cannot be used", ex);
             }
@@ -142,7 +158,9 @@ final class Grammars {
         }
         CRC32 crc = new CRC32();
         crc.update(bytes);
-        File dir = Places.getCacheSubdirectory("vscodelook-grammars");
+        String quick = System.getProperty(QUICK_DIR); // the Quick Editor runs without NetBeans
+        File dir = quick == null ? Places.getCacheSubdirectory("vscodelook-grammars") : new File(quick, "grammars");
+        dir.mkdirs();
         String name = new File(library(grammar)).getName();
         File lib = new File(dir, Long.toHexString(crc.getValue()) + "-" + name);
         if (lib.length() != bytes.length) {
