@@ -41,6 +41,8 @@ import org.openide.windows.WindowManager;
 public final class PluginsView extends JPanel {
 
     private static final RequestProcessor RP = new RequestProcessor(PluginsView.class.getName(), 1);
+    static final String NOT_DELETABLE = "Comes with NetBeans or is in a folder without write access: cannot be deleted";
+    static final String NEEDED = "NetBeans needs this plugin";
     private static volatile int updateCount;
 
     private final Timer debounce = new Timer(200, e -> render());
@@ -228,9 +230,9 @@ public final class PluginsView extends JPanel {
                 JLabel action = PluginCell.actionAt(list, e.getPoint());
                 list.setCursor(Cursor.getPredefinedCursor(action == null || !action.isEnabled()
                         ? Cursor.DEFAULT_CURSOR : Cursor.HAND_CURSOR));
-                list.setToolTipText(action == null || action.isEnabled() ? null : "Delete".equals(action.getText())
-                        ? "Comes with NetBeans or is in a folder without write access: cannot be deleted"
-                        : "NetBeans needs this plugin");
+                list.setToolTipText(action == null || !action.getText().isEmpty() ? null : action.isEnabled() ? action.getName()
+                        : "Delete".equals(action.getName())
+                        ? NOT_DELETABLE : NEEDED);
             }
         });
         list.addMouseListener(new MouseAdapter() {
@@ -245,7 +247,7 @@ public final class PluginsView extends JPanel {
                     PluginModel.Entry plugin = model.get(row);
                     act(!plugin.primaryAction().isEmpty() || plugin.enabled ? plugin.primaryAction() : plugin.switchAction(), plugin);
                 } else if (action != null && action.isEnabled() && e.getClickCount() == 1) {
-                    act(action.getText(), model.get(row));
+                    act(action.getName(), model.get(row));
                 }
             }
 

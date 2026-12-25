@@ -99,7 +99,7 @@ final class PluginRestartSteps extends E2ESupport {
                 for (int y = r.y + 2; y < r.y + r.height; y += 4) {
                     for (int x = r.x + r.width - 1; x > r.x; x -= 4) {
                         JLabel l = PluginCell.actionAt(list, new Point(x, y));
-                        if (l != null && l.isEnabled() && text.equals(l.getText())) {
+                        if (l != null && l.isEnabled() && text.equals(l.getName())) {
                             return new Point(x, y);
                         }
                     }

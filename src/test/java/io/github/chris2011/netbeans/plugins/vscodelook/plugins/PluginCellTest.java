@@ -62,7 +62,7 @@ public class PluginCellTest {
                 for (int x = 150; x < 300; x++) {
                     JLabel l = PluginCell.actionAt(list, new Point(x, y));
                     if (l != null) {
-                        found.add(l.isEnabled() ? l.getText() : "(" + l.getText() + ")");
+                        found.add(l.isEnabled() ? l.getName() : "(" + l.getName() + ")");
                     }
                 }
             }

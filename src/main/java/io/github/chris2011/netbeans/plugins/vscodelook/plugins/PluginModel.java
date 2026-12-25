@@ -27,6 +27,8 @@ public final class PluginModel {
         boolean canDelete = true;
         /** Already changed, the restart is still to come. */
         boolean pending;
+        /** On the Plugin Portal, -1: not known there. */
+        int downloads = -1;
 
         Entry(String codeName, String name, String description, String category, String installedVersion,
                 String availableVersion, boolean enabled, Object unit) {
@@ -79,6 +81,11 @@ public final class PluginModel {
     }
 
     private PluginModel() {
+    }
+
+    /** 257196 as "257K". */
+    static String shortCount(int n) {
+        return n < 1000 ? String.valueOf(n) : n < 1_000_000 ? n / 1000 + "K" : n / 100_000 / 10.0 + "M";
     }
 
     static boolean newer(String candidate, String current) {

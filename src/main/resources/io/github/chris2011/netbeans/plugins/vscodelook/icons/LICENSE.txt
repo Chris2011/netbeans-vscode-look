@@ -15,8 +15,11 @@ cloud-upload     cloud_upload
 collapse-all     collapse_all
 dark-mode        dark_mode
 debug            bug_report
+disable          block
 discard          undo
+download         download
 editor-only      fullscreen
+enable           check_circle
 file-open        file_open
 files            file_copy
 git              fork_right
