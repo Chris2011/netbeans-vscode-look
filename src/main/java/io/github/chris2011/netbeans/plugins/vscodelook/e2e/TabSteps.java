@@ -339,7 +339,7 @@ final class TabSteps extends E2ESupport {
         boolean same = onEdt(() -> w.probe("").equals(w.original()));
         Thread.sleep(500);
         snapshot(onEdt(() -> javax.swing.SwingUtilities.getWindowAncestor(symbols())), "go-to-symbol.png");
-        String some = onEdt(() -> w.probe("METHOD37"));
+        String some = onEdt(() -> w.probe("MTHD37"));
         int off = onEdt(() -> { // from the middle of the window
             JPopupMenu p = symbols();
             java.awt.Point at = p.getLocationOnScreen();
@@ -348,15 +348,19 @@ final class TabSteps extends E2ESupport {
         });
         Thread.sleep(500);
         snapshot(onEdt(() -> javax.swing.SwingUtilities.getWindowAncestor(symbols())), "go-to-symbol-filter.png");
+        List<String> names = Arrays.stream(some.split("\n")).map(r -> r.replaceAll("<[^>]*>", "").replaceAll("\\(.*", "").trim())
+                .collect(java.util.stream.Collectors.toList());
+        String next = names.get(names.indexOf("method37") + 1); // method37 matches best and is selected
         onEdt(() -> {
-            w.press(KeyEvent.VK_DOWN); // from method37 to method370
+            w.press(KeyEvent.VK_DOWN);
             w.press(KeyEvent.VK_ENTER);
             return null;
         });
         boolean closed = onEdt(() -> symbols() == null);
-        String there = waitForValue(() -> onEdt(() -> line(e)), t -> t.contains("method370"));
+        String there = waitForValue(() -> onEdt(() -> line(e)), t -> t.contains(next + "("));
         int rows = some.split("\n").length;
-        if (!all.contains("method399") || !same || rows != 12 || off > 60 || !closed || !there.contains("method370")
+        if (!all.contains("method399") || !same || rows != 23 || !some.contains("><b>37</b><") || off > 60 || !closed
+                || !there.contains(next + "(")
                 || !errors.equals(onEdt(TabSteps::errors))) {
             throw new AssertionError("all: " + all.length() + " characters, as NetBeans' " + same + ", filtered " + rows + ": " + some + ", " + off
                     + " px from the middle, closed " + closed + ", cursor at [" + there + "], exceptions " + errors + " then " + onEdt(TabSteps::errors));
@@ -429,7 +433,7 @@ final class TabSteps extends E2ESupport {
         String java = waitForValue(() -> onEdt(() -> navigator().state() + "\n" + navigator().probe("")), t -> t.contains("method399"));
         Thread.sleep(500);
         snapshot(main(), "navigator-view.png");
-        String some = onEdt(() -> navigator().probe("METHOD37"));
+        String some = onEdt(() -> navigator().probe("MTHD37"));
         snapshot(main(), "navigator-view-filter.png");
         onEdt(() -> navigator().probe(""));
         List<String> column = onEdt(TabSteps::column);
@@ -471,7 +475,7 @@ final class TabSteps extends E2ESupport {
         click(item("explorer"));
         waitFor(() -> SideBar.isShowing("explorer"));
         onEdt(() -> active().close());
-        if (!java.startsWith("Outline") || !java.contains(" panel") || !java.contains("method399") || some.split("\n").length != 12 || !xml.startsWith("pom.xml panel")
+        if (!java.startsWith("Outline") || !java.contains(" panel") || !java.contains("method399") || some.split("\n").length != 23 || !xml.startsWith("pom.xml panel")
                 || !column.equals(List.of("Navigator")) || !command || debug.size() != 1 || !errors.equals(onEdt(TabSteps::errors))) {
             bad.append("java [").append(java, 0, Math.min(80, java.length())).append("], filtered ").append(some).append(", xml [").append(xml, 0, Math.min(80, xml.length()))
                     .append("], column ").append(column).append(", then ").append(debug).append(", command ").append(command)

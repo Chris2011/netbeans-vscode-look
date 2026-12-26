@@ -1146,6 +1146,14 @@ Option „Fast Start“ (Kategorie Projects, Vorgabe an). Nur offizielle Schnitt
 - [x] Die Dateiliste der Palette entsteht erst danach: Sie hielt das Laden der Projekte auf.
 - [ ] Bleibt bei NetBeans: das Laden der Projekte selbst, vor allem von Modulen der NetBeans-Klone.
 
+## 2zp. Runde: Unscharfe Suche im Navigator
+
+- [x] **Navigator und „Go to Symbol in Editor“** finden wie die Palette (`Fuzzy`): Die Buchstaben müssen in ihrer Reihenfolge
+  vorkommen, „bs“ findet `baseSize`. Die Reihenfolge der Knoten bleibt; ausgewählt ist der beste Treffer, der Text am Stück zählt
+  mehr als verstreute Buchstaben.
+- [x] **Getroffene Buchstaben** sind fett und in der Farbe der Palette (`FilteredNode.mark`), nur im Namen, nicht im Typ dahinter.
+  Durchgestrichenes und Farben von NetBeans bleiben.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.

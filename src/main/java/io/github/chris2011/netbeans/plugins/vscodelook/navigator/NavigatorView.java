@@ -385,7 +385,7 @@ public final class NavigatorView extends JPanel {
             }
         } else {
             tree.view.expandAll();
-            select(FilteredNode.first(tree.manager.getRootContext(), text));
+            select(FilteredNode.best(tree.manager.getRootContext(), text));
         }
         return tree;
     }

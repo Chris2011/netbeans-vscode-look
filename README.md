@@ -60,10 +60,10 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 - **Editor tabs**: pin one in its context menu, and it stays open, in an area of its own at the left; a dot in place of the cross
   says a file is not saved. The area stays while the other tabs scroll if an option of *Document Tabs*, such as the folder
   name, is on; with NetBeans' plain tabs it scrolls along.
-- **Go to Symbol in Editor** (Ctrl+Alt+F12 or Ctrl+Shift+F12): the members of the file in the middle of the window. Typing filters, Enter goes
-  there and closes the list, Escape only closes it.
-- **Navigator** as a view of the side bar like the others: it follows the editor, has a search field, and its section can be
-  dragged into another view.
+- **Go to Symbol in Editor** (Ctrl+Alt+F12 or Ctrl+Shift+F12): the members of the file in the middle of the window. Typing filters by
+  letters in their order (`bs` finds `baseSize`) and marks them, Enter goes there and closes the list, Escape only closes it.
+- **Navigator** as a view of the side bar like the others: it follows the editor, has the same search in a field,
+  and its section can be dragged into another view.
 - **Project groups**: a section of the Explorer with every group and its projects. A project can be in several groups;
   a group can be empty, have projects that are not open, and be duplicated. *Workspace*, always there, has all open projects of
   the window. Select projects and choose *Project Groups* in their menu, or *File › Project Groups…* for the whole workspace.
