@@ -95,8 +95,9 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 - **Command palette**: Ctrl+P shows the open and the recently closed files; typing finds open files first, then those of the
   selected project, then all others, and a name as typed before one that only has its letters. Ctrl+Shift+P has the commands.
 - **Smooth scrolling of editor tabs** with a touchpad or wheel, when they have an option of *Document Tabs*.
-- **Quick Editor** (Windows; *Options › View › Quick Editor for Windows*): a small editor of its own for "Open with" that shows
-  a file in about a second while NetBeans is closed, with syntax colors; its button starts the IDE with the file.
+- **Quick Editor** (Windows; *Options › View › Quick Editor for Windows*): NetBeans' editor in a small program of its own for
+  "Open with": it shows a file in one or two seconds while NetBeans is closed, with your colors and keys, line numbers, folding,
+  search, outline and completion from the words and symbols of the file; its button starts the IDE with the file.
 - **Fast Start** (*Options › Projects › Fast Start*, on): the IDE is ready before every source folder was compared with its
   index; that happens afterwards, projects with open files first. The JAR of a project that is not open is read instead of
   its sources, and TextMate languages are set up only when they changed.

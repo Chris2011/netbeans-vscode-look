@@ -1112,8 +1112,8 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 
 ## 2zn. Runde: Schnell-Editor ohne IDE
 
-- [x] **Eigenes kleines Programm** (`quick.QuickEditor`, nur Swing, FlatLaf und Tree-sitter mit JNA): öffnet eine Datei in etwa
-  einer Sekunde, während NetBeans zu ist. Plugins laufen erst in der geladenen IDE, darum ein eigener Start.
+- [x] **Eigenes kleines Programm** (`quick.QuickEditor`, seit Runde 2zq mit NetBeans' Editor): öffnet eine Datei in etwa
+  anderthalb Sekunden, während NetBeans zu ist. Plugins laufen erst in der geladenen IDE, darum ein eigener Start.
 - [x] **Option „Quick Editor for Windows“** (Kategorie View, Vorgabe aus): `QuickEditorSetup` kopiert die nötigen Jars nach
   `<userdir>/vscodelook-quick` (offene Jars hielten sonst den Updater auf) und trägt ihn mit `reg import` unter
   `HKCU\Software\Classes` ein: „Öffnen mit“ je Dateityp und ein Eintrag im Kontextmenü jeder Datei. Kein Administrator nötig.
@@ -1121,11 +1121,11 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 - [x] **Läuft NetBeans**, geht die Datei gleich dorthin (`--open`). Erkannt an der Sperre auf `<userdir>/lock`.
 - [x] **„Open in NetBeans“** startet die IDE mit Datei und Zeile. Das Fenster bleibt, bis die IDE da ist (`ready`).
 - [x] **Syntaxfarben** (`structure.SyntaxColors`) für alle Sprachen mit Grammatik aus einem Satz Regeln, in einem eigenen Thread.
-  Bis 2 MB, Zeilen bis 20.000 Zeichen.
+  Bis 2 Millionen Zeichen.
 - [x] Speichern erhält Kodierung, BOM und Zeilenenden; Rückfrage, wenn ein anderes Programm die Datei geändert hat oder die
   Kodierung ein Zeichen nicht kennt. Dateien mit Null-Zeichen sind nur lesbar.
 - [x] Aussehen wie die IDE: hell oder dunkel, `FlatLaf.properties`, Schrift der Editoren.
-- [ ] Nicht enthalten: Suchen, Zeilennummern, mehrere Dateien in einem Fenster, Linux und macOS.
+- [ ] Nicht enthalten: mehrere Dateien in einem Fenster, Linux und macOS.
 
 ## 2zo. Runde: Schneller Start
 
@@ -1153,6 +1153,26 @@ Option „Fast Start“ (Kategorie Projects, Vorgabe an). Nur offizielle Schnitt
   mehr als verstreute Buchstaben.
 - [x] **Getroffene Buchstaben** sind fett und in der Farbe der Palette (`FilteredNode.mark`), nur im Namen, nicht im Typ dahinter.
   Durchgestrichenes und Farben von NetBeans bleiben.
+
+## 2zq. Runde: Der Schnell-Editor ist der Editor von NetBeans
+
+- [x] **NetBeans' eigene Editor-Module** laufen in dem kleinen Programm ohne die IDE: Zeilennummern, Folding, Suchen und Ersetzen,
+  Klammerpaare, Einrücklinien, Sonderzeichen. `QuickEditorSetup.modules()` sucht sie über die Abhängigkeiten der
+  Module (`Modules`, `InstalledFileLocator`), sie bleiben, wo sie sind. Vom Plugin gibt es eine Kopie ohne `META-INF`: mit eigenem
+  Layer (`quick/layer.xml`) und zwei Diensten, damit nichts startet, was in die IDE gehört.
+- [x] **Outline und Sticky Scroll** sind dieselben Klassen wie in der IDE.
+- [x] **Einstellungen des Nutzers** (`QuickPlatform.Config`): Schriften, Farben, Tasten und Tabweiten aus `<userdir>/config`, nur
+  lesend. Gelesen wird nur die Sprache der Datei: Alle zusammen kosteten eine Sekunde. Änderungen bleiben im Speicher.
+- [x] **Folding** (`structure.Folds`) aus Tree-sitter für alle Sprachen mit Grammatik: Klammern und Kommentare über mehrere Zeilen,
+  in Sprachen ohne Klammern (Python, YAML, HTML, Markdown …) alles, was nach seiner ersten Zeile weitergeht. Je Zeile eines.
+- [x] **Code Completion** (Strg+Leertaste, `structure.Words`): Symbole der Datei mit Parametern und Typ, Schlüsselwörter der
+  Sprache, alle Wörter der Datei. Sucht wie die Palette, „bs“ findet `baseSize`.
+- [x] **Tippen** (`QuickTyping`): zweite Klammer und Anführungszeichen, Einrücken nach `{`, `(`, `[` und in Python und YAML nach `:`.
+- [x] **Kontextmenü** mit Bearbeiten, Suchen, Kommentar und Folding; das der IDE besteht aus Aktionen ihrer Fenster und Projekte.
+- [x] **Startzeit**: Einstellungen und Schrift laden neben dem Fenster. Der erste Start nach einer Änderung dauert einige Sekunden,
+  er schreibt das Klassenarchiv.
+- [ ] Nicht enthalten: Completion nach Typen (Methoden anderer Klassen), Fehler, Formatieren. Das wissen nur die Sprachmodule der
+  IDE mit einem Projekt. Auch andere Plugins laufen dort nicht.
 
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
