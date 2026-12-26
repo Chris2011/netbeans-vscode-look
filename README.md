@@ -97,6 +97,9 @@ The pictures are made by `gradlew :vscode-look:demo` in a fresh NetBeans.
 - **Smooth scrolling of editor tabs** with a touchpad or wheel, when they have an option of *Document Tabs*.
 - **Quick Editor** (Windows; *Options › View › Quick Editor for Windows*): a small editor of its own for "Open with" that shows
   a file in about a second while NetBeans is closed, with syntax colors; its button starts the IDE with the file.
+- **Fast Start** (*Options › Projects › Fast Start*, on): the IDE is ready before every source folder was compared with its
+  index; that happens afterwards, projects with open files first. The JAR of a project that is not open is read instead of
+  its sources, and TextMate languages are set up only when they changed.
 - **Menus** as you like: behind one ☰ button, as many as fit beside the search box with the others behind **…**, or all of
   them (*Options › Appearance › VS Code Look › Title Bar*). Integrated **terminal**.
 - **Project windows**: open a project in its own window with activity bar, side bar, editors and a panel below with its

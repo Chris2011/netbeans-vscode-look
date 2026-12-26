@@ -1127,6 +1127,25 @@ Entscheidung des Nutzers: erst alles mit öffentlichen APIs; gepatchte Kernmodul
 - [x] Aussehen wie die IDE: hell oder dunkel, `FlatLaf.properties`, Schrift der Editoren.
 - [ ] Nicht enthalten: Suchen, Zeilennummern, mehrere Dateien in einem Fenster, Linux und macOS.
 
+## 2zo. Runde: Schneller Start
+
+Gemessen in einer Kopie eines echten Profils: 41 offene Projekte, 9 NetBeans-Klone, 106 TextMate-Sprachen.
+Option „Fast Start“ (Kategorie Projects, Vorgabe an). Nur offizielle Schnittstellen, keine Reflection.
+
+- [x] **TextMate-Sprachen** (`startup.LanguagesAtStart`): NetBeans löscht und schreibt sie bei jedem Start neu (106 Sprachen: 35 s),
+  und der Start wartet darauf. Jetzt nur, wenn sich Sprachen, Grammatiken oder das Modul geändert haben oder eine Datei fehlt.
+  `@ServiceProvider(supersedes = …)` nimmt die Aufgabe von NetBeans aus dem Start, der Layer hält sie als Instanz bereit. Beide
+  nennen eine interne Klasse beim Namen; ein E2E-Schritt schlägt an, wenn NetBeans sie umbenennt.
+- [x] **JARs nicht geöffneter Projekte** (`startup.JarsOfClosedProjects`): NetBeans geht von jedem JAR zu den Quellen, lädt deren
+  Projekt und dessen Bibliotheken, bis jedes Modul eines großen Repositorys indiziert ist. Jetzt zählen die Quellen nur, wenn ihr
+  Projekt offen ist. „Go to Declaration“ und der Debugger finden sie weiter. Folge: Eine Änderung in einem nicht geöffneten Projekt
+  sehen andere erst nach dessen Build, und „Go to Type“ und „Find Usages“ suchen nicht in dessen Quellen.
+- [x] **Quellordner** (`startup.FastStart`): Ordner, die der Index kennt, gelten beim Start als unverändert
+  (`netbeans.indexing.noRootsScan`, ein Schalter von NetBeans; ein selbst gesetzter Wert bleibt). Ist der Index bereit, vergleicht
+  `IndexingManager.refreshAllIndices` ein Projekt nach dem anderen, die mit offenen Dateien zuerst.
+- [x] Die Dateiliste der Palette entsteht erst danach: Sie hielt das Laden der Projekte auf.
+- [ ] Bleibt bei NetBeans: das Laden der Projekte selbst, vor allem von Modulen der NetBeans-Klone.
+
 ## 3. Projekt öffnen: „Dieses Fenster / Neues Fenster“ (wie IntelliJ)
 
 - [x] **File → Open Project…** (`Ctrl+Shift+O`, Toolbar-Button) wird über den Layer durch eine eigene Action ersetzt.
