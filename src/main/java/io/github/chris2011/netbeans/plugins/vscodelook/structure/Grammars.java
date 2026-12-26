@@ -98,7 +98,7 @@ public final class Grammars {
     }
 
     /** The grammar for a file name; null: none, or none for this machine. Only looks at the name. */
-    static String of(String fileName) {
+    public static String of(String fileName) {
         String n = fileName.toLowerCase(Locale.ROOT);
         String grammar = FILES.get(n.substring(n.lastIndexOf('.') + 1));
         return grammar != null && Grammars.class.getResource(library(grammar)) != null ? grammar : null;
