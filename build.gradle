@@ -197,6 +197,9 @@ dependencies {
     // the E2E step looks at what completion offers after the switch
     compileOnly fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-netbeans-modules-editor-completion.jar"])
     // folds: the part of the code at the cursor (Focus Mode)
+    // the Quick Editor: these are only used in its own program, so the plugin does not depend on them
+    compileOnly fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-netbeans-modules-editor.jar",
+        "ide/modules/org-netbeans-modules-editor-lib.jar", "ide/modules/org-netbeans-modules-editor-indent.jar"])
     compileOnly fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-netbeans-modules-editor-fold.jar"])
     testImplementation fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-netbeans-modules-editor-fold.jar"])
     // ETable (Notifications of a project window, like NetBeans' own), also for the tests that make the window's panels
