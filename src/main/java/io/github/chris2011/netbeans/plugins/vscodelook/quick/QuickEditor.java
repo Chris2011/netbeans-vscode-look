@@ -5,8 +5,8 @@ import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 import io.github.chris2011.netbeans.plugins.vscodelook.structure.Grammars;
 import java.awt.EventQueue;
-import java.awt.Font;
 import java.awt.Toolkit;
+import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.io.File;
@@ -18,18 +18,26 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.concurrent.TimeUnit;
 import javax.swing.AbstractAction;
+import javax.swing.JEditorPane;
 import javax.swing.JOptionPane;
 import javax.swing.KeyStroke;
 import javax.swing.Timer;
+import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileSystemView;
-import javax.swing.undo.UndoManager;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.Document;
+import org.netbeans.api.editor.completion.Completion;
+import org.netbeans.api.editor.fold.FoldHierarchy;
+import org.netbeans.editor.BaseKit;
+import org.netbeans.editor.Utilities;
 
 /**
  * A small editor for one file that opens at once, a program of its own: {@link QuickEditorSetup} puts it into "Open
  * with" of Windows. While NetBeans runs, the file goes there instead; its button starts NetBeans with the file.
- * Uses nothing of NetBeans: only the JDK, FlatLaf, and tree-sitter with JNA for the colors.
+ * The editor in it is that of NetBeans, with its modules but without the IDE around it; what the IDE's languages know of a
+ * file comes from tree-sitter ({@link QuickCode}).
  */
 public class QuickEditor extends javax.swing.JFrame {
 
@@ -45,7 +53,7 @@ public class QuickEditor extends javax.swing.JFrame {
     private static final int TAKEN = -252;
 
     private final TextFile file;
-    private final UndoManager undo = new UndoManager();
+    final JEditorPane text = new JEditorPane();
     private boolean modified;
 
     public static void main(String[] args) {
@@ -56,6 +64,7 @@ public class QuickEditor extends javax.swing.JFrame {
         if (isNetBeansRunning() && handOver(path, 0)) {
             return;
         }
+        QuickPlatform.setUpAddresses();
         EventQueue.invokeLater(() -> {
             setUpLook(Boolean.getBoolean(DARK));
             try {
@@ -65,13 +74,15 @@ public class QuickEditor extends javax.swing.JFrame {
                 System.exit(1);
             }
         });
+        QuickPlatform.warmUp(path.getFileName().toString());
     }
 
     private static void show(Path path) throws IOException {
-        QuickEditor e = new QuickEditor(TextFile.read(path), Boolean.getBoolean(DARK));
+        QuickEditor e = new QuickEditor(TextFile.read(path));
         e.setLocationRelativeTo(null);
         e.setVisible(true);
         e.text.requestFocusInWindow();
+        Completion.get().hideAll(); // it follows the editor from its first use on
         String netbeans = System.getProperty(NETBEANS);
         if (netbeans != null) { // after the window is there: asking Windows for the icon takes a moment
             EventQueue.invokeLater(() -> {
@@ -95,20 +106,30 @@ public class QuickEditor extends javax.swing.JFrame {
         } else {
             FlatLightLaf.setup();
         }
+        UIManager.put("nb.dark.theme", dark); // what NetBeans' own look and feels say
     }
 
-    QuickEditor(TextFile file, boolean dark) {
+    QuickEditor(TextFile file) {
         this.file = file;
         initComponents();
-        text.setFont(Font.decode(System.getProperty(FONT, "Monospaced-PLAIN-14")));
-        text.open(file.path.getFileName().toString(), file.text, dark);
+        QuickKit kit = new QuickKit(file.path.getFileName().toString());
+        Document doc = kit.createDefaultDocument();
+        try {
+            doc.insertString(0, file.text, null);
+        } catch (BadLocationException ex) {
+            throw new IllegalStateException(ex);
+        }
+        text.setEditorKit(kit);
+        FoldHierarchy.get(text); // before the text is laid out: this is what teaches the editor to draw closed folds
+        text.setDocument(doc);
+        text.setCaretPosition(0);
+        editor.add(Utilities.getEditorUI(text).getExtComponent());
         if (file.isBinary()) {
             text.setEditable(false);
             status.setText("Not a text file: read only");
         }
         netbeansButton.setVisible(System.getProperty(NETBEANS) != null);
-        text.getDocument().addUndoableEditListener(undo);
-        text.getDocument().addDocumentListener(new DocumentListener() {
+        doc.addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
                 setModified(true);
@@ -124,16 +145,9 @@ public class QuickEditor extends javax.swing.JFrame {
             }
         });
         key(KeyEvent.VK_S, 0, () -> save());
-        key(KeyEvent.VK_Z, 0, () -> {
-            if (undo.canUndo()) {
-                undo.undo();
-            }
-        });
-        Runnable redo = () -> {
-            if (undo.canRedo()) {
-                undo.redo();
-            }
-        };
+        // in the IDE these are keys of its menus
+        key(KeyEvent.VK_Z, 0, () -> perform(BaseKit.undoAction));
+        Runnable redo = () -> perform(BaseKit.redoAction);
         key(KeyEvent.VK_Y, 0, redo);
         key(KeyEvent.VK_Z, InputEvent.SHIFT_DOWN_MASK, redo);
         setModified(false);
@@ -145,10 +159,14 @@ public class QuickEditor extends javax.swing.JFrame {
         text.getInputMap().put(stroke, stroke.toString());
         text.getActionMap().put(stroke.toString(), new AbstractAction() {
             @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
+            public void actionPerformed(ActionEvent e) {
                 action.run();
             }
         });
+    }
+
+    void perform(String action) {
+        text.getActionMap().get(action).actionPerformed(new ActionEvent(text, ActionEvent.ACTION_PERFORMED, null));
     }
 
     private void setModified(boolean modified) {
@@ -165,7 +183,7 @@ public class QuickEditor extends javax.swing.JFrame {
         if (file.isChangedOnDisk() && !confirm("The file was changed or deleted by another program.\nOverwrite it?")) {
             return false;
         }
-        String s = text.getText();
+        String s = QuickCode.text(text.getDocument());
         boolean utf8 = !file.canWrite(s);
         if (utf8 && !confirm("The encoding of the file does not have all these characters.\nSave it in UTF-8?")) {
             return false;
@@ -285,8 +303,7 @@ public class QuickEditor extends javax.swing.JFrame {
         saveButton = new javax.swing.JButton();
         filler = new javax.swing.Box.Filler(new java.awt.Dimension(0, 0), new java.awt.Dimension(0, 0), new java.awt.Dimension(32767, 0));
         status = new javax.swing.JLabel();
-        scroll = new javax.swing.JScrollPane();
-        text = new io.github.chris2011.netbeans.plugins.vscodelook.quick.CodeArea();
+        editor = new javax.swing.JPanel();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE);
         addWindowListener(new java.awt.event.WindowAdapter() {
@@ -320,12 +337,8 @@ public class QuickEditor extends javax.swing.JFrame {
 
         getContentPane().add(toolBar, java.awt.BorderLayout.NORTH);
 
-        scroll.setBorder(javax.swing.BorderFactory.createEmptyBorder());
-
-        text.setMargin(new java.awt.Insets(6, 12, 6, 12));
-        scroll.setViewportView(text);
-
-        getContentPane().add(scroll, java.awt.BorderLayout.CENTER);
+        editor.setLayout(new java.awt.BorderLayout());
+        getContentPane().add(editor, java.awt.BorderLayout.CENTER);
 
         setSize(new java.awt.Dimension(1000, 700));
     }// </editor-fold>//GEN-END:initComponents
@@ -347,12 +360,11 @@ public class QuickEditor extends javax.swing.JFrame {
     }//GEN-LAST:event_saveClicked
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
+    javax.swing.JPanel editor;
     javax.swing.Box.Filler filler;
     javax.swing.JButton netbeansButton;
     javax.swing.JButton saveButton;
-    javax.swing.JScrollPane scroll;
     javax.swing.JLabel status;
-    io.github.chris2011.netbeans.plugins.vscodelook.quick.CodeArea text;
     javax.swing.JToolBar toolBar;
     // End of variables declaration//GEN-END:variables
 }
