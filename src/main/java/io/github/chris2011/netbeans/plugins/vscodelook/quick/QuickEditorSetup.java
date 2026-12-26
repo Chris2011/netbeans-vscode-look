@@ -7,6 +7,7 @@ import java.awt.Font;
 import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.URL;
 import java.nio.charset.Charset;
@@ -14,7 +15,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.Enumeration;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -23,20 +28,27 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.prefs.PreferenceChangeListener;
 import java.util.zip.CRC32;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 import javax.swing.UIManager;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.StyleConstants;
 import org.netbeans.api.editor.mimelookup.MimeLookup;
 import org.netbeans.api.editor.settings.FontColorSettings;
 import org.openide.filesystems.FileUtil;
+import org.openide.modules.Dependency;
 import org.openide.modules.InstalledFileLocator;
+import org.openide.modules.ModuleInfo;
+import org.openide.modules.Modules;
 import org.openide.modules.Places;
 import org.openide.util.BaseUtilities;
 import org.openide.util.RequestProcessor;
 
 /**
  * Puts the {@link QuickEditor} into the user directory and into "Open with" of Windows, for this user only, while its
- * option is on. It works with copies of the jars: an open one would keep the updater from replacing the plugin.
+ * option is on. It works with copies of the plugin's jars, an open one would keep the updater from replacing the plugin,
+ * and with the editor modules of NetBeans where they are.
  */
 public final class QuickEditorSetup {
 
@@ -50,6 +62,17 @@ public final class QuickEditorSetup {
     private static final String CLASSES = System.getProperty("vscodelook.quick.classes", "HKEY_CURRENT_USER\\Software\\Classes");
     private static final String ARGS = "editor.args";
     private static final String REG = "register.reg";
+    /** The modules of NetBeans' editor and what this plugin's part of it uses; those they need come with them. */
+    private static final List<String> MODULES = List.of("org.netbeans.modules.defaults", "org.netbeans.swing.laf.flatlaf",
+            "org.netbeans.modules.editor", "org.netbeans.modules.editor.actions",
+            "org.netbeans.modules.editor.bracesmatching", "org.netbeans.modules.editor.completion", "org.netbeans.modules.editor.fold.nbui",
+            "org.netbeans.modules.editor.indent", "org.netbeans.modules.editor.mimelookup.impl", "org.netbeans.modules.editor.plain",
+            "org.netbeans.modules.editor.search", "org.netbeans.modules.editor.settings.storage", "org.netbeans.libs.flatlaf",
+            "org.netbeans.libs.jna", "org.netbeans.libs.json_simple", "org.netbeans.libs.jsvg", "org.openide.util.ui.svg");
+    /** The IDE itself: some of the modules name it, the editor runs without. */
+    private static final Set<String> IDE = Set.of("org.netbeans.core", "org.netbeans.core.startup", "org.netbeans.core.startup.base",
+            "org.netbeans.bootstrap", "org.netbeans.modules.sampler", "org.netbeans.modules.keyring", "org.netbeans.modules.options.keymap",
+            "org.netbeans.swing.plaf", "org.netbeans.swing.tabcontrol", "org.netbeans.libs.asm");
 
     private static final PreferenceChangeListener OPTION = e -> {
         if (KEY.equals(e.getKey())) {
@@ -119,8 +142,7 @@ public final class QuickEditorSetup {
     /** Copies what the editor needs into {@code dir} if it changed; the command that starts it, without the file. */
     public static List<String> prepare(Path dir) throws IOException {
         List<File> jars = new ArrayList<>();
-        for (Class<?> c : new Class<?>[] {QuickEditor.class, com.formdev.flatlaf.FlatLaf.class, com.sun.jna.Native.class,
-            io.github.treesitter.ktreesitter.Parser.class, kotlin.Unit.class}) {
+        for (Class<?> c : new Class<?>[] {QuickEditor.class, io.github.treesitter.ktreesitter.Parser.class, kotlin.Unit.class}) {
             jars.add(jarOf(c));
         }
         boolean arm = System.getProperty("os.arch").equals("aarch64");
@@ -134,15 +156,22 @@ public final class QuickEditorSetup {
         }
         List<File> all = new ArrayList<>(jars);
         all.addAll(libraries);
+        List<File> modules = modules();
         CRC32 crc = new CRC32();
-        for (File f : all) {
-            crc.update((f + "|" + f.length() + "|" + f.lastModified() + "\n").getBytes(StandardCharsets.UTF_8));
+        for (List<File> files : List.of(all, modules)) { // the class archive is made for these modules, too
+            for (File f : files) {
+                crc.update((f + "|" + f.length() + "|" + f.lastModified() + "\n").getBytes(StandardCharsets.UTF_8));
+            }
         }
         Path version = dir.resolve("app-" + Long.toHexString(crc.getValue()));
         if (!Files.isDirectory(version)) {
             Path part = Files.createDirectories(dir.resolve("part"));
             for (File f : all) {
-                Files.copy(f.toPath(), part.resolve(f.getName()), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+                if (f == jars.get(0)) {
+                    copyPlugin(f, part.resolve(f.getName()));
+                } else {
+                    Files.copy(f.toPath(), part.resolve(f.getName()), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+                }
             }
             Files.move(part, version);
         }
@@ -157,11 +186,15 @@ public final class QuickEditorSetup {
         for (File f : jars) {
             path.append(path.length() == 0 ? "" : ";").append(version.resolve(f.getName()));
         }
+        for (File f : modules) {
+            path.append(';').append(f);
+        }
         File bin = new File(new File(System.getProperty("netbeans.home")).getParentFile(), "bin");
         String[] args = {
             // a quick start: classes from an archive the first run writes (JDK 19), light compiler
             "-XX:+IgnoreUnrecognizedVMOptions", "-XX:+AutoCreateSharedArchive", "-XX:SharedArchiveFile=" + version.resolve("classes.jsa"),
             "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "--enable-native-access=ALL-UNNAMED",
+            "--add-opens=java.desktop/javax.swing.text=ALL-UNNAMED", // as netbeans.conf: the views of NetBeans' editor
             "-Djava.library.path=" + version, "-Djna.boot.library.path=" + version, "-Djna.boot.library.name=jnidispatch-nb",
             "-Djna.nounpack=true", "-Dflatlaf.nativeLibraryPath=" + version,
             "-D" + Grammars.QUICK_DIR + "=" + dir, "-D" + QuickEditor.USERDIR + "=" + Places.getUserDirectory(),
@@ -190,6 +223,58 @@ public final class QuickEditorSetup {
         Object name = a == null ? null : a.getAttribute(StyleConstants.FontFamily);
         Object size = a == null ? null : a.getAttribute(StyleConstants.FontSize);
         return (name == null ? Font.MONOSPACED : name) + "-PLAIN-" + (size == null ? 14 : size);
+    }
+
+    /** The jars of {@link #MODULES} and of all modules they depend on. */
+    private static List<File> modules() throws IOException {
+        List<File> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>(IDE);
+        Deque<String> open = new ArrayDeque<>(MODULES);
+        while (!open.isEmpty()) {
+            String name = open.poll();
+            ModuleInfo module = seen.add(name) ? Modules.getDefault().findCodeNameBase(name) : null;
+            if (module == null) {
+                continue;
+            }
+            File jar = null;
+            for (String folder : new String[] {"modules/", "lib/", "core/"}) {
+                jar = jar != null ? jar : InstalledFileLocator.getDefault().locate(folder + name.replace('.', '-') + ".jar", name, false);
+            }
+            if (jar == null && MODULES.contains(name)) {
+                throw new IOException("No jar of " + name);
+            } else if (jar != null) {
+                out.add(jar);
+            }
+            for (Dependency d : module.getDependencies()) {
+                if (d.getType() == Dependency.TYPE_MODULE) {
+                    open.add(d.getName().replaceFirst("[/\\[ ].*", ""));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The plugin without what it registers in the IDE, and with what it registers in the Quick Editor. */
+    static void copyPlugin(File jar, Path copy) throws IOException {
+        try (ZipFile in = new ZipFile(jar); ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(copy))) {
+            for (Enumeration<? extends ZipEntry> all = in.entries(); all.hasMoreElements();) {
+                ZipEntry e = all.nextElement();
+                if (!e.isDirectory() && !e.getName().startsWith("META-INF/")) {
+                    out.putNextEntry(new ZipEntry(e.getName()));
+                    try (InputStream s = in.getInputStream(e)) {
+                        s.transferTo(out);
+                    }
+                }
+            }
+            out.putNextEntry(new ZipEntry("META-INF/generated-layer.xml"));
+            try (InputStream s = QuickEditorSetup.class.getResourceAsStream("layer.xml")) {
+                s.transferTo(out);
+            }
+            out.putNextEntry(new ZipEntry("META-INF/services/org.openide.filesystems.FileSystem"));
+            out.write(QuickPlatform.Config.class.getName().getBytes(StandardCharsets.UTF_8));
+            out.putNextEntry(new ZipEntry("META-INF/services/org.openide.util.NbPreferences$Provider"));
+            out.write(QuickPlatform.MemoryPreferences.class.getName().getBytes(StandardCharsets.UTF_8));
+        }
     }
 
     private static boolean writeIfChanged(Path file, String text, Charset charset) throws IOException {
