@@ -25,6 +25,11 @@
             <file name="OpenInTerminal.instance">
                 <attr name="instanceCreate" newvalue="org.netbeans.modules.dlight.terminal.action.OpenInTerminalAction"/>
             </file>
+            <!-- startup.LanguagesAtStart runs it when it is needed -->
+            <file name="TextMateLanguages.instance">
+                <attr name="instanceCreate" newvalue="org.netbeans.modules.lsp.client.options.LanguageStorage$StartupHandler"/>
+                <attr name="instanceOf" stringvalue="java.lang.Runnable"/>
+            </file>
         </folder>
     </folder>
     <!--
