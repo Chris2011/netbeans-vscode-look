@@ -78,6 +78,10 @@ public final class SettingsRegistry {
         choice("titleBar", "menu", Settings.MENU, Settings.MENU_BURGER, "Menu",
                 "How the title bar shows the menus. With …, as many as fit beside the search box, the others behind the button.",
                 Settings.MENU_BURGER, "☰ Button", Settings.MENU_OVERFLOW, "Menu Bar with …", Settings.MENU_FULL, "All Menus");
+        bool("projects", io.github.chris2011.netbeans.plugins.vscodelook.startup.FastStart.KEY, true, "Fast Start",
+                "Folders the index knows are compared with it after the start, projects with open files first; a JAR of a project "
+                + "that is not open is read instead of its sources; TextMate languages are set up only when they changed. "
+                + "Takes effect with the next start.");
         bool("view", io.github.chris2011.netbeans.plugins.vscodelook.quick.QuickEditorSetup.KEY, false, "Quick Editor for Windows",
                 "A small editor that opens a file at once while NetBeans is closed: in the Explorer of Windows right-click a file, "
                 + "Open with, NetBeans Quick Editor. Its button starts the IDE with the file; while NetBeans runs, files go there.");

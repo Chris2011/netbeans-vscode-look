@@ -38,6 +38,7 @@ public final class Installer extends ModuleInstall {
     @Override
     public void restored() {
         startNanos = System.nanoTime();
+        io.github.chris2011.netbeans.plugins.vscodelook.startup.FastStart.install();
         ThemeInstaller.installOnce();
         RoundedPanes.install(); // before the window system builds its panes
         step("theme", io.github.chris2011.netbeans.plugins.vscodelook.theme.ThemeSwitch::install, new StringBuilder());
@@ -54,10 +55,9 @@ public final class Installer extends ModuleInstall {
             step("terminals", TerminalStore::restoreMain, new StringBuilder());
             step("quick editor", io.github.chris2011.netbeans.plugins.vscodelook.quick.QuickEditorSetup::install, new StringBuilder());
             // build the palette indexes in the background, so the first Ctrl+P / Shift Shift is fast
-            org.openide.util.RequestProcessor.getDefault().post(() -> {
-                CommandIndex.warmUp();
-                FileIndex.INSTANCE.get();
-            }, 5000, Thread.MIN_PRIORITY);
+            org.openide.util.RequestProcessor.getDefault().post(CommandIndex::warmUp, 5000, Thread.MIN_PRIORITY);
+            step("fast start", () -> io.github.chris2011.netbeans.plugins.vscodelook.startup.FastStart.uiReady(FileIndex.INSTANCE::get),
+                    new StringBuilder());
             step("e2e", E2EScenario::runIfRequested, new StringBuilder());
             step("demo", io.github.chris2011.netbeans.plugins.vscodelook.e2e.DemoScenario::runIfRequested, new StringBuilder());
         });

@@ -192,6 +192,7 @@ dependencies {
         "ide/modules/org-netbeans-modules-editor-util.jar", "ide/modules/org-netbeans-modules-editor-lib2.jar"])
     // the source of a document for the parser: made again for its new type (Change Language Mode)
     compileOnly fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-netbeans-modules-parsing-api.jar"])
+    compileOnly fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-netbeans-modules-parsing-indexing.jar"]) // fast start
     testImplementation fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-netbeans-modules-parsing-api.jar"])
     // the E2E step looks at what completion offers after the switch
     compileOnly fileTree(dir: netbeansInstallDir, includes: ["ide/modules/org-netbeans-modules-editor-completion.jar"])
