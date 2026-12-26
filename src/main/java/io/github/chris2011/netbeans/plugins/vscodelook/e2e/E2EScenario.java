@@ -253,6 +253,7 @@ public final class E2EScenario {
             step("terminal: text cursor, cells on the panel color, icons in the tool bar", terminalSteps::terminalLook);
             step("terminal: open the repository in the integrated terminal, context actions registered", terminalSteps::terminalOpenIn);
             step("quick editor: its option sets it up, and it gives a file to the running IDE", new QuickEditorSteps()::opensInTheRunningIde);
+            step("quick editor: NetBeans' editor in a program of its own: folds, completion, brackets, undo, find", new QuickEditorSteps()::isTheEditorOfTheIde);
             step("fast start: a JAR is read as it is until its project is open", new FastStartSteps()::jarOfAClosedProjectIsReadAsItIs);
             step("fast start: changes made while the IDE was closed are found", new FastStartSteps()::changesMadeOutsideAreFound);
             step("fast start: languages are written only when needed", new FastStartSteps()::languagesAreWrittenOnlyWhenNeeded);
